@@ -1,0 +1,215 @@
+export type DbUserRole = 'admin' | 'wali_santri';
+
+export type AdminRoute =
+  | 'dashboard'
+  | 'santri'
+  | 'wali-list'
+  | 'pembayaran'
+  | 'tunggakan'
+  | 'tabungan'
+  | 'laporan'
+  | 'riwayat'
+  | 'pengumuman'
+  | 'pengguna'
+  | 'profil'
+  | 'pengaturan-supabase'
+  | 'panduan-supabase'
+  | 'rencana-apsi';
+
+export type WaliRoute =
+  | 'wali-dashboard'
+  | 'wali-tunggakan'
+  | 'wali-tabungan'
+  | 'wali-profil';
+
+export type AppRoute = AdminRoute | WaliRoute;
+
+export interface AuthUser {
+  id: string;
+  nama_lengkap: string;
+  username: string;
+  no_wa: string | null;
+  role: DbUserRole;
+  email?: string | null;
+  jabatan?: string | null;
+  foto_profil?: string | null;
+  foto_profil_path?: string | null;
+  created_at?: string;
+}
+
+export interface MonthlyChartPoint {
+  bulan: string;
+  pembayaran: number;
+  tunggakan: number;
+}
+
+export interface AgendaAdministrasiItem {
+  id: string;
+  tanggal: string;
+  judul: string;
+  kategori: 'Pembayaran' | 'Pengingat' | 'Tabungan' | 'Agenda Pondok';
+  status: 'mendatang' | 'hari-ini' | 'selesai';
+}
+
+export interface PengumumanPondok {
+  id: string;
+  tanggal: string;
+  judul: string;
+  isi: string;
+  kategori: 'Informasi' | 'Pembayaran' | 'Kegiatan';
+}
+
+export interface SupabaseStatus {
+  configured: boolean;
+  connected: boolean;
+  config: {
+    supabaseHost: string;
+    hasAnonKey: boolean;
+    hasServiceRoleKey: boolean;
+  };
+  tablesFound: string[];
+  missingTables: string[];
+  avatarsBucketReady: boolean;
+  needsAdminSetup: boolean;
+  error?: string;
+}
+
+export type StatusAktifSantri = 'aktif' | 'lulus' | 'nonaktif';
+
+export interface SantriRow {
+  id: number;
+  nomor_induk: string;
+  nama_santri: string;
+  kelas: string;
+  nama_wali: string;
+  no_wa_wali: string;
+  wali_user_id: string | null;
+  saldo_tabungan: number;
+  status_aktif: StatusAktifSantri;
+  wali_username?: string | null;
+  wali_akun_nama?: string | null;
+  foto_santri?: string | null;
+  foto_santri_path?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type JenisTagihan =
+  | 'Pembayaran 4 Bulanan'
+  | 'Daftar Ulang Tahunan'
+  | 'Kegiatan Panggung'
+  | 'Ujian'
+  | 'Lainnya';
+
+export type StatusLunas = 'belum_lunas' | 'sebagian' | 'lunas';
+export type StatusPengiriman = 'belum_dikirim' | 'terkirim' | 'gagal_kontak';
+
+export interface TunggakanRow {
+  id: number;
+  santri_id: number;
+  jenis_tagihan: JenisTagihan;
+  keterangan: string;
+  nominal_tagihan: number;
+  sisa_nominal: number;
+  batas_pembayaran: string;
+  status_lunas: StatusLunas;
+  status_pengiriman: StatusPengiriman;
+  terakhir_dikirim: string | null;
+  nomor_induk: string;
+  nama_santri: string;
+  kelas: string;
+  nama_wali?: string;
+  no_wa_wali?: string;
+  status_aktif?: StatusAktifSantri;
+}
+
+export type MetodePembayaran = 'Tunai' | 'Virtual Account BSI';
+export type StatusVerifikasi = 'sah' | 'ditolak';
+
+export interface PembayaranRow {
+  id: number;
+  nomor_kuitansi: string;
+  santri_id: number;
+  tunggakan_id: number | null;
+  jenis_pembayaran: string;
+  metode_pembayaran: MetodePembayaran;
+  nominal: number;
+  tanggal_bayar: string;
+  status_verifikasi: StatusVerifikasi;
+  alasan_penolakan: string | null;
+  dicatat_oleh: string;
+  nama_petugas?: string;
+  nomor_induk: string;
+  nama_santri: string;
+  kelas: string;
+  created_at: string;
+}
+
+export interface TabunganSummaryRow {
+  id: number;
+  nomor_induk: string;
+  nama_santri: string;
+  kelas: string;
+  status_aktif: StatusAktifSantri;
+  saldo_ledger: number;
+  saldo_cache: number;
+  terakhir_transaksi: string | null;
+}
+
+export type JenisTransaksiTabungan = 'setoran' | 'penarikan';
+
+export interface TabunganTxRow {
+  id: number;
+  santri_id: number;
+  jenis_transaksi: JenisTransaksiTabungan;
+  nominal: number;
+  saldo_sebelumnya: number;
+  saldo_baru: number;
+  tanggal_transaksi: string;
+  keterangan: string | null;
+  dicatat_oleh: string;
+  nama_petugas?: string;
+  nomor_induk?: string;
+  nama_santri?: string;
+  kelas?: string;
+}
+
+export interface LogPengirimanRow {
+  id: number;
+  tunggakan_id: number;
+  santri_id: number;
+  no_wa_tujuan: string;
+  tipe_pesan: 'informasi_bulanan' | 'pengingat_otomatis';
+  isi_pesan: string;
+  status_kirim: 'terkirim' | 'gagal';
+  catatan_error: string | null;
+  dikirim_pada: string;
+  nomor_induk: string;
+  nama_santri: string;
+  jenis_tagihan: string;
+}
+
+export interface AdminDashboardStats {
+  total_santri: number;
+  total_aktif: number;
+  total_saldo_tabungan: number;
+  total_transaksi_pembayaran: number;
+  total_pembayaran_sah: number;
+  jumlah_tunggakan_aktif: number;
+  jumlah_lewat_batas: number;
+  total_sisa_tunggakan: number;
+}
+
+export interface WaliAnakSummary {
+  id: number;
+  nomor_induk: string;
+  nama_santri: string;
+  kelas: string;
+  nama_wali: string;
+  no_wa_wali: string;
+  status_aktif: StatusAktifSantri;
+  saldo_tabungan: number;
+  terakhir_tabungan: string | null;
+  foto_santri?: string | null;
+  foto_santri_path?: string | null;
+}

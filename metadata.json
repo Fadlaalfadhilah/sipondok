@@ -1,0 +1,6 @@
+{
+  "name": "SIPONDOK – Sistem Informasi Administrasi Pondok Pesantren Ulumul Qur'an Putra",
+  "description": "Sistem Informasi Administrasi Pondok Pesantren Ulumul Qur'an Putra (Tahap 1: Fondasi Frontend & Analisis APSI)",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

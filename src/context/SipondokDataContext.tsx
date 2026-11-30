@@ -1,0 +1,1494 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
+import { isSupabaseConfigured, requireSupabase, supabase } from '../lib/supabase';
+import {
+  removeAvatarFromSupabase,
+  resolveAvatarUrl,
+  uploadAvatarToSupabase,
+} from '../services/profileStorage';
+import { supabaseServerApi } from '../services/supabaseApi';
+import type {
+  AdminDashboardStats,
+  AppRoute,
+  AuthUser,
+  DbUserRole,
+  JenisTagihan,
+  JenisTransaksiTabungan,
+  LogPengirimanRow,
+  MetodePembayaran,
+  PembayaranRow,
+  PengumumanPondok,
+  SantriRow,
+  StatusAktifSantri,
+  StatusVerifikasi,
+  TabunganSummaryRow,
+  TabunganTxRow,
+  TunggakanRow,
+  WaliAnakSummary,
+} from '../types/sipondok';
+import { isPastDueDate } from '../utils/sipondokLogic';
+
+export interface RouteIntent {
+  santriId?: number;
+  tunggakanId?: number;
+  editSantriId?: number;
+  waliTabunganFocus?: boolean;
+  profileTab?: 'pribadi' | 'akun';
+}
+
+export interface UserProfileUpdatePayload {
+  nama_lengkap: string;
+  no_wa: string | null;
+  email?: string | null;
+  jabatan?: string | null;
+  foto_profil?: string | null;
+  fotoFile?: File | null;
+}
+
+export interface UserProfileUpdateResult {
+  user: AuthUser;
+  persistedToServer: boolean;
+}
+
+interface RawProfileRow {
+  id: string;
+  nama_lengkap: string;
+  username: string;
+  email: string | null;
+  no_wa: string | null;
+  role: DbUserRole;
+  jabatan: string | null;
+  foto_profil: string | null;
+  created_at: string;
+}
+
+async function mapProfileToAuthUser(raw: RawProfileRow): Promise<AuthUser> {
+  const signedFoto = await resolveAvatarUrl(raw.foto_profil);
+  return {
+    id: raw.id,
+    nama_lengkap: raw.nama_lengkap,
+    username: raw.username,
+    email: raw.email,
+    no_wa: raw.no_wa,
+    role: raw.role,
+    jabatan: raw.jabatan,
+    foto_profil_path: raw.foto_profil,
+    foto_profil: signedFoto,
+    created_at: raw.created_at,
+  };
+}
+
+interface SipondokDataContextValue {
+  user: AuthUser | null;
+  authReady: boolean;
+  activeRoute: AppRoute;
+  setActiveRoute: (route: AppRoute) => void;
+  routeIntent: RouteIntent | null;
+  navigateWithIntent: (route: AppRoute, intent?: RouteIntent) => void;
+  clearRouteIntent: () => void;
+  selectedWaliSantriId: number | null;
+  setSelectedWaliSantriId: (id: number | null) => void;
+  darkMode: boolean;
+  toggleDarkMode: () => void;
+  detailSantriId: number | null;
+  openSantriDetail: (santriId: number) => void;
+  closeSantriDetail: () => void;
+
+  hydrateSupabaseSession: (params: {
+    accessToken?: string | null;
+    refreshToken?: string | null;
+    profile: RawProfileRow | AuthUser;
+  }) => Promise<void>;
+  logout: () => Promise<void>;
+
+  updateCurrentUserProfile: (
+    payload: UserProfileUpdatePayload
+  ) => Promise<UserProfileUpdateResult>;
+  updateCurrentUserPassword: (params: {
+    currentPassword: string;
+    newPassword: string;
+  }) => Promise<void>;
+  updateSantriPhoto: (
+    santriId: number,
+    fotoSantri: string | null,
+    fotoFile?: File | null
+  ) => Promise<{ persistedToServer: boolean }>;
+
+  getDashboard: () => Promise<{
+    stats: AdminDashboardStats;
+    tunggakanTerbaru: TunggakanRow[];
+    pembayaranTerbaru: PembayaranRow[];
+  }>;
+  listSantri: (q?: string, status?: string) => Promise<SantriRow[]>;
+  createSantri: (payload: {
+    nomor_induk: string;
+    nama_santri: string;
+    kelas: string;
+    nama_wali: string;
+    no_wa_wali: string;
+    wali_user_id?: string | null;
+    status_aktif?: StatusAktifSantri;
+    foto_santri?: string | null;
+    fotoFile?: File | null;
+  }) => Promise<SantriRow>;
+  updateSantri: (
+    id: number,
+    payload: {
+      nomor_induk: string;
+      nama_santri: string;
+      kelas: string;
+      nama_wali: string;
+      no_wa_wali: string;
+      wali_user_id?: string | null;
+      status_aktif?: StatusAktifSantri;
+      foto_santri?: string | null;
+      fotoFile?: File | null;
+    }
+  ) => Promise<SantriRow>;
+  updateSantriStatus: (id: number, status: StatusAktifSantri) => Promise<void>;
+  listUsers: () => Promise<Array<AuthUser & { created_at: string }>>;
+  createUser: (payload: {
+    nama_lengkap: string;
+    username: string;
+    email?: string;
+    no_wa?: string;
+    password: string;
+    role: DbUserRole;
+    jabatan?: string;
+    santri_id?: number;
+  }) => Promise<AuthUser>;
+  listTunggakan: (statusLunas?: string) => Promise<TunggakanRow[]>;
+  createTunggakan: (payload: {
+    santri_id: number;
+    jenis_tagihan: JenisTagihan;
+    keterangan: string;
+    nominal_tagihan: number;
+    batas_pembayaran: string;
+  }) => Promise<TunggakanRow>;
+  kirimTunggakan: (payload: {
+    tunggakan_ids: number[];
+    tipe_pesan: 'informasi_bulanan' | 'pengingat_otomatis';
+  }) => Promise<{ terkirim: number; gagal: number; totalDiproses: number }>;
+  listTunggakanLogs: () => Promise<LogPengirimanRow[]>;
+  listPembayaran: (q?: string) => Promise<PembayaranRow[]>;
+  createPembayaran: (payload: {
+    santri_id: number;
+    tunggakan_id?: number | null;
+    jenis_pembayaran: string;
+    metode_pembayaran: MetodePembayaran;
+    nominal: number;
+    tanggal_bayar: string;
+    status_verifikasi?: StatusVerifikasi;
+    alasan_penolakan?: string;
+  }) => Promise<PembayaranRow>;
+  listTabungan: (q?: string) => Promise<TabunganSummaryRow[]>;
+  getTabunganRiwayat: (santriId: number) => Promise<TabunganTxRow[]>;
+  createTabunganTransaksi: (payload: {
+    santri_id: number;
+    jenis_transaksi: JenisTransaksiTabungan;
+    nominal: number;
+    keterangan?: string;
+  }) => Promise<{ transaksi: TabunganTxRow; saldo_baru: number }>;
+  getWaliAnak: () => Promise<WaliAnakSummary[]>;
+  getWaliTunggakan: () => Promise<TunggakanRow[]>;
+  getWaliTabungan: () => Promise<TabunganTxRow[]>;
+  getWaliPembayaran: () => Promise<PembayaranRow[]>;
+
+  pengumumanList: PengumumanPondok[];
+  refreshPengumuman: () => Promise<PengumumanPondok[]>;
+  createPengumuman: (
+    payload: Omit<PengumumanPondok, 'id'>
+  ) => Promise<PengumumanPondok>;
+  updatePengumuman: (
+    id: string,
+    payload: Omit<PengumumanPondok, 'id'>
+  ) => Promise<void>;
+  deletePengumuman: (id: string) => Promise<void>;
+}
+
+const SipondokDataContext = createContext<SipondokDataContextValue | null>(null);
+
+export function SipondokDataProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [authReady, setAuthReady] = useState(!isSupabaseConfigured);
+  const [activeRoute, setActiveRoute] = useState<AppRoute>('dashboard');
+  const [routeIntent, setRouteIntent] = useState<RouteIntent | null>(null);
+  const [selectedWaliSantriId, setSelectedWaliSantriId] = useState<number | null>(
+    null
+  );
+  const [darkMode, setDarkMode] = useState(false);
+  const [detailSantriId, setDetailSantriId] = useState<number | null>(null);
+  const [pengumumanList, setPengumumanList] = useState<PengumumanPondok[]>([]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', darkMode);
+  }, [darkMode]);
+
+  const loadPengumumanFromSupabase = useCallback(async () => {
+    if (!supabase) return [];
+    const { data, error } = await supabase
+      .from('pengumuman')
+      .select('id, tanggal, judul, isi, kategori')
+      .order('tanggal', { ascending: false })
+      .order('id', { ascending: false });
+
+    if (error || !data) {
+      return [];
+    }
+
+    const mapped: PengumumanPondok[] = data.map((row) => ({
+      id: String(row.id),
+      tanggal: String(row.tanggal).slice(0, 10),
+      judul: String(row.judul),
+      isi: String(row.isi),
+      kategori: row.kategori as PengumumanPondok['kategori'],
+    }));
+    setPengumumanList(mapped);
+    return mapped;
+  }, []);
+
+  const syncUserFromSupabaseId = useCallback(
+    async (userId: string, setDefaultRouteIfUnauthed: boolean) => {
+      if (!supabase) return;
+      const { data: profileRow, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', userId)
+        .maybeSingle();
+
+      if (error || !profileRow) {
+        setUser(null);
+        return;
+      }
+
+      const mapped = await mapProfileToAuthUser(profileRow as RawProfileRow);
+      setUser((prev) => {
+        if (setDefaultRouteIfUnauthed && !prev) {
+          setActiveRoute(
+            mapped.role === 'admin' ? 'dashboard' : 'wali-dashboard'
+          );
+        }
+        return mapped;
+      });
+      void loadPengumumanFromSupabase();
+    },
+    [loadPengumumanFromSupabase]
+  );
+
+  // Hydrate initial Supabase Auth session & listen to auth state changes
+  useEffect(() => {
+    if (!supabase) {
+      setAuthReady(true);
+      return;
+    }
+
+    let active = true;
+
+    void supabase.auth
+      .getSession()
+      .then(async ({ data }) => {
+        if (!active) return;
+        const sessionUser = data.session?.user;
+        if (sessionUser) {
+          await syncUserFromSupabaseId(sessionUser.id, true);
+        } else {
+          setUser(null);
+        }
+      })
+      .finally(() => {
+        if (active) setAuthReady(true);
+      });
+
+    const { data: listener } = supabase.auth.onAuthStateChange(
+      (event, session) => {
+        if (!active) return;
+        if (event === 'SIGNED_OUT' || !session?.user) {
+          setUser(null);
+          setPengumumanList([]);
+          setSelectedWaliSantriId(null);
+          setDetailSantriId(null);
+          setRouteIntent(null);
+          return;
+        }
+        if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
+          void syncUserFromSupabaseId(session.user.id, false);
+        }
+      }
+    );
+
+    return () => {
+      active = false;
+      listener.subscription.unsubscribe();
+    };
+  }, [syncUserFromSupabaseId]);
+
+  const toggleDarkMode = useCallback(() => {
+    setDarkMode((prev) => !prev);
+  }, []);
+
+  const openSantriDetail = useCallback((id: number) => {
+    setDetailSantriId(id);
+  }, []);
+
+  const closeSantriDetail = useCallback(() => {
+    setDetailSantriId(null);
+  }, []);
+
+  const navigateWithIntent = useCallback(
+    (route: AppRoute, intent?: RouteIntent) => {
+      setRouteIntent(intent ?? null);
+      setActiveRoute(route);
+    },
+    []
+  );
+
+  const clearRouteIntent = useCallback(() => {
+    setRouteIntent(null);
+  }, []);
+
+  const hydrateSupabaseSession = useCallback(
+    async ({
+      accessToken,
+      refreshToken,
+      profile,
+    }: {
+      accessToken?: string | null;
+      refreshToken?: string | null;
+      profile: RawProfileRow | AuthUser;
+    }) => {
+      if (supabase && accessToken && refreshToken) {
+        await supabase.auth.setSession({
+          access_token: accessToken,
+          refresh_token: refreshToken,
+        });
+      }
+
+      const rawPath =
+        'foto_profil_path' in profile
+          ? profile.foto_profil_path ?? profile.foto_profil ?? null
+          : profile.foto_profil ?? null;
+      const signedFoto = await resolveAvatarUrl(rawPath);
+
+      const resolvedUser: AuthUser = {
+        id: profile.id,
+        nama_lengkap: profile.nama_lengkap,
+        username: profile.username,
+        email: profile.email ?? null,
+        no_wa: profile.no_wa ?? null,
+        role: profile.role,
+        jabatan: profile.jabatan ?? null,
+        foto_profil_path: rawPath,
+        foto_profil: signedFoto,
+        created_at: profile.created_at,
+      };
+
+      setUser(resolvedUser);
+      setRouteIntent(null);
+      setSelectedWaliSantriId(null);
+      setDetailSantriId(null);
+      setActiveRoute(
+        resolvedUser.role === 'admin' ? 'dashboard' : 'wali-dashboard'
+      );
+      void loadPengumumanFromSupabase();
+    },
+    [loadPengumumanFromSupabase]
+  );
+
+  const logout = useCallback(async () => {
+    if (supabase) {
+      await supabase.auth.signOut().catch(() => undefined);
+    }
+    setUser(null);
+    setPengumumanList([]);
+    setRouteIntent(null);
+    setSelectedWaliSantriId(null);
+    setActiveRoute('dashboard');
+    setDetailSantriId(null);
+  }, []);
+
+  const value = useMemo<SipondokDataContextValue>(() => {
+    async function fetchSantriRows(q = '', status = ''): Promise<SantriRow[]> {
+      const client = requireSupabase();
+      let query = client
+        .from('santri')
+        .select('*, wali:profiles(username, nama_lengkap)')
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false });
+
+      if (status) {
+        query = query.eq('status_aktif', status);
+      }
+
+      const { data, error } = await query;
+      if (error) {
+        throw new Error(`Gagal memuat data santri: ${error.message}`);
+      }
+
+      const term = q.trim().toLowerCase();
+      const filtered = (data ?? []).filter((row) => {
+        if (!term) return true;
+        return (
+          String(row.nomor_induk).toLowerCase().includes(term) ||
+          String(row.nama_santri).toLowerCase().includes(term) ||
+          String(row.nama_wali).toLowerCase().includes(term)
+        );
+      });
+
+      return Promise.all(
+        filtered.map(async (row) => {
+          const waliRel = row.wali as
+            | { username?: string | null; nama_lengkap?: string | null }
+            | null
+            | undefined;
+          const rawPath = (row.foto_santri as string | null) ?? null;
+          const signedFoto = await resolveAvatarUrl(rawPath);
+          return {
+            id: Number(row.id),
+            nomor_induk: String(row.nomor_induk),
+            nama_santri: String(row.nama_santri),
+            kelas: String(row.kelas),
+            nama_wali: String(row.nama_wali),
+            no_wa_wali: String(row.no_wa_wali),
+            wali_user_id: (row.wali_user_id as string | null) ?? null,
+            saldo_tabungan: Number(row.saldo_tabungan ?? 0),
+            status_aktif: row.status_aktif as StatusAktifSantri,
+            wali_username: waliRel?.username ?? null,
+            wali_akun_nama: waliRel?.nama_lengkap ?? null,
+            foto_santri_path: rawPath,
+            foto_santri: signedFoto,
+            created_at: String(row.created_at),
+            updated_at: String(row.updated_at),
+          };
+        })
+      );
+    }
+
+    async function fetchTunggakanRows(statusLunas = ''): Promise<TunggakanRow[]> {
+      const client = requireSupabase();
+      let query = client
+        .from('data_tunggakan')
+        .select(
+          '*, santri:santri(nomor_induk, nama_santri, kelas, nama_wali, no_wa_wali, status_aktif)'
+        )
+        .order('batas_pembayaran', { ascending: true })
+        .order('id', { ascending: false });
+
+      if (statusLunas) {
+        query = query.eq('status_lunas', statusLunas);
+      }
+
+      const { data, error } = await query;
+      if (error) {
+        throw new Error(`Gagal memuat data tunggakan: ${error.message}`);
+      }
+
+      return (data ?? []).map((row) => {
+        const s = row.santri as
+          | {
+              nomor_induk: string;
+              nama_santri: string;
+              kelas: string;
+              nama_wali?: string;
+              no_wa_wali?: string;
+              status_aktif?: StatusAktifSantri;
+            }
+          | null
+          | undefined;
+        return {
+          id: Number(row.id),
+          santri_id: Number(row.santri_id),
+          jenis_tagihan: row.jenis_tagihan as JenisTagihan,
+          keterangan: String(row.keterangan),
+          nominal_tagihan: Number(row.nominal_tagihan),
+          sisa_nominal: Number(row.sisa_nominal),
+          batas_pembayaran: String(row.batas_pembayaran).slice(0, 10),
+          status_lunas: row.status_lunas as TunggakanRow['status_lunas'],
+          status_pengiriman:
+            row.status_pengiriman as TunggakanRow['status_pengiriman'],
+          terakhir_dikirim: row.terakhir_dikirim
+            ? String(row.terakhir_dikirim).slice(0, 10)
+            : null,
+          nomor_induk: s?.nomor_induk ?? '-',
+          nama_santri: s?.nama_santri ?? '-',
+          kelas: s?.kelas ?? '-',
+          nama_wali: s?.nama_wali,
+          no_wa_wali: s?.no_wa_wali,
+          status_aktif: s?.status_aktif,
+        };
+      });
+    }
+
+    async function fetchPembayaranRows(q = ''): Promise<PembayaranRow[]> {
+      const client = requireSupabase();
+      const { data, error } = await client
+        .from('data_pembayaran')
+        .select(
+          '*, santri:santri(nomor_induk, nama_santri, kelas), petugas:profiles(nama_lengkap)'
+        )
+        .order('tanggal_bayar', { ascending: false })
+        .order('id', { ascending: false });
+
+      if (error) {
+        throw new Error(`Gagal memuat data pembayaran: ${error.message}`);
+      }
+
+      const term = q.trim().toLowerCase();
+      return (data ?? [])
+        .map((row) => {
+          const s = row.santri as
+            | { nomor_induk: string; nama_santri: string; kelas: string }
+            | null
+            | undefined;
+          const p = row.petugas as
+            | { nama_lengkap?: string }
+            | null
+            | undefined;
+          return {
+            id: Number(row.id),
+            nomor_kuitansi: String(row.nomor_kuitansi),
+            santri_id: Number(row.santri_id),
+            tunggakan_id:
+              row.tunggakan_id !== null && row.tunggakan_id !== undefined
+                ? Number(row.tunggakan_id)
+                : null,
+            jenis_pembayaran: String(row.jenis_pembayaran),
+            metode_pembayaran: row.metode_pembayaran as MetodePembayaran,
+            nominal: Number(row.nominal),
+            tanggal_bayar: String(row.tanggal_bayar).slice(0, 10),
+            status_verifikasi: row.status_verifikasi as StatusVerifikasi,
+            alasan_penolakan: (row.alasan_penolakan as string | null) ?? null,
+            dicatat_oleh: String(row.dicatat_oleh),
+            nama_petugas: p?.nama_lengkap ?? 'Staf Administrasi',
+            nomor_induk: s?.nomor_induk ?? '-',
+            nama_santri: s?.nama_santri ?? '-',
+            kelas: s?.kelas ?? '-',
+            created_at: String(row.created_at),
+          };
+        })
+        .filter((row) => {
+          if (!term) return true;
+          return (
+            row.nomor_induk.toLowerCase().includes(term) ||
+            row.nama_santri.toLowerCase().includes(term) ||
+            row.nomor_kuitansi.toLowerCase().includes(term) ||
+            row.jenis_pembayaran.toLowerCase().includes(term)
+          );
+        });
+    }
+
+    return {
+      user,
+      authReady,
+      activeRoute,
+      setActiveRoute,
+      routeIntent,
+      navigateWithIntent,
+      clearRouteIntent,
+      selectedWaliSantriId,
+      setSelectedWaliSantriId,
+      darkMode,
+      toggleDarkMode,
+      detailSantriId,
+      openSantriDetail,
+      closeSantriDetail,
+      hydrateSupabaseSession,
+      logout,
+
+      async updateCurrentUserProfile(payload) {
+        if (!user) {
+          throw new Error('Sesi pengguna tidak ditemukan.');
+        }
+
+        const client = requireSupabase();
+        const sanitizedNama = payload.nama_lengkap.trim();
+        if (sanitizedNama.length < 2) {
+          throw new Error('Nama lengkap minimal 2 karakter.');
+        }
+
+        const sanitizedEmail = payload.email?.trim() || null;
+        if (
+          sanitizedEmail &&
+          !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(sanitizedEmail)
+        ) {
+          throw new Error('Format alamat email tidak valid.');
+        }
+
+        const nextJabatan =
+          user.role === 'admin'
+            ? payload.jabatan?.trim() || user.jabatan || 'Staf Administrasi Pondok'
+            : user.jabatan ?? 'Wali Santri';
+
+        let nextStoragePath = user.foto_profil_path ?? null;
+        let nextSignedUrl = user.foto_profil ?? null;
+
+        if (payload.fotoFile) {
+          const uploaded = await uploadAvatarToSupabase(payload.fotoFile, {
+            entityType: 'user',
+            entityId: user.id,
+          });
+          if (user.foto_profil_path) {
+            await removeAvatarFromSupabase(user.foto_profil_path).catch(
+              () => undefined
+            );
+          }
+          nextStoragePath = uploaded.storagePath;
+          nextSignedUrl = uploaded.signedUrl;
+        } else if (payload.foto_profil === null) {
+          if (user.foto_profil_path) {
+            await removeAvatarFromSupabase(user.foto_profil_path).catch(
+              () => undefined
+            );
+          }
+          nextStoragePath = null;
+          nextSignedUrl = null;
+        }
+
+        const updatePayload: Record<string, string | null> = {
+          nama_lengkap: sanitizedNama,
+          no_wa: payload.no_wa?.trim() || null,
+          email: sanitizedEmail,
+          foto_profil: nextStoragePath,
+        };
+        if (user.role === 'admin') {
+          updatePayload.jabatan = nextJabatan;
+        }
+
+        const { data: updatedRow, error } = await client
+          .from('profiles')
+          .update(updatePayload)
+          .eq('id', user.id)
+          .select('*')
+          .single();
+
+        if (error || !updatedRow) {
+          throw new Error(
+            error?.message ?? 'Gagal menyimpan perubahan profil ke database.'
+          );
+        }
+
+        const resolvedSigned =
+          nextSignedUrl ?? (await resolveAvatarUrl(updatedRow.foto_profil));
+        const updatedUser: AuthUser = {
+          id: updatedRow.id,
+          nama_lengkap: updatedRow.nama_lengkap,
+          username: updatedRow.username,
+          email: updatedRow.email,
+          no_wa: updatedRow.no_wa,
+          role: updatedRow.role as DbUserRole,
+          jabatan: updatedRow.jabatan,
+          foto_profil_path: updatedRow.foto_profil,
+          foto_profil: resolvedSigned,
+          created_at: updatedRow.created_at,
+        };
+
+        setUser(updatedUser);
+        return {
+          user: updatedUser,
+          persistedToServer: true,
+        };
+      },
+
+      async updateCurrentUserPassword({ currentPassword, newPassword }) {
+        if (!user) throw new Error('Sesi pengguna tidak ditemukan.');
+        const client = requireSupabase();
+
+        if (newPassword.length < 6) {
+          throw new Error('Kata sandi baru minimal 6 karakter.');
+        }
+
+        // Verifikasi kata sandi saat ini bila email akun tersedia di sesi
+        const { data: authUserRes } = await client.auth.getUser();
+        const authEmail = authUserRes.user?.email ?? user.email;
+        if (authEmail && currentPassword) {
+          const { error: reauthErr } = await client.auth.signInWithPassword({
+            email: authEmail,
+            password: currentPassword,
+          });
+          if (reauthErr) {
+            throw new Error('Kata sandi saat ini tidak sesuai.');
+          }
+        }
+
+        const { error: updateErr } = await client.auth.updateUser({
+          password: newPassword,
+        });
+        if (updateErr) {
+          throw new Error(
+            `Gagal memperbarui kata sandi: ${updateErr.message}`
+          );
+        }
+      },
+
+      async updateSantriPhoto(santriId, fotoSantri, fotoFile) {
+        if (!user || user.role !== 'admin') {
+          throw new Error(
+            'Hanya Staf Administrasi yang dapat mengubah foto santri.'
+          );
+        }
+        const client = requireSupabase();
+
+        const { data: existingRow } = await client
+          .from('santri')
+          .select('foto_santri')
+          .eq('id', santriId)
+          .maybeSingle();
+
+        const oldPath = (existingRow?.foto_santri as string | null) ?? null;
+        let nextPath = oldPath;
+
+        if (fotoFile) {
+          const uploaded = await uploadAvatarToSupabase(fotoFile, {
+            entityType: 'santri',
+            entityId: santriId,
+          });
+          nextPath = uploaded.storagePath;
+          if (oldPath) {
+            await removeAvatarFromSupabase(oldPath).catch(() => undefined);
+          }
+        } else if (fotoSantri === null) {
+          if (oldPath) {
+            await removeAvatarFromSupabase(oldPath).catch(() => undefined);
+          }
+          nextPath = null;
+        }
+
+        const { error } = await client
+          .from('santri')
+          .update({ foto_santri: nextPath })
+          .eq('id', santriId);
+
+        if (error) {
+          throw new Error(`Gagal menyimpan foto santri: ${error.message}`);
+        }
+
+        return { persistedToServer: true };
+      },
+
+      async getDashboard() {
+        const [santriList, pembayaranList, tunggakanList] = await Promise.all([
+          fetchSantriRows('', ''),
+          fetchPembayaranRows(''),
+          fetchTunggakanRows(''),
+        ]);
+
+        const totalSaldo = santriList.reduce(
+          (sum, s) => sum + Number(s.saldo_tabungan),
+          0
+        );
+        const pembayaranSah = pembayaranList.filter(
+          (p) => p.status_verifikasi === 'sah'
+        );
+        const totalPembayaran = pembayaranSah.reduce(
+          (sum, p) => sum + Number(p.nominal),
+          0
+        );
+        const tunggakanAktif = tunggakanList.filter(
+          (t) => t.status_lunas !== 'lunas' && Number(t.sisa_nominal) > 0
+        );
+        const lewatBatas = tunggakanAktif.filter((t) => isPastDueDate(t));
+
+        return {
+          stats: {
+            total_santri: santriList.length,
+            total_aktif: santriList.filter((s) => s.status_aktif === 'aktif')
+              .length,
+            total_saldo_tabungan: totalSaldo,
+            total_transaksi_pembayaran: pembayaranList.length,
+            total_pembayaran_sah: totalPembayaran,
+            jumlah_tunggakan_aktif: tunggakanAktif.length,
+            jumlah_lewat_batas: lewatBatas.length,
+            total_sisa_tunggakan: tunggakanAktif.reduce(
+              (sum, t) => sum + Number(t.sisa_nominal),
+              0
+            ),
+          },
+          tunggakanTerbaru: tunggakanAktif.slice(0, 6),
+          pembayaranTerbaru: pembayaranList.slice(0, 6),
+        };
+      },
+
+      listSantri: fetchSantriRows,
+
+      async createSantri(payload) {
+        const client = requireSupabase();
+        const { data: inserted, error } = await client
+          .from('santri')
+          .insert({
+            nomor_induk: payload.nomor_induk.trim(),
+            nama_santri: payload.nama_santri.trim(),
+            kelas: payload.kelas.trim(),
+            nama_wali: payload.nama_wali.trim(),
+            no_wa_wali: payload.no_wa_wali.trim(),
+            wali_user_id: payload.wali_user_id || null,
+            status_aktif: payload.status_aktif ?? 'aktif',
+          })
+          .select('*, wali:profiles(username, nama_lengkap)')
+          .single();
+
+        if (error || !inserted) {
+          if (error?.code === '23505') {
+            throw new Error(
+              `Nomor Induk ${payload.nomor_induk} sudah terdaftar pada santri lain.`
+            );
+          }
+          throw new Error(
+            error?.message ?? 'Gagal menyimpan data santri baru.'
+          );
+        }
+
+        let storedPath: string | null = null;
+        let signedFoto: string | null = null;
+
+        if (payload.fotoFile) {
+          const uploaded = await uploadAvatarToSupabase(payload.fotoFile, {
+            entityType: 'santri',
+            entityId: Number(inserted.id),
+          });
+          storedPath = uploaded.storagePath;
+          signedFoto = uploaded.signedUrl;
+          await client
+            .from('santri')
+            .update({ foto_santri: storedPath })
+            .eq('id', inserted.id);
+        }
+
+        const waliRel = inserted.wali as
+          | { username?: string | null; nama_lengkap?: string | null }
+          | null
+          | undefined;
+
+        return {
+          id: Number(inserted.id),
+          nomor_induk: String(inserted.nomor_induk),
+          nama_santri: String(inserted.nama_santri),
+          kelas: String(inserted.kelas),
+          nama_wali: String(inserted.nama_wali),
+          no_wa_wali: String(inserted.no_wa_wali),
+          wali_user_id: (inserted.wali_user_id as string | null) ?? null,
+          saldo_tabungan: Number(inserted.saldo_tabungan ?? 0),
+          status_aktif: inserted.status_aktif as StatusAktifSantri,
+          wali_username: waliRel?.username ?? null,
+          wali_akun_nama: waliRel?.nama_lengkap ?? null,
+          foto_santri_path: storedPath,
+          foto_santri: signedFoto,
+          created_at: String(inserted.created_at),
+          updated_at: String(inserted.updated_at),
+        };
+      },
+
+      async updateSantri(id, payload) {
+        const client = requireSupabase();
+        const { data: existingRow } = await client
+          .from('santri')
+          .select('foto_santri')
+          .eq('id', id)
+          .maybeSingle();
+
+        const oldPath = (existingRow?.foto_santri as string | null) ?? null;
+        let nextPath = oldPath;
+        let nextSignedUrl: string | null | undefined;
+
+        if (payload.fotoFile) {
+          const uploaded = await uploadAvatarToSupabase(payload.fotoFile, {
+            entityType: 'santri',
+            entityId: id,
+          });
+          nextPath = uploaded.storagePath;
+          nextSignedUrl = uploaded.signedUrl;
+          if (oldPath) {
+            await removeAvatarFromSupabase(oldPath).catch(() => undefined);
+          }
+        } else if (payload.foto_santri === null) {
+          if (oldPath) {
+            await removeAvatarFromSupabase(oldPath).catch(() => undefined);
+          }
+          nextPath = null;
+          nextSignedUrl = null;
+        }
+
+        const { data: updated, error } = await client
+          .from('santri')
+          .update({
+            nomor_induk: payload.nomor_induk.trim(),
+            nama_santri: payload.nama_santri.trim(),
+            kelas: payload.kelas.trim(),
+            nama_wali: payload.nama_wali.trim(),
+            no_wa_wali: payload.no_wa_wali.trim(),
+            wali_user_id: payload.wali_user_id || null,
+            status_aktif: payload.status_aktif ?? 'aktif',
+            foto_santri: nextPath,
+          })
+          .eq('id', id)
+          .select('*, wali:profiles(username, nama_lengkap)')
+          .single();
+
+        if (error || !updated) {
+          if (error?.code === '23505') {
+            throw new Error(
+              `Nomor Induk ${payload.nomor_induk} sudah digunakan santri lain.`
+            );
+          }
+          throw new Error(error?.message ?? 'Gagal memperbarui data santri.');
+        }
+
+        const waliRel = updated.wali as
+          | { username?: string | null; nama_lengkap?: string | null }
+          | null
+          | undefined;
+
+        const resolvedFoto =
+          nextSignedUrl !== undefined
+            ? nextSignedUrl
+            : await resolveAvatarUrl((updated.foto_santri as string | null) ?? null);
+
+        return {
+          id: Number(updated.id),
+          nomor_induk: String(updated.nomor_induk),
+          nama_santri: String(updated.nama_santri),
+          kelas: String(updated.kelas),
+          nama_wali: String(updated.nama_wali),
+          no_wa_wali: String(updated.no_wa_wali),
+          wali_user_id: (updated.wali_user_id as string | null) ?? null,
+          saldo_tabungan: Number(updated.saldo_tabungan ?? 0),
+          status_aktif: updated.status_aktif as StatusAktifSantri,
+          wali_username: waliRel?.username ?? null,
+          wali_akun_nama: waliRel?.nama_lengkap ?? null,
+          foto_santri_path: (updated.foto_santri as string | null) ?? null,
+          foto_santri: resolvedFoto,
+          created_at: String(updated.created_at),
+          updated_at: String(updated.updated_at),
+        };
+      },
+
+      async updateSantriStatus(id, status) {
+        const client = requireSupabase();
+        const { error } = await client
+          .from('santri')
+          .update({ status_aktif: status })
+          .eq('id', id);
+
+        if (error) {
+          throw new Error(`Gagal mengubah status santri: ${error.message}`);
+        }
+      },
+
+      async listUsers() {
+        const client = requireSupabase();
+        const { data, error } = await client
+          .from('profiles')
+          .select('*')
+          .order('created_at', { ascending: false });
+
+        if (error) {
+          throw new Error(`Gagal memuat daftar pengguna: ${error.message}`);
+        }
+
+        return Promise.all(
+          (data ?? []).map(async (row) => {
+            const mapped = await mapProfileToAuthUser(row as RawProfileRow);
+            return {
+              ...mapped,
+              created_at: String(row.created_at),
+            };
+          })
+        );
+      },
+
+      async createUser(payload) {
+        const client = requireSupabase();
+        const { data: sessionRes } = await client.auth.getSession();
+        const token = sessionRes.session?.access_token;
+        if (!token) {
+          throw new Error('Sesi autentikasi tidak aktif. Silakan login ulang.');
+        }
+
+        const res = await supabaseServerApi.createUser(token, payload);
+        return res.user;
+      },
+
+      listTunggakan: fetchTunggakanRows,
+
+      async createTunggakan(payload) {
+        const client = requireSupabase();
+        const { data: inserted, error } = await client
+          .from('data_tunggakan')
+          .insert({
+            santri_id: payload.santri_id,
+            jenis_tagihan: payload.jenis_tagihan,
+            keterangan: payload.keterangan.trim(),
+            nominal_tagihan: payload.nominal_tagihan,
+            sisa_nominal: payload.nominal_tagihan,
+            batas_pembayaran: payload.batas_pembayaran,
+            status_lunas: 'belum_lunas',
+            status_pengiriman: 'belum_dikirim',
+          })
+          .select(
+            '*, santri:santri(nomor_induk, nama_santri, kelas, nama_wali, no_wa_wali, status_aktif)'
+          )
+          .single();
+
+        if (error || !inserted) {
+          throw new Error(error?.message ?? 'Gagal membuat tagihan baru.');
+        }
+
+        const s = inserted.santri as
+          | {
+              nomor_induk: string;
+              nama_santri: string;
+              kelas: string;
+              nama_wali?: string;
+              no_wa_wali?: string;
+              status_aktif?: StatusAktifSantri;
+            }
+          | null
+          | undefined;
+
+        return {
+          id: Number(inserted.id),
+          santri_id: Number(inserted.santri_id),
+          jenis_tagihan: inserted.jenis_tagihan as JenisTagihan,
+          keterangan: String(inserted.keterangan),
+          nominal_tagihan: Number(inserted.nominal_tagihan),
+          sisa_nominal: Number(inserted.sisa_nominal),
+          batas_pembayaran: String(inserted.batas_pembayaran).slice(0, 10),
+          status_lunas: inserted.status_lunas as TunggakanRow['status_lunas'],
+          status_pengiriman:
+            inserted.status_pengiriman as TunggakanRow['status_pengiriman'],
+          terakhir_dikirim: null,
+          nomor_induk: s?.nomor_induk ?? '-',
+          nama_santri: s?.nama_santri ?? '-',
+          kelas: s?.kelas ?? '-',
+          nama_wali: s?.nama_wali,
+          no_wa_wali: s?.no_wa_wali,
+          status_aktif: s?.status_aktif,
+        };
+      },
+
+      async kirimTunggakan(payload) {
+        const client = requireSupabase();
+        const { data, error } = await client.rpc('kirim_pengingat_tunggakan', {
+          p_tunggakan_ids: payload.tunggakan_ids,
+          p_tipe_pesan: payload.tipe_pesan,
+        });
+
+        if (error) {
+          throw new Error(error.message);
+        }
+
+        const result = (data ?? {}) as {
+          terkirim?: number;
+          gagal?: number;
+          total_diproses?: number;
+        };
+
+        return {
+          terkirim: Number(result.terkirim ?? 0),
+          gagal: Number(result.gagal ?? 0),
+          totalDiproses: Number(result.total_diproses ?? 0),
+        };
+      },
+
+      async listTunggakanLogs() {
+        const client = requireSupabase();
+        const { data, error } = await client
+          .from('log_pengiriman_tunggakan')
+          .select(
+            '*, santri:santri(nomor_induk, nama_santri), tunggakan:data_tunggakan(jenis_tagihan)'
+          )
+          .order('dikirim_pada', { ascending: false })
+          .order('id', { ascending: false });
+
+        if (error) {
+          throw new Error(
+            `Gagal memuat log pengiriman tunggakan: ${error.message}`
+          );
+        }
+
+        return (data ?? []).map((row) => {
+          const s = row.santri as
+            | { nomor_induk?: string; nama_santri?: string }
+            | null
+            | undefined;
+          const t = row.tunggakan as
+            | { jenis_tagihan?: string }
+            | null
+            | undefined;
+          return {
+            id: Number(row.id),
+            tunggakan_id: Number(row.tunggakan_id),
+            santri_id: Number(row.santri_id),
+            no_wa_tujuan: String(row.no_wa_tujuan),
+            tipe_pesan: row.tipe_pesan as LogPengirimanRow['tipe_pesan'],
+            isi_pesan: String(row.isi_pesan),
+            status_kirim: row.status_kirim as LogPengirimanRow['status_kirim'],
+            catatan_error: (row.catatan_error as string | null) ?? null,
+            dikirim_pada: String(row.dikirim_pada).slice(0, 10),
+            nomor_induk: s?.nomor_induk ?? '-',
+            nama_santri: s?.nama_santri ?? '-',
+            jenis_tagihan: t?.jenis_tagihan ?? '-',
+          };
+        });
+      },
+
+      listPembayaran: fetchPembayaranRows,
+
+      async createPembayaran(payload) {
+        const client = requireSupabase();
+        const { data, error } = await client.rpc('record_pembayaran', {
+          p_santri_id: payload.santri_id,
+          p_tunggakan_id: payload.tunggakan_id ?? null,
+          p_jenis_pembayaran: payload.jenis_pembayaran,
+          p_metode_pembayaran: payload.metode_pembayaran,
+          p_nominal: payload.nominal,
+          p_tanggal_bayar: payload.tanggal_bayar,
+          p_status_verifikasi: payload.status_verifikasi ?? 'sah',
+          p_alasan_penolakan: payload.alasan_penolakan ?? null,
+        });
+
+        if (error || !data) {
+          throw new Error(
+            error?.message ?? 'Gagal mencatat pembayaran ke PostgreSQL.'
+          );
+        }
+
+        return data as PembayaranRow;
+      },
+
+      async listTabungan(q = '') {
+        const client = requireSupabase();
+        const [santriRows, txRes] = await Promise.all([
+          fetchSantriRows(q, ''),
+          client
+            .from('data_tabungan')
+            .select('santri_id, jenis_transaksi, nominal, tanggal_transaksi, id')
+            .order('tanggal_transaksi', { ascending: false })
+            .order('id', { ascending: false }),
+        ]);
+
+        if (txRes.error) {
+          throw new Error(`Gagal memuat data tabungan: ${txRes.error.message}`);
+        }
+
+        const ledgerMap = new Map<
+          number,
+          { saldo: number; latestDate: string | null }
+        >();
+
+        for (const tx of txRes.data ?? []) {
+          const sid = Number(tx.santri_id);
+          const current = ledgerMap.get(sid) ?? { saldo: 0, latestDate: null };
+          const amount = Number(tx.nominal ?? 0);
+          current.saldo +=
+            tx.jenis_transaksi === 'setoran' ? amount : -amount;
+          if (!current.latestDate) {
+            current.latestDate = String(tx.tanggal_transaksi).slice(0, 10);
+          }
+          ledgerMap.set(sid, current);
+        }
+
+        return santriRows.map((s) => {
+          const ledger = ledgerMap.get(s.id);
+          return {
+            id: s.id,
+            nomor_induk: s.nomor_induk,
+            nama_santri: s.nama_santri,
+            kelas: s.kelas,
+            status_aktif: s.status_aktif,
+            saldo_ledger: ledger?.saldo ?? s.saldo_tabungan,
+            saldo_cache: s.saldo_tabungan,
+            terakhir_transaksi: ledger?.latestDate ?? null,
+          };
+        });
+      },
+
+      async getTabunganRiwayat(santriId) {
+        const client = requireSupabase();
+        const { data, error } = await client
+          .from('data_tabungan')
+          .select(
+            '*, santri:santri(nomor_induk, nama_santri, kelas), petugas:profiles(nama_lengkap)'
+          )
+          .eq('santri_id', santriId)
+          .order('tanggal_transaksi', { ascending: false })
+          .order('id', { ascending: false });
+
+        if (error) {
+          throw new Error(
+            `Gagal memuat riwayat tabungan santri: ${error.message}`
+          );
+        }
+
+        return (data ?? []).map((row) => {
+          const s = row.santri as
+            | { nomor_induk?: string; nama_santri?: string; kelas?: string }
+            | null
+            | undefined;
+          const p = row.petugas as
+            | { nama_lengkap?: string }
+            | null
+            | undefined;
+          return {
+            id: Number(row.id),
+            santri_id: Number(row.santri_id),
+            jenis_transaksi: row.jenis_transaksi as JenisTransaksiTabungan,
+            nominal: Number(row.nominal),
+            saldo_sebelumnya: Number(row.saldo_sebelumnya),
+            saldo_baru: Number(row.saldo_baru),
+            tanggal_transaksi: String(row.tanggal_transaksi).slice(0, 10),
+            keterangan: (row.keterangan as string | null) ?? null,
+            dicatat_oleh: String(row.dicatat_oleh),
+            nama_petugas: p?.nama_lengkap ?? 'Staf Administrasi',
+            nomor_induk: s?.nomor_induk,
+            nama_santri: s?.nama_santri,
+            kelas: s?.kelas,
+          };
+        });
+      },
+
+      async createTabunganTransaksi(payload) {
+        const client = requireSupabase();
+        const { data, error } = await client.rpc('record_tabungan_transaksi', {
+          p_santri_id: payload.santri_id,
+          p_jenis_transaksi: payload.jenis_transaksi,
+          p_nominal: payload.nominal,
+          p_keterangan: payload.keterangan ?? null,
+        });
+
+        if (error || !data) {
+          throw new Error(
+            error?.message ?? 'Gagal mencatat mutasi tabungan ke PostgreSQL.'
+          );
+        }
+
+        const parsed = data as {
+          transaksi: TabunganTxRow;
+          saldo_baru: number;
+        };
+        return {
+          transaksi: parsed.transaksi,
+          saldo_baru: Number(parsed.saldo_baru),
+        };
+      },
+
+      async getWaliAnak() {
+        if (!user) return [];
+        const client = requireSupabase();
+        const { data, error } = await client
+          .from('santri')
+          .select('*')
+          .eq('wali_user_id', user.id)
+          .order('id', { ascending: true });
+
+        if (error) {
+          throw new Error(`Gagal memuat profil anak: ${error.message}`);
+        }
+
+        const childIds = (data ?? []).map((r) => Number(r.id));
+        const latestTxMap = new Map<number, string>();
+        if (childIds.length > 0) {
+          const { data: txData } = await client
+            .from('data_tabungan')
+            .select('santri_id, tanggal_transaksi')
+            .in('santri_id', childIds)
+            .order('tanggal_transaksi', { ascending: false })
+            .order('id', { ascending: false });
+
+          for (const tx of txData ?? []) {
+            const sid = Number(tx.santri_id);
+            if (!latestTxMap.has(sid)) {
+              latestTxMap.set(sid, String(tx.tanggal_transaksi).slice(0, 10));
+            }
+          }
+        }
+
+        return Promise.all(
+          (data ?? []).map(async (s) => {
+            const rawPath = (s.foto_santri as string | null) ?? null;
+            const signedFoto = await resolveAvatarUrl(rawPath);
+            return {
+              id: Number(s.id),
+              nomor_induk: String(s.nomor_induk),
+              nama_santri: String(s.nama_santri),
+              kelas: String(s.kelas),
+              nama_wali: String(s.nama_wali),
+              no_wa_wali: String(s.no_wa_wali),
+              status_aktif: s.status_aktif as StatusAktifSantri,
+              saldo_tabungan: Number(s.saldo_tabungan ?? 0),
+              terakhir_tabungan: latestTxMap.get(Number(s.id)) ?? null,
+              foto_santri_path: rawPath,
+              foto_santri: signedFoto,
+            };
+          })
+        );
+      },
+
+      async getWaliTunggakan() {
+        return fetchTunggakanRows('');
+      },
+
+      async getWaliTabungan() {
+        const client = requireSupabase();
+        const { data, error } = await client
+          .from('data_tabungan')
+          .select(
+            '*, santri:santri(nomor_induk, nama_santri, kelas), petugas:profiles(nama_lengkap)'
+          )
+          .order('tanggal_transaksi', { ascending: false })
+          .order('id', { ascending: false });
+
+        if (error) {
+          throw new Error(`Gagal memuat mutasi tabungan anak: ${error.message}`);
+        }
+
+        return (data ?? []).map((row) => {
+          const s = row.santri as
+            | { nomor_induk?: string; nama_santri?: string; kelas?: string }
+            | null
+            | undefined;
+          const p = row.petugas as
+            | { nama_lengkap?: string }
+            | null
+            | undefined;
+          return {
+            id: Number(row.id),
+            santri_id: Number(row.santri_id),
+            jenis_transaksi: row.jenis_transaksi as JenisTransaksiTabungan,
+            nominal: Number(row.nominal),
+            saldo_sebelumnya: Number(row.saldo_sebelumnya),
+            saldo_baru: Number(row.saldo_baru),
+            tanggal_transaksi: String(row.tanggal_transaksi).slice(0, 10),
+            keterangan: (row.keterangan as string | null) ?? null,
+            dicatat_oleh: String(row.dicatat_oleh),
+            nama_petugas: p?.nama_lengkap ?? 'Staf Administrasi',
+            nomor_induk: s?.nomor_induk,
+            nama_santri: s?.nama_santri,
+            kelas: s?.kelas,
+          };
+        });
+      },
+
+      async getWaliPembayaran() {
+        return fetchPembayaranRows('');
+      },
+
+      pengumumanList,
+      refreshPengumuman: loadPengumumanFromSupabase,
+
+      async createPengumuman(payload) {
+        const client = requireSupabase();
+        const { data, error } = await client
+          .from('pengumuman')
+          .insert({
+            tanggal: payload.tanggal,
+            judul: payload.judul.trim(),
+            isi: payload.isi.trim(),
+            kategori: payload.kategori,
+            created_by: user?.id ?? null,
+          })
+          .select('id, tanggal, judul, isi, kategori')
+          .single();
+
+        if (error || !data) {
+          throw new Error(
+            error?.message ?? 'Gagal menyimpan pengumuman ke database.'
+          );
+        }
+
+        const created: PengumumanPondok = {
+          id: String(data.id),
+          tanggal: String(data.tanggal).slice(0, 10),
+          judul: String(data.judul),
+          isi: String(data.isi),
+          kategori: data.kategori as PengumumanPondok['kategori'],
+        };
+        setPengumumanList((prev) => [created, ...prev]);
+        return created;
+      },
+
+      async updatePengumuman(id, payload) {
+        const client = requireSupabase();
+        const numericId = Number(id);
+        const { data, error } = await client
+          .from('pengumuman')
+          .update({
+            tanggal: payload.tanggal,
+            judul: payload.judul.trim(),
+            isi: payload.isi.trim(),
+            kategori: payload.kategori,
+          })
+          .eq('id', numericId)
+          .select('id, tanggal, judul, isi, kategori')
+          .single();
+
+        if (error || !data) {
+          throw new Error(error?.message ?? 'Gagal memperbarui pengumuman.');
+        }
+
+        const updated: PengumumanPondok = {
+          id: String(data.id),
+          tanggal: String(data.tanggal).slice(0, 10),
+          judul: String(data.judul),
+          isi: String(data.isi),
+          kategori: data.kategori as PengumumanPondok['kategori'],
+        };
+        setPengumumanList((prev) =>
+          prev.map((item) => (item.id === id ? updated : item))
+        );
+      },
+
+      async deletePengumuman(id) {
+        const client = requireSupabase();
+        const { error } = await client
+          .from('pengumuman')
+          .delete()
+          .eq('id', Number(id));
+
+        if (error) {
+          throw new Error(`Gagal menghapus pengumuman: ${error.message}`);
+        }
+
+        setPengumumanList((prev) => prev.filter((item) => item.id !== id));
+      },
+    };
+  }, [
+    user,
+    authReady,
+    activeRoute,
+    routeIntent,
+    selectedWaliSantriId,
+    darkMode,
+    detailSantriId,
+    toggleDarkMode,
+    openSantriDetail,
+    closeSantriDetail,
+    navigateWithIntent,
+    clearRouteIntent,
+    hydrateSupabaseSession,
+    logout,
+    pengumumanList,
+    loadPengumumanFromSupabase,
+  ]);
+
+  return (
+    <SipondokDataContext.Provider value={value}>
+      {children}
+    </SipondokDataContext.Provider>
+  );
+}
+
+export function useSipondokData() {
+  const ctx = useContext(SipondokDataContext);
+  if (!ctx) {
+    throw new Error(
+      'useSipondokData harus digunakan di dalam SipondokDataProvider'
+    );
+  }
+  return ctx;
+}
