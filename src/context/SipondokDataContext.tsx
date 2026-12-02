@@ -85,9 +85,21 @@ async function mapProfileToAuthUser(raw: RawProfileRow): Promise<AuthUser> {
   };
 }
 
+export interface PendingAdminProfileSetup {
+  userId: string;
+  email: string | null;
+  accessToken: string;
+  refreshToken: string;
+  suggestedName: string;
+  suggestedUsername: string;
+  existingNoWa: string | null;
+}
+
 interface SipondokDataContextValue {
   user: AuthUser | null;
   authReady: boolean;
+  pendingAdminSetup: PendingAdminProfileSetup | null;
+  setPendingAdminSetup: (value: PendingAdminProfileSetup | null) => void;
   activeRoute: AppRoute;
   setActiveRoute: (route: AppRoute) => void;
   routeIntent: RouteIntent | null;
@@ -218,6 +230,8 @@ const SipondokDataContext = createContext<SipondokDataContextValue | null>(null)
 export function SipondokDataProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authReady, setAuthReady] = useState(!isSupabaseConfigured);
+  const [pendingAdminSetup, setPendingAdminSetup] =
+    useState<PendingAdminProfileSetup | null>(null);
   const [activeRoute, setActiveRoute] = useState<AppRoute>('dashboard');
   const [routeIntent, setRouteIntent] = useState<RouteIntent | null>(null);
   const [selectedWaliSantriId, setSelectedWaliSantriId] = useState<number | null>(
@@ -254,21 +268,112 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
     return mapped;
   }, []);
 
-  const syncUserFromSupabaseId = useCallback(
-    async (userId: string, setDefaultRouteIfUnauthed: boolean) => {
+  const syncUserFromSupabaseSession = useCallback(
+    async (
+      session: {
+        access_token: string;
+        refresh_token: string;
+        user: {
+          id: string;
+          email?: string;
+          user_metadata?: Record<string, unknown>;
+        };
+      },
+      setDefaultRouteIfUnauthed: boolean
+    ) => {
       if (!supabase) return;
       const { data: profileRow, error } = await supabase
         .from('profiles')
         .select('*')
-        .eq('id', userId)
+        .eq('id', session.user.id)
         .maybeSingle();
 
+      const email = session.user.email ?? null;
+      const meta = session.user.user_metadata ?? {};
+      const emailPrefix = email ? email.split('@')[0] : 'admin';
+
       if (error || !profileRow) {
+        const srv = await supabaseServerApi.getStatus().catch(() => null);
+        if (!srv?.needsAdminSetup) {
+          try {
+            const ensured = await supabaseServerApi.ensureWaliProfile(
+              session.access_token,
+              {
+                nama_lengkap:
+                  typeof meta.nama_lengkap === 'string'
+                    ? meta.nama_lengkap
+                    : undefined,
+                username:
+                  typeof meta.username === 'string'
+                    ? meta.username
+                    : undefined,
+                no_wa:
+                  typeof meta.no_wa === 'string' ? meta.no_wa : undefined,
+              }
+            );
+            setPendingAdminSetup(null);
+            const mappedWali: AuthUser = {
+              ...ensured.user,
+              foto_profil_path: ensured.user.foto_profil ?? null,
+              foto_profil: await resolveAvatarUrl(ensured.user.foto_profil),
+            };
+            setUser((prev) => {
+              if (setDefaultRouteIfUnauthed && !prev) {
+                setActiveRoute(
+                  mappedWali.role === 'admin' ? 'dashboard' : 'wali-dashboard'
+                );
+              }
+              return mappedWali;
+            });
+            void loadPengumumanFromSupabase();
+            return;
+          } catch {
+            // Biarkan fallback jika server belum siap
+          }
+        }
+
         setUser(null);
+        setPendingAdminSetup({
+          userId: session.user.id,
+          email,
+          accessToken: session.access_token,
+          refreshToken: session.refresh_token,
+          suggestedName:
+            typeof meta.nama_lengkap === 'string' && meta.nama_lengkap.trim()
+              ? meta.nama_lengkap.trim()
+              : emailPrefix,
+          suggestedUsername:
+            typeof meta.username === 'string' && meta.username.trim()
+              ? meta.username.trim().toLowerCase()
+              : emailPrefix.toLowerCase().replace(/[^a-z0-9._-]/g, '') || 'admin',
+          existingNoWa:
+            typeof meta.no_wa === 'string' && meta.no_wa.trim()
+              ? meta.no_wa.trim()
+              : null,
+        });
         return;
       }
 
-      const mapped = await mapProfileToAuthUser(profileRow as RawProfileRow);
+      const raw = profileRow as RawProfileRow;
+      if (raw.role !== 'admin') {
+        const srv = await supabaseServerApi.getStatus().catch(() => null);
+        if (srv?.needsAdminSetup) {
+          setUser(null);
+          setPendingAdminSetup({
+            userId: session.user.id,
+            email: raw.email ?? email,
+            accessToken: session.access_token,
+            refreshToken: session.refresh_token,
+            suggestedName: raw.nama_lengkap || emailPrefix,
+            suggestedUsername: raw.username || emailPrefix.toLowerCase(),
+            existingNoWa: raw.no_wa,
+          });
+          return;
+        }
+      }
+
+      setPendingAdminSetup(null);
+      const mapped = await mapProfileToAuthUser(raw);
       setUser((prev) => {
         if (setDefaultRouteIfUnauthed && !prev) {
           setActiveRoute(
@@ -291,15 +396,59 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
 
     let active = true;
 
-    void supabase.auth
-      .getSession()
-      .then(async ({ data }) => {
-        if (!active) return;
-        const sessionUser = data.session?.user;
-        if (sessionUser) {
-          await syncUserFromSupabaseId(sessionUser.id, true);
+    async function hydrateInitialSession() {
+      const client = supabase;
+      if (!client) return;
+      const { data, error } = await client.auth.getSession();
+      if (!active) return;
+
+      if (error || !data.session?.user) {
+        setUser(null);
+        setPendingAdminSetup(null);
+        return;
+      }
+
+      let activeSession = data.session;
+      const nowSec = Math.floor(Date.now() / 1000);
+      const needsRefresh =
+        typeof activeSession.expires_at === 'number' &&
+        activeSession.expires_at - 60 <= nowSec;
+
+      if (needsRefresh) {
+        const { data: refreshed } = await client.auth.refreshSession();
+        if (refreshed.session?.user) {
+          activeSession = refreshed.session;
+        }
+      }
+
+      // Pastikan access_token benar-benar diterima server Supabase Auth project aktif
+      const { data: userRes, error: userErr } = await client.auth.getUser(
+        activeSession.access_token
+      );
+
+      if (userErr || !userRes.user) {
+        const { data: refreshedAfterFail } = await client.auth.refreshSession();
+        if (refreshedAfterFail.session?.user) {
+          activeSession = refreshedAfterFail.session;
         } else {
+          await client.auth.signOut({ scope: 'local' });
+          if (active) {
+            setUser(null);
+            setPendingAdminSetup(null);
+          }
+          return;
+        }
+      }
+
+      if (!active) return;
+      await syncUserFromSupabaseSession(activeSession, true);
+    }
+
+    void hydrateInitialSession()
+      .catch(() => {
+        if (active) {
           setUser(null);
+          setPendingAdminSetup(null);
         }
       })
       .finally(() => {
@@ -311,14 +460,19 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
         if (!active) return;
         if (event === 'SIGNED_OUT' || !session?.user) {
           setUser(null);
+          setPendingAdminSetup(null);
           setPengumumanList([]);
           setSelectedWaliSantriId(null);
           setDetailSantriId(null);
           setRouteIntent(null);
           return;
         }
-        if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
-          void syncUserFromSupabaseId(session.user.id, false);
+        if (
+          event === 'SIGNED_IN' ||
+          event === 'TOKEN_REFRESHED' ||
+          event === 'USER_UPDATED'
+        ) {
+          void syncUserFromSupabaseSession(session, false);
         }
       }
     );
@@ -327,7 +481,7 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
       active = false;
       listener.subscription.unsubscribe();
     };
-  }, [syncUserFromSupabaseId]);
+  }, [syncUserFromSupabaseSession]);
 
   const toggleDarkMode = useCallback(() => {
     setDarkMode((prev) => !prev);
@@ -389,6 +543,7 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
         created_at: profile.created_at,
       };
 
+      setPendingAdminSetup(null);
       setUser(resolvedUser);
       setRouteIntent(null);
       setSelectedWaliSantriId(null);
@@ -405,6 +560,7 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
     if (supabase) {
       await supabase.auth.signOut().catch(() => undefined);
     }
+    setPendingAdminSetup(null);
     setUser(null);
     setPengumumanList([]);
     setRouteIntent(null);
@@ -461,6 +617,9 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
             status_aktif: row.status_aktif as StatusAktifSantri,
             wali_username: waliRel?.username ?? null,
             wali_akun_nama: waliRel?.nama_lengkap ?? null,
+            kode_verifikasi: (row.kode_verifikasi as string | null) ?? null,
+            kode_verifikasi_dibuat_pada:
+              (row.kode_verifikasi_dibuat_pada as string | null) ?? null,
             foto_santri_path: rawPath,
             foto_santri: signedFoto,
             created_at: String(row.created_at),
@@ -586,6 +745,8 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
     return {
       user,
       authReady,
+      pendingAdminSetup,
+      setPendingAdminSetup,
       activeRoute,
       setActiveRoute,
       routeIntent,
@@ -625,27 +786,20 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
             ? payload.jabatan?.trim() || user.jabatan || 'Staf Administrasi Pondok'
             : user.jabatan ?? 'Wali Santri';
 
-        let nextStoragePath = user.foto_profil_path ?? null;
+        const oldStoragePath = user.foto_profil_path ?? null;
+        let nextStoragePath = oldStoragePath;
         let nextSignedUrl = user.foto_profil ?? null;
+        let newlyUploadedPath: string | null = null;
 
         if (payload.fotoFile) {
           const uploaded = await uploadAvatarToSupabase(payload.fotoFile, {
             entityType: 'user',
             entityId: user.id,
           });
-          if (user.foto_profil_path) {
-            await removeAvatarFromSupabase(user.foto_profil_path).catch(
-              () => undefined
-            );
-          }
+          newlyUploadedPath = uploaded.storagePath;
           nextStoragePath = uploaded.storagePath;
           nextSignedUrl = uploaded.signedUrl;
         } else if (payload.foto_profil === null) {
-          if (user.foto_profil_path) {
-            await removeAvatarFromSupabase(user.foto_profil_path).catch(
-              () => undefined
-            );
-          }
           nextStoragePath = null;
           nextSignedUrl = null;
         }
@@ -668,8 +822,19 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
           .single();
 
         if (error || !updatedRow) {
+          if (newlyUploadedPath) {
+            await removeAvatarFromSupabase(newlyUploadedPath).catch(
+              () => undefined
+            );
+          }
           throw new Error(
             error?.message ?? 'Gagal menyimpan perubahan profil ke database.'
+          );
+        }
+
+        if (oldStoragePath && oldStoragePath !== nextStoragePath) {
+          await removeAvatarFromSupabase(oldStoragePath).catch(
+            () => undefined
           );
         }
 
@@ -742,20 +907,16 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
 
         const oldPath = (existingRow?.foto_santri as string | null) ?? null;
         let nextPath = oldPath;
+        let newlyUploadedPath: string | null = null;
 
         if (fotoFile) {
           const uploaded = await uploadAvatarToSupabase(fotoFile, {
             entityType: 'santri',
             entityId: santriId,
           });
+          newlyUploadedPath = uploaded.storagePath;
           nextPath = uploaded.storagePath;
-          if (oldPath) {
-            await removeAvatarFromSupabase(oldPath).catch(() => undefined);
-          }
         } else if (fotoSantri === null) {
-          if (oldPath) {
-            await removeAvatarFromSupabase(oldPath).catch(() => undefined);
-          }
           nextPath = null;
         }
 
@@ -765,7 +926,16 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
           .eq('id', santriId);
 
         if (error) {
+          if (newlyUploadedPath) {
+            await removeAvatarFromSupabase(newlyUploadedPath).catch(
+              () => undefined
+            );
+          }
           throw new Error(`Gagal menyimpan foto santri: ${error.message}`);
+        }
+
+        if (oldPath && oldPath !== nextPath) {
+          await removeAvatarFromSupabase(oldPath).catch(() => undefined);
         }
 
         return { persistedToServer: true };
@@ -894,21 +1064,17 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
         const oldPath = (existingRow?.foto_santri as string | null) ?? null;
         let nextPath = oldPath;
         let nextSignedUrl: string | null | undefined;
+        let newlyUploadedPath: string | null = null;
 
         if (payload.fotoFile) {
           const uploaded = await uploadAvatarToSupabase(payload.fotoFile, {
             entityType: 'santri',
             entityId: id,
           });
+          newlyUploadedPath = uploaded.storagePath;
           nextPath = uploaded.storagePath;
           nextSignedUrl = uploaded.signedUrl;
-          if (oldPath) {
-            await removeAvatarFromSupabase(oldPath).catch(() => undefined);
-          }
         } else if (payload.foto_santri === null) {
-          if (oldPath) {
-            await removeAvatarFromSupabase(oldPath).catch(() => undefined);
-          }
           nextPath = null;
           nextSignedUrl = null;
         }
@@ -930,12 +1096,21 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
           .single();
 
         if (error || !updated) {
+          if (newlyUploadedPath) {
+            await removeAvatarFromSupabase(newlyUploadedPath).catch(
+              () => undefined
+            );
+          }
           if (error?.code === '23505') {
             throw new Error(
               `Nomor Induk ${payload.nomor_induk} sudah digunakan santri lain.`
             );
           }
           throw new Error(error?.message ?? 'Gagal memperbarui data santri.');
+        }
+
+        if (oldPath && oldPath !== nextPath) {
+          await removeAvatarFromSupabase(oldPath).catch(() => undefined);
         }
 
         const waliRel = updated.wali as
@@ -1460,6 +1635,7 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
   }, [
     user,
     authReady,
+    pendingAdminSetup,
     activeRoute,
     routeIntent,
     selectedWaliSantriId,

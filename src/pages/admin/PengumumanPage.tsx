@@ -8,7 +8,10 @@ import {
 } from 'lucide-react';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { ModalDrawer } from '../../components/ui/ModalDrawer';
+import { PondokPhoto } from '../../components/ui/PondokPhoto';
+import { SipondokLogo } from '../../components/ui/SipondokLogo';
 import { useToast } from '../../components/ui/ToastProvider';
+import { PONDOK_MEDIA } from '../../constants/pondokMedia';
 import { useSipondokData } from '../../context/SipondokDataContext';
 import type { PengumumanPondok } from '../../types/sipondok';
 import { formatTanggalIndonesia } from '../../utils/sipondokLogic';
@@ -136,6 +139,45 @@ export function PengumumanPage() {
 
   return (
     <div className="space-y-5">
+      {/* Hero Informasi & Kegiatan Pondok (BG 5) */}
+      <section
+        aria-label="Header pengumuman dan kegiatan pondok"
+        className="relative min-h-[160px] sm:min-h-[190px] overflow-hidden rounded-2xl border border-emerald-900/40 bg-emerald-950 text-white shadow-xs"
+      >
+        <PondokPhoto
+          src={PONDOK_MEDIA.kegiatanPanggung.src}
+          alt={PONDOK_MEDIA.kegiatanPanggung.alt}
+          decorative
+          className="pointer-events-none absolute inset-0 h-full w-full"
+          imgClassName="h-full w-full object-cover object-[76%_22%] sm:object-[80%_20%]"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-emerald-950/95 via-emerald-950/80 to-emerald-950/20"
+        />
+        <div
+          aria-hidden="true"
+          className="pondok-accent-line relative z-10 h-1 w-full"
+        />
+        <div className="relative z-10 flex min-h-[156px] sm:min-h-[186px] flex-col justify-between p-4 sm:p-6">
+          <div className="flex items-center gap-2.5">
+            <SipondokLogo size="sm" className="ring-white/25" />
+            <p className="text-xs font-semibold text-emerald-200">
+              Informasi &amp; Kegiatan Pesantren
+            </p>
+          </div>
+          <div className="mt-4 max-w-xl">
+            <h2 className="text-lg sm:text-xl font-bold text-white">
+              Pengumuman Resmi Pondok Pesantren Ulumul Qur&apos;an
+            </h2>
+            <p className="mt-1 text-xs sm:text-sm text-emerald-100/90">
+              Setiap pengumuman yang dipublikasikan di sini langsung tersinkron
+              ke Portal Wali Santri secara real-time.
+            </p>
+          </div>
+        </div>
+      </section>
+
       {/* Toolbar */}
       <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-900">
         <div className="flex min-w-0 flex-1 flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">

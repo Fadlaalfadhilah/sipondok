@@ -1,27 +1,354 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
+export interface SupabaseClientConfigCheck {
+  ok: boolean;
+  url: string;
+  anonKey: string;
+  rawUrlPresent: boolean;
+  rawKeyPresent: boolean;
+  urlValid: boolean;
+  keyValid: boolean;
+  isForbiddenSecretKey: boolean;
+  error: string | null;
+  urlError: string | null;
+  keyError: string | null;
+}
+
+function cleanEnvValue(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return value.trim().replace(/^['"]|['"]$/g, '').trim();
+}
+
+export function isValidSupabaseHttpUrl(value: string): boolean {
+  if (!value) return false;
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return false;
+    }
+    const host = parsed.hostname.toLowerCase();
+    if (!host) return false;
+    if (host.includes('your-project-ref') || host === 'project-ref.supabase.co') {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function normalizeSupabaseProjectUrl(value: string): string {
+  try {
+    const parsed = new URL(value);
+    if (/^\/rest\/v1\/?$/i.test(parsed.pathname)) {
+      return parsed.origin;
+    }
+    return value.replace(/\/+$/, '');
+  } catch {
+    return value;
+  }
+}
+
+export function extractSupabaseHostFromUrl(value: string): string {
+  if (!value) return '-';
+  try {
+    return new URL(value).host;
+  } catch {
+    return '-';
+  }
+}
+
+function decodeBase64UrlToString(segment: string): string {
+  const normalized = segment.replace(/-/g, '+').replace(/_/g, '/');
+  const padded = normalized.padEnd(
+    normalized.length + ((4 - (normalized.length % 4)) % 4),
+    '='
+  );
+  if (typeof globalThis.atob === 'function') {
+    return globalThis.atob(padded);
+  }
+  return Buffer.from(padded, 'base64').toString('utf8');
+}
+
+export function detectServiceRoleKey(key: string): boolean {
+  if (!key) return false;
+  const trimmed = key.trim();
+  if (/^sb_secret_/i.test(trimmed)) {
+    return true;
+  }
+  const parts = trimmed.split('.');
+  if (parts.length === 3 && parts[1]) {
+    try {
+      const jsonText = decodeBase64UrlToString(parts[1]);
+      const payload = JSON.parse(jsonText) as { role?: unknown };
+      if (payload && payload.role === 'service_role') {
+        return true;
+      }
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+export function maskSupabaseKey(key: string): string {
+  const trimmed = cleanEnvValue(key);
+  if (!trimmed) return 'Belum diisi';
+  if (trimmed.length <= 14) {
+    return `${trimmed.slice(0, 4)}••••`;
+  }
+  return `${trimmed.slice(0, 12)}••••${trimmed.slice(-4)}`;
+}
+
+export function validateSupabaseClientConfig(
+  rawUrlInput: unknown,
+  rawAnonKeyInput: unknown
+): SupabaseClientConfigCheck {
+  const rawUrl = cleanEnvValue(rawUrlInput);
+  const rawAnonKey = cleanEnvValue(rawAnonKeyInput);
+  const rawUrlPresent = Boolean(rawUrl);
+  const rawKeyPresent = Boolean(rawAnonKey);
+
+  if (!rawUrl && !rawAnonKey) {
+    return {
+      ok: false,
+      url: '',
+      anonKey: '',
+      rawUrlPresent: false,
+      rawKeyPresent: false,
+      urlValid: false,
+      keyValid: false,
+      isForbiddenSecretKey: false,
+      error: null,
+      urlError: 'VITE_SUPABASE_URL belum diisi.',
+      keyError: 'VITE_SUPABASE_ANON_KEY belum diisi.',
+    };
+  }
+
+  const urlValid = isValidSupabaseHttpUrl(rawUrl);
+  const anonLooksLikeUrl = isValidSupabaseHttpUrl(rawAnonKey);
+  const isForbiddenSecretKey = detectServiceRoleKey(rawAnonKey);
+
+  if (!urlValid && anonLooksLikeUrl) {
+    const msg =
+      'Nilai VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY tertukar. Pastikan VITE_SUPABASE_URL berisi URL project (https://xxxx.supabase.co tanpa /rest/v1/) dan VITE_SUPABASE_ANON_KEY berisi anon/publishable key.';
+    return {
+      ok: false,
+      url: '',
+      anonKey: '',
+      rawUrlPresent,
+      rawKeyPresent,
+      urlValid: false,
+      keyValid: false,
+      isForbiddenSecretKey: false,
+      error: msg,
+      urlError: 'VITE_SUPABASE_URL berisi key, bukan URL project Supabase.',
+      keyError: 'VITE_SUPABASE_ANON_KEY berisi URL, bukan publishable/anon key.',
+    };
+  }
+
+  if (isForbiddenSecretKey) {
+    const msg =
+      'VITE_SUPABASE_ANON_KEY tidak boleh menggunakan service_role atau secret key! Segera ganti dengan Publishable Key / Anon Key agar aman di frontend.';
+    return {
+      ok: false,
+      url: urlValid ? normalizeSupabaseProjectUrl(rawUrl) : '',
+      anonKey: '',
+      rawUrlPresent,
+      rawKeyPresent,
+      urlValid,
+      keyValid: false,
+      isForbiddenSecretKey: true,
+      error: msg,
+      urlError: urlValid
+        ? null
+        : rawUrl
+          ? 'VITE_SUPABASE_URL tidak valid.'
+          : 'VITE_SUPABASE_URL belum diisi.',
+      keyError: msg,
+    };
+  }
+
+  if (!urlValid) {
+    const msg = rawUrl
+      ? 'VITE_SUPABASE_URL tidak valid. Harus berupa URL HTTP/HTTPS yang benar (contoh: https://xxxx.supabase.co).'
+      : 'VITE_SUPABASE_URL belum diisi di Secrets Google AI Studio / .env.';
+    return {
+      ok: false,
+      url: '',
+      anonKey: '',
+      rawUrlPresent,
+      rawKeyPresent,
+      urlValid: false,
+      keyValid: Boolean(rawAnonKey) && !anonLooksLikeUrl,
+      isForbiddenSecretKey: false,
+      error: msg,
+      urlError: msg,
+      keyError: rawAnonKey
+        ? anonLooksLikeUrl
+          ? 'VITE_SUPABASE_ANON_KEY tidak valid karena berisi URL.'
+          : null
+        : 'VITE_SUPABASE_ANON_KEY belum diisi.',
+    };
+  }
+
+  if (!rawAnonKey) {
+    const msg =
+      'VITE_SUPABASE_ANON_KEY belum diisi di Secrets Google AI Studio / .env.';
+    return {
+      ok: false,
+      url: normalizeSupabaseProjectUrl(rawUrl),
+      anonKey: '',
+      rawUrlPresent,
+      rawKeyPresent,
+      urlValid: true,
+      keyValid: false,
+      isForbiddenSecretKey: false,
+      error: msg,
+      urlError: null,
+      keyError: msg,
+    };
+  }
+
+  if (anonLooksLikeUrl) {
+    const msg =
+      'VITE_SUPABASE_ANON_KEY tidak valid karena berisi URL, bukan anon/publishable key Supabase.';
+    return {
+      ok: false,
+      url: normalizeSupabaseProjectUrl(rawUrl),
+      anonKey: '',
+      rawUrlPresent,
+      rawKeyPresent,
+      urlValid: true,
+      keyValid: false,
+      isForbiddenSecretKey: false,
+      error: msg,
+      urlError: null,
+      keyError: msg,
+    };
+  }
+
+  return {
+    ok: true,
+    url: normalizeSupabaseProjectUrl(rawUrl),
+    anonKey: rawAnonKey,
+    rawUrlPresent,
+    rawKeyPresent,
+    urlValid: true,
+    keyValid: true,
+    isForbiddenSecretKey: false,
+    error: null,
+    urlError: null,
+    keyError: null,
+  };
+}
+
 const env = (import.meta as ImportMeta & { env?: Record<string, unknown> }).env;
-const rawUrl = typeof env?.VITE_SUPABASE_URL === 'string' ? env.VITE_SUPABASE_URL.trim() : '';
-const rawAnonKey =
-  typeof env?.VITE_SUPABASE_ANON_KEY === 'string' ? env.VITE_SUPABASE_ANON_KEY.trim() : '';
+const configCheck = validateSupabaseClientConfig(
+  env?.VITE_SUPABASE_URL,
+  env?.VITE_SUPABASE_ANON_KEY
+);
 
-export const supabaseUrl = rawUrl;
-export const isSupabaseConfigured = Boolean(rawUrl && rawAnonKey);
+let clientInstance: SupabaseClient | null = null;
+let runtimeInitError: string | null = configCheck.error;
 
-export const supabase: SupabaseClient | null = isSupabaseConfigured
-  ? createClient(rawUrl, rawAnonKey, {
+if (configCheck.ok) {
+  try {
+    clientInstance = createClient(configCheck.url, configCheck.anonKey, {
       auth: {
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: true,
       },
-    })
-  : null;
+    });
+  } catch (err) {
+    clientInstance = null;
+    runtimeInitError =
+      err instanceof Error
+        ? err.message
+        : 'Gagal menginisialisasi klien Supabase.';
+  }
+}
+
+export const supabaseUrl = configCheck.url;
+export const supabaseHost = extractSupabaseHostFromUrl(configCheck.url);
+export const supabaseKeyMasked = configCheck.isForbiddenSecretKey
+  ? 'DITOLAK (service_role / secret key)'
+  : configCheck.keyValid
+    ? maskSupabaseKey(configCheck.anonKey)
+    : configCheck.rawKeyPresent
+      ? 'Format key tidak valid'
+      : 'Belum diisi';
+export const supabaseConfigCheck = {
+  ok: configCheck.ok && Boolean(clientInstance),
+  rawUrlPresent: configCheck.rawUrlPresent,
+  rawKeyPresent: configCheck.rawKeyPresent,
+  urlValid: configCheck.urlValid,
+  keyValid: configCheck.keyValid,
+  isForbiddenSecretKey: configCheck.isForbiddenSecretKey,
+  urlError: configCheck.urlError,
+  keyError: configCheck.keyError,
+};
+export const supabaseConfigError = runtimeInitError;
+export const isSupabaseConfigured = Boolean(clientInstance);
+export const supabase: SupabaseClient | null = clientInstance;
+
+export async function probeSupabaseAuthGateway(): Promise<{
+  ok: boolean;
+  httpStatus: number | null;
+  error?: string;
+}> {
+  if (!configCheck.ok || !configCheck.url || !configCheck.anonKey) {
+    return {
+      ok: false,
+      httpStatus: null,
+      error:
+        runtimeInitError ??
+        'VITE_SUPABASE_URL atau VITE_SUPABASE_ANON_KEY belum valid.',
+    };
+  }
+
+  try {
+    const response = await fetch(`${configCheck.url}/auth/v1/settings`, {
+      method: 'GET',
+      headers: {
+        apikey: configCheck.anonKey,
+        Authorization: `Bearer ${configCheck.anonKey}`,
+      },
+    });
+
+    if (response.ok) {
+      return { ok: true, httpStatus: response.status };
+    }
+
+    const bodyText = await response.text().catch(() => '');
+    return {
+      ok: false,
+      httpStatus: response.status,
+      error:
+        response.status === 401 || response.status === 403
+          ? 'API key ditolak oleh Supabase (HTTP ' +
+            response.status +
+            '). Pastikan VITE_SUPABASE_ANON_KEY sesuai dengan project URL.'
+          : bodyText || `Gateway Supabase mengembalikan status HTTP ${response.status}.`,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      httpStatus: null,
+      error:
+        err instanceof Error
+          ? err.message
+          : 'Gagal menghubungi endpoint Supabase.',
+    };
+  }
+}
 
 export function requireSupabase(): SupabaseClient {
   if (!supabase) {
     throw new Error(
-      'Konfigurasi Supabase belum diisi. Lengkapi VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY di file .env lalu muat ulang aplikasi.'
+      supabaseConfigError ??
+        'Konfigurasi Supabase belum diisi. Lengkapi VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY melalui Secrets Google AI Studio atau file .env lalu muat ulang aplikasi.'
     );
   }
   return supabase;

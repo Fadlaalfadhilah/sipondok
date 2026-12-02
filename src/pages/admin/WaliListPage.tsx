@@ -1,11 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
+  CheckCircle2,
+  Clock,
   Phone,
   Search,
+  ShieldCheck,
   UserCheck,
   UserPlus,
   Users,
+  XCircle,
 } from 'lucide-react';
 import { DataPagination } from '../../components/ui/DataPagination';
 import { EmptyState } from '../../components/ui/EmptyState';
@@ -13,8 +17,17 @@ import { TableRowsSkeleton } from '../../components/ui/LoadingSkeleton';
 import { ModalDrawer } from '../../components/ui/ModalDrawer';
 import { useToast } from '../../components/ui/ToastProvider';
 import { useSipondokData } from '../../context/SipondokDataContext';
-import type { AuthUser, SantriRow } from '../../types/sipondok';
-import { isValidWhatsAppContact } from '../../utils/sipondokLogic';
+import { supabase } from '../../lib/supabase';
+import { supabaseServerApi } from '../../services/supabaseApi';
+import type {
+  AuthUser,
+  SantriRow,
+  WaliLinkRequest,
+} from '../../types/sipondok';
+import {
+  formatTanggalIndonesia,
+  isValidWhatsAppContact,
+} from '../../utils/sipondokLogic';
 
 const PAGE_SIZE = 6;
 
@@ -27,6 +40,12 @@ export function WaliListPage() {
     Array<AuthUser & { created_at: string }>
   >([]);
   const [santriList, setSantriList] = useState<SantriRow[]>([]);
+  const [linkRequests, setLinkRequests] = useState<WaliLinkRequest[]>([]);
+  const [requestFilter, setRequestFilter] = useState<'menunggu' | 'semua'>(
+    'menunggu'
+  );
+  const [decisionNotes, setDecisionNotes] = useState<Record<number, string>>({});
+  const [processingReqId, setProcessingReqId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
 
@@ -50,12 +69,32 @@ export function WaliListPage() {
     setLoading(true);
     setLoadError('');
     try {
-      const [users, santri] = await Promise.all([
+      const sessionToken = supabase
+        ? (await supabase.auth.getSession()).data.session?.access_token
+        : undefined;
+
+      let waliReqErr = '';
+      const [users, santri, reqRes] = await Promise.all([
         listUsers(),
         listSantri('', ''),
+        sessionToken
+          ? supabaseServerApi
+              .getAdminWaliRequests(sessionToken)
+              .catch((e) => {
+                waliReqErr =
+                  e instanceof Error
+                    ? e.message
+                    : 'Gagal memuat daftar pengajuan wali santri.';
+                return { requests: [] as WaliLinkRequest[] };
+              })
+          : Promise.resolve({ requests: [] as WaliLinkRequest[] }),
       ]);
       setWaliUsers(users.filter((u) => u.role === 'wali_santri'));
       setSantriList(santri);
+      setLinkRequests(reqRes.requests);
+      if (waliReqErr) {
+        setLoadError(waliReqErr);
+      }
     } catch (err) {
       setLoadError(
         err instanceof Error ? err.message : 'Gagal memuat daftar wali santri.'
@@ -68,6 +107,56 @@ export function WaliListPage() {
   useEffect(() => {
     void loadAll();
   }, []);
+
+  async function handleDecideRequest(
+    reqItem: WaliLinkRequest,
+    decision: 'disetujui' | 'ditolak'
+  ) {
+    if (!supabase) return;
+    setProcessingReqId(reqItem.id);
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session?.access_token) {
+        throw new Error('Sesi Admin tidak valid. Silakan login ulang.');
+      }
+
+      const note = decisionNotes[reqItem.id]?.trim();
+      await supabaseServerApi.decideWaliRequest(
+        session.access_token,
+        reqItem.id,
+        {
+          decision,
+          catatan_admin: note || undefined,
+        }
+      );
+
+      showToast({
+        variant: decision === 'disetujui' ? 'success' : 'info',
+        title:
+          decision === 'disetujui'
+            ? 'Penautan Wali Disetujui'
+            : 'Penautan Wali Ditolak',
+        message:
+          decision === 'disetujui'
+            ? `Akun ${reqItem.wali?.nama_lengkap ?? 'Wali'} kini terhubung ke santri ${reqItem.santri?.nama_santri ?? reqItem.nomor_induk_input}.`
+            : `Permintaan untuk NIS ${reqItem.nomor_induk_input} ditandai ditolak.`,
+      });
+      await loadAll();
+    } catch (err) {
+      showToast({
+        variant: 'error',
+        title: 'Gagal Memproses Pengajuan',
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Terjadi kesalahan saat memproses pengajuan wali.',
+      });
+    } finally {
+      setProcessingReqId(null);
+    }
+  }
 
   const filtered = waliUsers.filter((w) => {
     const linked = santriList.filter((s) => s.wali_user_id === w.id);
@@ -139,6 +228,14 @@ export function WaliListPage() {
     }
   }
 
+  const pendingCount = linkRequests.filter(
+    (r) => r.status === 'menunggu'
+  ).length;
+  const visibleRequests =
+    requestFilter === 'menunggu'
+      ? linkRequests.filter((r) => r.status === 'menunggu')
+      : linkRequests;
+
   return (
     <div className="space-y-6">
       {loadError && (
@@ -150,6 +247,183 @@ export function WaliListPage() {
           <span>{loadError}</span>
         </div>
       )}
+
+      {/* Antrean Persetujuan Permintaan Hubungan Wali - Santri */}
+      <section className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5 dark:border-slate-800">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  Permintaan Penautan Akun Wali Santri
+                </h2>
+                {pendingCount > 0 && (
+                  <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
+                    <Clock className="h-3 w-3" />
+                    {pendingCount} Menunggu Persetujuan
+                  </span>
+                )}
+              </div>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                Wali yang mendaftar mandiri tanpa kode verifikasi pondok akan
+                muncul di sini untuk ditinjau sebelum memperoleh akses data santri.
+              </p>
+            </div>
+          </div>
+
+          <div className="inline-flex rounded-lg bg-slate-100 p-1 self-start sm:self-auto dark:bg-slate-800">
+            <button
+              type="button"
+              onClick={() => setRequestFilter('menunggu')}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                requestFilter === 'menunggu'
+                  ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+              }`}
+            >
+              Menunggu ({pendingCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => setRequestFilter('semua')}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                requestFilter === 'semua'
+                  ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+              }`}
+            >
+              Semua ({linkRequests.length})
+            </button>
+          </div>
+        </div>
+
+        <div className="divide-y divide-slate-100 dark:divide-slate-800">
+          {visibleRequests.length === 0 ? (
+            <div className="px-5 py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+              {requestFilter === 'menunggu'
+                ? 'Tidak ada permintaan penautan wali-santri yang sedang menunggu persetujuan.'
+                : 'Belum ada riwayat pengajuan penautan wali-santri.'}
+            </div>
+          ) : (
+            visibleRequests.map((reqItem) => {
+              const isPending = reqItem.status === 'menunggu';
+              const isBusy = processingReqId === reqItem.id;
+              return (
+                <div
+                  key={reqItem.id}
+                  className="flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between"
+                >
+                  <div className="min-w-0 space-y-1.5 text-xs">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                        {reqItem.wali?.nama_lengkap ?? 'Akun Wali'}
+                      </span>
+                      <span className="font-mono text-slate-500 dark:text-slate-400">
+                        @{reqItem.wali?.username ?? '-'}
+                      </span>
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium ${
+                          reqItem.status === 'disetujui'
+                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                            : reqItem.status === 'ditolak'
+                              ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                              : 'bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                        }`}
+                      >
+                        {reqItem.status === 'disetujui' ? (
+                          <CheckCircle2 className="h-3 w-3" />
+                        ) : reqItem.status === 'ditolak' ? (
+                          <XCircle className="h-3 w-3" />
+                        ) : (
+                          <Clock className="h-3 w-3" />
+                        )}
+                        <span className="capitalize">{reqItem.status}</span>
+                      </span>
+                    </div>
+
+                    <p className="text-slate-600 dark:text-slate-300">
+                      WA: <span className="font-mono">{reqItem.wali?.no_wa || '-'}</span>
+                      {reqItem.wali?.email ? ` · Email: ${reqItem.wali.email}` : ''}
+                    </p>
+
+                    <div className="rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-2 dark:border-slate-800 dark:bg-slate-800/50">
+                      <p className="font-medium text-slate-800 dark:text-slate-200">
+                        Target Santri:{' '}
+                        <span className="font-mono text-emerald-800 dark:text-emerald-400">
+                          {reqItem.santri?.nomor_induk ?? reqItem.nomor_induk_input}
+                        </span>{' '}
+                        — {reqItem.santri?.nama_santri ?? 'Santri'} (
+                        {reqItem.santri?.kelas ?? '-'})
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                        Wali tercatat di data santri:{' '}
+                        <strong>{reqItem.santri?.nama_wali ?? '-'}</strong> (
+                        <span className="font-mono">
+                          {reqItem.santri?.no_wa_wali ?? '-'}
+                        </span>
+                        ) · Diajukan{' '}
+                        {formatTanggalIndonesia(reqItem.created_at.slice(0, 10))}
+                      </p>
+                      {reqItem.catatan_wali && (
+                        <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-300">
+                          Catatan wali: &ldquo;{reqItem.catatan_wali}&rdquo;
+                        </p>
+                      )}
+                      {!isPending && reqItem.catatan_admin && (
+                        <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                          Keterangan admin: {reqItem.catatan_admin}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {isPending && (
+                    <div className="flex flex-col gap-2 lg:w-80 shrink-0">
+                      <input
+                        type="text"
+                        value={decisionNotes[reqItem.id] ?? ''}
+                        onChange={(e) =>
+                          setDecisionNotes((prev) => ({
+                            ...prev,
+                            [reqItem.id]: e.target.value,
+                          }))
+                        }
+                        placeholder="Catatan keputusan (opsional)"
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                      />
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() =>
+                            void handleDecideRequest(reqItem, 'disetujui')
+                          }
+                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          <span>{isBusy ? 'Memproses...' : 'Setujui & Tautkan'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() =>
+                            void handleDecideRequest(reqItem, 'ditolak')
+                          }
+                          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-rose-200 px-3 py-2 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-800/60 dark:text-rose-300 dark:hover:bg-rose-950/40"
+                        >
+                          <XCircle className="h-3.5 w-3.5" />
+                          <span>Tolak</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+      </section>
 
       <section className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
         <div className="border-b border-slate-200 p-4 sm:p-5 space-y-4 dark:border-slate-800">

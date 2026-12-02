@@ -19,6 +19,7 @@ import {
   isValidWhatsAppContact,
 } from '../../utils/sipondokLogic';
 import { PhotoPickerField } from '../ui/PhotoPickerField';
+import { SipondokLogo } from '../ui/SipondokLogo';
 import { useToast } from '../ui/ToastProvider';
 import { UserAvatar } from '../ui/UserAvatar';
 
@@ -289,15 +290,28 @@ export function UserProfileView() {
         aria-label="Header profil pengguna"
         className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900"
       >
-        <div className="h-20 sm:h-24 bg-gradient-to-r from-emerald-900 via-emerald-800 to-teal-800 relative">
+        <div className="h-20 sm:h-24 bg-gradient-to-r from-emerald-900 via-emerald-800 to-[#7f1d1d] relative">
           <div
             aria-hidden="true"
-            className="absolute inset-0 opacity-20"
+            className="absolute inset-0 opacity-25"
             style={{
               backgroundImage:
-                'radial-gradient(circle at 20% 50%, rgba(251,191,36,0.45) 0%, transparent 45%), radial-gradient(circle at 85% 30%, rgba(255,255,255,0.25) 0%, transparent 40%)',
+                'radial-gradient(circle at 18% 50%, rgba(16,185,129,0.35) 0%, transparent 45%), radial-gradient(circle at 86% 35%, rgba(248,113,113,0.35) 0%, transparent 40%)',
             }}
           />
+          <div className="relative z-10 flex h-full items-center justify-end px-4 sm:px-6">
+            <div className="flex items-center gap-2.5 rounded-xl bg-black/20 px-2.5 py-1.5 backdrop-blur-xs border border-white/15">
+              <SipondokLogo size="xs" decorative />
+              <div className="hidden sm:block text-right">
+                <p className="text-[11px] font-bold tracking-tight text-white leading-none">
+                  SIPONDOK
+                </p>
+                <p className="mt-0.5 text-[10px] text-emerald-100/85 leading-none">
+                  Ulumul Qur&apos;an Putra
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div className="relative z-10 px-4 pb-5 sm:px-6 sm:pb-6">

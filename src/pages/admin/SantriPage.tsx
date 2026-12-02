@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
+  Copy,
   Edit3,
   Eye,
+  KeyRound,
   Plus,
+  RefreshCw,
   Search,
   UserPlus,
   Users,
@@ -15,6 +18,8 @@ import { PhotoPickerField } from '../../components/ui/PhotoPickerField';
 import { useToast } from '../../components/ui/ToastProvider';
 import { UserAvatar } from '../../components/ui/UserAvatar';
 import { useSipondokData } from '../../context/SipondokDataContext';
+import { supabase } from '../../lib/supabase';
+import { supabaseServerApi } from '../../services/supabaseApi';
 import type {
   AuthUser,
   SantriRow,
@@ -67,6 +72,8 @@ export function SantriPage() {
   const [stagedFotoFile, setStagedFotoFile] = useState<File | null>(null);
   const [savingSantri, setSavingSantri] = useState(false);
   const [formError, setFormError] = useState('');
+  const [editingKodeVerifikasi, setEditingKodeVerifikasi] = useState<string | null>(null);
+  const [generatingCodeId, setGeneratingCodeId] = useState<number | null>(null);
 
   // Form Buat Akun Wali
   const [waliNama, setWaliNama] = useState('');
@@ -130,6 +137,7 @@ export function SantriPage() {
     setCurrentFotoSantri(null);
     setStagedFotoSantri(undefined);
     setStagedFotoFile(null);
+    setEditingKodeVerifikasi(null);
     setFormError('');
   }
 
@@ -145,8 +153,46 @@ export function SantriPage() {
     setCurrentFotoSantri(s.foto_santri ?? null);
     setStagedFotoSantri(undefined);
     setStagedFotoFile(null);
+    setEditingKodeVerifikasi(s.kode_verifikasi ?? null);
     setFormError('');
     formCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  async function handleGenerateVerificationCode(targetSantriId: number) {
+    if (!supabase) return;
+    setGeneratingCodeId(targetSantriId);
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session?.access_token) {
+        throw new Error('Sesi Admin tidak ditemukan. Silakan login ulang.');
+      }
+      const res = await supabaseServerApi.generateSantriVerificationCode(
+        session.access_token,
+        targetSantriId
+      );
+      if (editingId === targetSantriId) {
+        setEditingKodeVerifikasi(res.kode_verifikasi);
+      }
+      showToast({
+        variant: 'success',
+        title: 'Kode Verifikasi Pondok Dibuat',
+        message: `Kode untuk ${res.nama_santri} (${res.nomor_induk}): ${res.kode_verifikasi}`,
+      });
+      await loadAll();
+    } catch (err) {
+      showToast({
+        variant: 'error',
+        title: 'Gagal Membuat Kode Verifikasi',
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Terjadi kesalahan saat menerbitkan kode.',
+      });
+    } finally {
+      setGeneratingCodeId(null);
+    }
   }
 
   async function handleSaveSantri(e: FormEvent) {
@@ -423,12 +469,12 @@ export function SantriPage() {
                       </span>
                     </div>
 
-                    <div className="rounded-lg bg-slate-50 px-3 py-2 text-xs dark:bg-slate-800/50">
+                    <div className="rounded-lg bg-slate-50 px-3 py-2 text-xs dark:bg-slate-800/50 space-y-1">
                       <p className="font-medium text-slate-800 dark:text-slate-200">
                         Wali: {s.nama_wali}
                       </p>
                       <p
-                        className={`mt-0.5 font-mono text-[11px] tabular-nums break-all ${
+                        className={`font-mono text-[11px] tabular-nums break-all ${
                           validWa
                             ? 'text-slate-500 dark:text-slate-400'
                             : 'text-rose-700 font-medium dark:text-rose-400'
@@ -439,6 +485,40 @@ export function SantriPage() {
                           ? ` · @${s.wali_username}`
                           : ' · Belum ada akun'}
                       </p>
+                      <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                        {s.kode_verifikasi ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void navigator.clipboard?.writeText(s.kode_verifikasi!);
+                              showToast({
+                                variant: 'success',
+                                title: 'Kode Verifikasi Disalin',
+                                message: `Kode ${s.kode_verifikasi} untuk ${s.nama_santri} siap dikirim ke wali.`,
+                              });
+                            }}
+                            className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-800 dark:border-emerald-800/60 dark:bg-slate-900 dark:text-emerald-300"
+                          >
+                            <KeyRound className="h-3 w-3" />
+                            <span>{s.kode_verifikasi}</span>
+                            <Copy className="h-2.5 w-2.5 opacity-70" />
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={generatingCodeId === s.id}
+                            onClick={() => void handleGenerateVerificationCode(s.id)}
+                            className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                          >
+                            <KeyRound className="h-3 w-3" />
+                            <span>
+                              {generatingCodeId === s.id
+                                ? 'Membuat...'
+                                : 'Buat Kode Verifikasi'}
+                            </span>
+                          </button>
+                        )}
+                      </div>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
@@ -573,6 +653,41 @@ export function SantriPage() {
                               ? ` · @${s.wali_username}`
                               : ' · Belum ada akun'}
                           </p>
+                          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                            {s.kode_verifikasi ? (
+                              <button
+                                type="button"
+                                title="Salin kode verifikasi pondok"
+                                onClick={() => {
+                                  void navigator.clipboard?.writeText(s.kode_verifikasi!);
+                                  showToast({
+                                    variant: 'success',
+                                    title: 'Kode Verifikasi Disalin',
+                                    message: `Kode ${s.kode_verifikasi} (${s.nomor_induk}) disalin.`,
+                                  });
+                                }}
+                                className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50/70 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800/60 dark:bg-emerald-950/50 dark:text-emerald-300"
+                              >
+                                <KeyRound className="h-2.5 w-2.5" />
+                                <span>{s.kode_verifikasi}</span>
+                                <Copy className="h-2.5 w-2.5 opacity-70" />
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={generatingCodeId === s.id}
+                                onClick={() => void handleGenerateVerificationCode(s.id)}
+                                className="inline-flex items-center gap-1 rounded border border-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                              >
+                                <KeyRound className="h-2.5 w-2.5" />
+                                <span>
+                                  {generatingCodeId === s.id
+                                    ? 'Membuat...'
+                                    : 'Buat Kode'}
+                                </span>
+                              </button>
+                            )}
+                          </div>
                         </td>
                         <td className="px-5 py-3 text-right space-x-1.5 whitespace-nowrap">
                           <button
@@ -812,6 +927,53 @@ export function SantriPage() {
                   </select>
                 </div>
               </div>
+
+              {editingId && (
+                <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/50 p-3.5 text-xs dark:border-emerald-800/50 dark:bg-emerald-950/20">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="font-semibold text-slate-900 dark:text-slate-100">
+                        Kode Verifikasi Pondok (Pendaftaran Mandiri Wali)
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Berikan kode ini hanya kepada orang tua/wali resmi agar dapat menautkan akunnya.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {editingKodeVerifikasi && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void navigator.clipboard?.writeText(editingKodeVerifikasi);
+                            showToast({
+                              variant: 'success',
+                              title: 'Kode Disalin',
+                              message: `Kode ${editingKodeVerifikasi} berhasil disalin.`,
+                            });
+                          }}
+                          className="inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-white px-2.5 py-1 font-mono text-xs font-bold text-emerald-800 dark:border-emerald-700 dark:bg-slate-900 dark:text-emerald-300"
+                        >
+                          <span>{editingKodeVerifikasi}</span>
+                          <Copy className="h-3 w-3" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={generatingCodeId === editingId}
+                        onClick={() => void handleGenerateVerificationCode(editingId)}
+                        className="inline-flex items-center gap-1 rounded-md bg-emerald-700 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
+                      >
+                        <RefreshCw
+                          className={`h-3 w-3 ${generatingCodeId === editingId ? 'animate-spin' : ''}`}
+                        />
+                        <span>
+                          {editingKodeVerifikasi ? 'Perbarui Kode' : 'Buat Kode'}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               <div className="flex items-center gap-2 pt-1">
                 <button

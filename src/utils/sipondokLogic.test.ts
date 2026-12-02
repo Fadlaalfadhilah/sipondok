@@ -13,6 +13,18 @@ import {
   isDirectImageUrl,
   validateProfilePhotoFile,
 } from '../services/profileStorage';
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  detectServiceRoleKey,
+  maskSupabaseKey,
+  validateSupabaseClientConfig,
+} from '../lib/supabase';
+import { prepareLegacyMysqlImport } from './legacySqlImportPrep';
+import {
+  getServerSupabaseEnv,
+  inspectServiceRoleKey,
+} from '../../server/lib/supabaseServer';
 
 const sampleSantri = [
   {
@@ -112,6 +124,172 @@ test('validasi file foto profil & helper path Supabase Storage', () => {
   assert.equal(isDirectImageUrl('https://example.com/a.jpg'), true);
   assert.equal(isDirectImageUrl('users/uuid/123.jpg'), false);
 
-  const path = buildAvatarStoragePath('santri', 42, 'photo.webp');
-  assert.match(path, /^santri\/42\/\d+-[a-z0-9]+\.webp$/);
+  const pathStr = buildAvatarStoragePath('santri', 42, 'photo.webp');
+  assert.match(pathStr, /^santri\/42\/\d+-[a-z0-9]+\.webp$/);
+});
+
+test('validasi konfigurasi URL & key Supabase menolak key tertukar dan menormalisasi path /rest/v1', () => {
+  const swapped = validateSupabaseClientConfig(
+    'sb_publishable_abc123',
+    'https://vmggardqbovgmyxmovnr.supabase.co/rest/v1/'
+  );
+  assert.equal(swapped.ok, false);
+  assert.match(swapped.error ?? '', /tertukar/i);
+
+  const badUrl = validateSupabaseClientConfig('not-a-url', 'sb_publishable_abc123');
+  assert.equal(badUrl.ok, false);
+  assert.match(badUrl.error ?? '', /tidak valid/i);
+
+  const validWithRest = validateSupabaseClientConfig(
+    'https://vmggardqbovgmyxmovnr.supabase.co/rest/v1/',
+    'sb_publishable_abc123'
+  );
+  assert.equal(validWithRest.ok, true);
+  assert.equal(validWithRest.url, 'https://vmggardqbovgmyxmovnr.supabase.co');
+  assert.equal(validWithRest.error, null);
+});
+
+test('keamanan frontend menolak service_role / sb_secret_ dan menyamarkan tampilan key', () => {
+  assert.equal(detectServiceRoleKey('sb_secret_dummy123456'), true);
+  const serviceJwtPayload = Buffer.from(
+    JSON.stringify({ iss: 'supabase', role: 'service_role' })
+  ).toString('base64url');
+  const fakeServiceJwt = `eyJhbGciOiJIUzI1NiJ9.${serviceJwtPayload}.sig`;
+  assert.equal(detectServiceRoleKey(fakeServiceJwt), true);
+
+  const rejected = validateSupabaseClientConfig(
+    'https://newproject.supabase.co',
+    fakeServiceJwt
+  );
+  assert.equal(rejected.ok, false);
+  assert.equal(rejected.isForbiddenSecretKey, true);
+  assert.match(rejected.error ?? '', /service_role/i);
+
+  const anonJwtPayload = Buffer.from(
+    JSON.stringify({ iss: 'supabase', role: 'anon' })
+  ).toString('base64url');
+  const fakeAnonJwt = `eyJhbGciOiJIUzI1NiJ9.${anonJwtPayload}.sig1234`;
+  assert.equal(detectServiceRoleKey(fakeAnonJwt), false);
+  assert.equal(maskSupabaseKey(fakeAnonJwt), 'eyJhbGciOiJI••••1234');
+});
+
+test('inspeksi file SQL lama mendeteksi template kosong vs dump berisi data dengan deduplikasi PostgreSQL', () => {
+  const existingSqlPath = path.resolve(
+    process.cwd(),
+    'public/assets/aistudio/sipondok_db_revisi_65f34531.sql'
+  );
+  const templateSql = fs.readFileSync(existingSqlPath, 'utf8');
+  const templateCheck = prepareLegacyMysqlImport(templateSql);
+  assert.equal(templateCheck.summary.hasInsertData, false);
+  assert.equal(templateCheck.summary.isSchemaTemplateOnly, true);
+
+  const sampleDump = `
+    INSERT INTO \`users\` (\`id\`, \`nama_lengkap\`, \`username\`, \`no_wa\`, \`password_hash\`, \`role\`) VALUES
+    (1, 'Ustadz Admin', 'admin1', '081234567890', '$2y$10$hash', 'admin'),
+    (2, 'Bapak Wali', 'wali1', '081298765432', '$2y$10$hash', 'wali_santri');
+
+    INSERT INTO \`santri\` (\`id\`, \`nomor_induk\`, \`nama_santri\`, \`kelas\`, \`nama_wali\`, \`no_wa_wali\`, \`wali_user_id\`, \`saldo_tabungan\`, \`status_aktif\`) VALUES
+    (10, '2025001', 'Zaid Abdullah', 'VII A', 'Bapak Wali', '081298765432', 2, 150000.00, 'aktif'),
+    (11, '2025001', 'Zaid Abdullah Duplikat', 'VII A', 'Bapak Wali', '081298765432', 2, 150000.00, 'aktif');
+
+    INSERT INTO \`data_tunggakan\` (\`id\`, \`santri_id\`, \`jenis_tagihan\`, \`keterangan\`, \`nominal_tagihan\`, \`sisa_nominal\`, \`batas_pembayaran\`, \`status_lunas\`, \`status_pengiriman\`) VALUES
+    (100, 10, 'Pembayaran 4 Bulanan', 'Periode 1', 1200000.00, 600000.00, '2026-12-10', 'sebagian', 'belum_dikirim'),
+    (101, 10, 'Pembayaran 4 Bulanan', 'Periode 1', 1200000.00, 600000.00, '2026-12-10', 'sebagian', 'belum_dikirim');
+
+    INSERT INTO \`data_pembayaran\` (\`id\`, \`nomor_kuitansi\`, \`santri_id\`, \`tunggakan_id\`, \`jenis_pembayaran\`, \`metode_pembayaran\`, \`nominal\`, \`tanggal_bayar\`, \`status_verifikasi\`, \`dicatat_oleh\`) VALUES
+    (200, 'KWT-001', 10, 100, 'Pembayaran 4 Bulanan', 'Tunai', 600000.00, '2026-11-20', 'sah', 1),
+    (201, 'KWT-001', 10, 100, 'Pembayaran 4 Bulanan', 'Tunai', 600000.00, '2026-11-20', 'sah', 1);
+
+    INSERT INTO \`data_tabungan\` (\`id\`, \`santri_id\`, \`jenis_transaksi\`, \`nominal\`, \`saldo_sebelumnya\`, \`saldo_baru\`, \`tanggal_transaksi\`, \`keterangan\`, \`dicatat_oleh\`) VALUES
+    (300, 10, 'setoran', 150000.00, 0.00, 150000.00, '2026-11-15 08:30:00', 'Setoran awal', 1),
+    (301, 10, 'setoran', 150000.00, 0.00, 150000.00, '2026-11-15 09:00:00', 'Setoran awal', 1);
+  `;
+
+  const parsed = prepareLegacyMysqlImport(sampleDump);
+  assert.equal(parsed.summary.hasInsertData, true);
+  assert.equal(parsed.summary.rowCounts.users, 2);
+  assert.equal(parsed.summary.rowCounts.santri, 1);
+  assert.equal(parsed.summary.duplicateCountsInFile.santri, 1);
+  assert.equal(parsed.summary.rowCounts.data_tunggakan, 1);
+  assert.equal(parsed.summary.duplicateCountsInFile.data_tunggakan, 1);
+  assert.equal(parsed.summary.rowCounts.data_pembayaran, 1);
+  assert.equal(parsed.summary.duplicateCountsInFile.data_pembayaran, 1);
+  assert.equal(parsed.summary.rowCounts.data_tabungan, 1);
+  assert.equal(parsed.summary.duplicateCountsInFile.data_tabungan, 1);
+  assert.match(parsed.postgresImportSql, /ON CONFLICT \(nomor_induk\) DO NOTHING/);
+  assert.match(parsed.postgresImportSql, /ON CONFLICT \(nomor_kuitansi\) DO NOTHING/);
+  assert.match(parsed.postgresImportSql, /AND NOT EXISTS/);
+});
+
+test('server env menyelaraskan VITE_SUPABASE_* aktif dan mendeteksi secret lama yang tidak cocok', () => {
+  const prev = {
+    VITE_SUPABASE_URL: process.env.VITE_SUPABASE_URL,
+    VITE_SUPABASE_ANON_KEY: process.env.VITE_SUPABASE_ANON_KEY,
+    SUPABASE_URL: process.env.SUPABASE_URL,
+    SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY,
+  };
+
+  try {
+    process.env.VITE_SUPABASE_URL = 'https://newproj.supabase.co';
+    process.env.VITE_SUPABASE_ANON_KEY = 'sb_publishable_new_key_123';
+    process.env.SUPABASE_URL = 'https://oldproj.supabase.co';
+    process.env.SUPABASE_ANON_KEY = 'sb_publishable_old_key_456';
+
+    const env = getServerSupabaseEnv();
+    assert.equal(env.url, 'https://newproj.supabase.co');
+    assert.equal(env.anonKey, 'sb_publishable_new_key_123');
+    assert.equal(env.urlMismatch, true);
+    assert.equal(env.anonKeyMismatch, true);
+  } finally {
+    for (const [k, v] of Object.entries(prev)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
+});
+
+test('inspectServiceRoleKey menolak publishable/anon/ref berbeda dan menerima sb_secret atau service_role cocok', () => {
+  const pubCheck = inspectServiceRoleKey(
+    'sb_publishable_abc123',
+    'https://iyhpmohhclngouuvexwf.supabase.co'
+  );
+  assert.equal(pubCheck.validForServerBypass, false);
+  assert.equal(pubCheck.kind, 'publishable_key_wrong');
+
+  const anonPayload = Buffer.from(
+    JSON.stringify({ role: 'anon', ref: 'iyhpmohhclngouuvexwf' })
+  ).toString('base64url');
+  const anonCheck = inspectServiceRoleKey(
+    `eyJhbGciOiJIUzI1NiJ9.${anonPayload}.sig`,
+    'https://iyhpmohhclngouuvexwf.supabase.co'
+  );
+  assert.equal(anonCheck.validForServerBypass, false);
+  assert.equal(anonCheck.kind, 'anon_jwt_wrong');
+
+  const wrongRefPayload = Buffer.from(
+    JSON.stringify({ role: 'service_role', ref: 'oldprojectref' })
+  ).toString('base64url');
+  const wrongRefCheck = inspectServiceRoleKey(
+    `eyJhbGciOiJIUzI1NiJ9.${wrongRefPayload}.sig`,
+    'https://iyhpmohhclngouuvexwf.supabase.co'
+  );
+  assert.equal(wrongRefCheck.validForServerBypass, false);
+  assert.equal(wrongRefCheck.kind, 'project_mismatch');
+
+  const secretCheck = inspectServiceRoleKey(
+    'sb_secret_dummy_valid',
+    'https://iyhpmohhclngouuvexwf.supabase.co'
+  );
+  assert.equal(secretCheck.validForServerBypass, true);
+  assert.equal(secretCheck.kind, 'sb_secret');
+
+  const validJwtPayload = Buffer.from(
+    JSON.stringify({ role: 'service_role', ref: 'iyhpmohhclngouuvexwf' })
+  ).toString('base64url');
+  const validJwtCheck = inspectServiceRoleKey(
+    `eyJhbGciOiJIUzI1NiJ9.${validJwtPayload}.sig`,
+    'https://iyhpmohhclngouuvexwf.supabase.co'
+  );
+  assert.equal(validJwtCheck.validForServerBypass, true);
+  assert.equal(validJwtCheck.kind, 'jwt_service_role');
 });

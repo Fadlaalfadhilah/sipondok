@@ -10,6 +10,7 @@ export type AdminRoute =
   | 'laporan'
   | 'riwayat'
   | 'pengumuman'
+  | 'tentang-pondok'
   | 'pengguna'
   | 'profil'
   | 'pengaturan-supabase'
@@ -20,6 +21,7 @@ export type WaliRoute =
   | 'wali-dashboard'
   | 'wali-tunggakan'
   | 'wali-tabungan'
+  | 'wali-tentang-pondok'
   | 'wali-profil';
 
 export type AppRoute = AdminRoute | WaliRoute;
@@ -70,8 +72,74 @@ export interface SupabaseStatus {
   tablesFound: string[];
   missingTables: string[];
   avatarsBucketReady: boolean;
+  avatarsBucketError?: string;
   needsAdminSetup: boolean;
+  configSync?: {
+    urlMismatch: boolean;
+    anonKeyMismatch: boolean;
+    anonGatewayOk: boolean;
+    anonGatewayError?: string;
+    serviceRoleHealthy: boolean;
+    serviceRoleKeyKind?: string;
+    serviceRoleError?: string;
+  };
   error?: string;
+}
+
+export type ClientTableCheckStatus =
+  | 'ready'
+  | 'rls_protected'
+  | 'missing'
+  | 'error';
+
+export interface ClientTableProbe {
+  table: string;
+  status: ClientTableCheckStatus;
+  detail: string;
+  purpose: string;
+  keyColumns: string;
+}
+
+export interface ClientSupabaseDiagnostics {
+  checkedAt: string;
+  urlStatus: {
+    ok: boolean;
+    configured: boolean;
+    host: string;
+    normalizedUrl: string;
+    message: string;
+  };
+  keyStatus: {
+    ok: boolean;
+    configured: boolean;
+    maskedKey: string;
+    isForbiddenSecret: boolean;
+    message: string;
+  };
+  connectionStatus: {
+    ok: boolean;
+    latencyMs: number | null;
+    message: string;
+    solution?: string;
+  };
+  authStatus: {
+    ok: boolean;
+    authenticated: boolean;
+    userEmail: string | null;
+    message: string;
+    solution?: string;
+  };
+  databaseStatus: {
+    ok: boolean;
+    readyCount: number;
+    missingCount: number;
+    errorCount: number;
+    tables: ClientTableProbe[];
+    message: string;
+    solution?: string;
+  };
+  overallConnected: boolean;
+  allRequiredTablesExist: boolean;
 }
 
 export type StatusAktifSantri = 'aktif' | 'lulus' | 'nonaktif';
@@ -88,6 +156,8 @@ export interface SantriRow {
   status_aktif: StatusAktifSantri;
   wali_username?: string | null;
   wali_akun_nama?: string | null;
+  kode_verifikasi?: string | null;
+  kode_verifikasi_dibuat_pada?: string | null;
   foto_santri?: string | null;
   foto_santri_path?: string | null;
   created_at: string;
@@ -212,4 +282,39 @@ export interface WaliAnakSummary {
   terakhir_tabungan: string | null;
   foto_santri?: string | null;
   foto_santri_path?: string | null;
+}
+
+export type StatusPengajuanWali = 'menunggu' | 'disetujui' | 'ditolak';
+export type MetodeVerifikasiWali = 'kode_verifikasi' | 'persetujuan_admin';
+
+export interface WaliLinkRequest {
+  id: number;
+  wali_user_id: string;
+  santri_id: number | null;
+  nomor_induk_input: string;
+  metode_verifikasi: MetodeVerifikasiWali;
+  kode_terverifikasi: boolean;
+  status: StatusPengajuanWali;
+  catatan_wali: string | null;
+  catatan_admin: string | null;
+  diproses_oleh: string | null;
+  diproses_pada: string | null;
+  created_at: string;
+  updated_at: string;
+  wali?: {
+    id: string;
+    nama_lengkap: string;
+    username: string;
+    email: string | null;
+    no_wa: string | null;
+  } | null;
+  santri?: {
+    id: number;
+    nomor_induk: string;
+    nama_santri: string;
+    kelas: string;
+    nama_wali: string;
+    no_wa_wali: string;
+    wali_user_id: string | null;
+  } | null;
 }

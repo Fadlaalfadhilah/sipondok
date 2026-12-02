@@ -8,7 +8,7 @@ export interface DashboardMenuTile {
   tooltipTitle: string;
   tooltipDescription: string;
   icon: LucideIcon;
-  tone?: 'emerald' | 'gold';
+  tone?: 'emerald' | 'crimson' | 'gold';
   onClick: () => void;
 }
 
@@ -34,6 +34,7 @@ export function DashboardIconGrid({
     <nav aria-label={ariaLabel} className={gridClass}>
       {items.map((item) => {
         const Icon = item.icon;
+        const isCrimson = item.tone === 'crimson';
         const isGold = item.tone === 'gold';
 
         return (
@@ -59,9 +60,11 @@ export function DashboardIconGrid({
                       ? ''
                       : 'transition-all duration-150 group-hover:-translate-y-0.5 group-hover:shadow-md'
                   } ${
-                    isGold
-                      ? 'border-amber-200/80 bg-amber-50/90 text-amber-700 group-hover:border-amber-400 group-hover:bg-amber-100/80 dark:border-amber-800/60 dark:bg-amber-950/45 dark:text-amber-300 dark:group-hover:border-amber-600 dark:group-hover:bg-amber-900/50'
-                      : 'border-emerald-200/80 bg-emerald-50/90 text-emerald-700 group-hover:border-emerald-400 group-hover:bg-emerald-100/80 dark:border-emerald-800/60 dark:bg-emerald-950/55 dark:text-emerald-300 dark:group-hover:border-emerald-500 dark:group-hover:bg-emerald-900/60'
+                    isCrimson
+                      ? 'border-red-200/85 bg-red-50/85 text-red-700 group-hover:border-red-400 group-hover:bg-red-100/85 dark:border-red-800/60 dark:bg-red-950/45 dark:text-red-300 dark:group-hover:border-red-500 dark:group-hover:bg-red-900/50'
+                      : isGold
+                        ? 'border-amber-200/80 bg-amber-50/90 text-amber-700 group-hover:border-amber-400 group-hover:bg-amber-100/80 dark:border-amber-800/60 dark:bg-amber-950/45 dark:text-amber-300 dark:group-hover:border-amber-600 dark:group-hover:bg-amber-900/50'
+                        : 'border-emerald-200/80 bg-emerald-50/90 text-emerald-700 group-hover:border-emerald-400 group-hover:bg-emerald-100/80 dark:border-emerald-800/60 dark:bg-emerald-950/55 dark:text-emerald-300 dark:group-hover:border-emerald-500 dark:group-hover:bg-emerald-900/60'
                   }`}
                 >
                   <Icon
@@ -69,7 +72,13 @@ export function DashboardIconGrid({
                     aria-hidden="true"
                   />
                 </span>
-                <span className="mt-1.5 sm:mt-2 line-clamp-2 w-full max-w-[92px] text-[10px] min-[390px]:text-[11px] sm:text-xs font-medium leading-tight tracking-[-0.01em] sm:tracking-normal text-slate-700 group-hover:text-emerald-800 dark:text-slate-200 dark:group-hover:text-emerald-300">
+                <span
+                  className={`mt-1.5 sm:mt-2 line-clamp-2 w-full max-w-[92px] text-[10px] min-[390px]:text-[11px] sm:text-xs font-medium leading-tight tracking-[-0.01em] sm:tracking-normal text-slate-700 dark:text-slate-200 ${
+                    isCrimson
+                      ? 'group-hover:text-red-700 dark:group-hover:text-red-300'
+                      : 'group-hover:text-emerald-800 dark:group-hover:text-emerald-300'
+                  }`}
+                >
                   {item.label}
                 </span>
               </button>

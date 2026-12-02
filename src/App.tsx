@@ -3,12 +3,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { MobileBottomNav } from './components/layout/MobileBottomNav';
 import { Sidebar } from './components/layout/Sidebar';
 import { Topbar } from './components/layout/Topbar';
 import { SantriDetailDrawer } from './components/ui/SantriDetailDrawer';
+import { SplashScreen } from './components/ui/SplashScreen';
 import { ToastProvider } from './components/ui/ToastProvider';
 import { UserProfileView } from './components/profile/UserProfileView';
 import {
@@ -32,6 +33,7 @@ import { WaliListPage } from './pages/admin/WaliListPage';
 import { WaliDashboardPage } from './pages/wali/WaliDashboardPage';
 import { WaliTabunganPage } from './pages/wali/WaliTabunganPage';
 import { WaliTunggakanPage } from './pages/wali/WaliTunggakanPage';
+import { TentangPondokPage } from './pages/shared/TentangPondokPage';
 
 function SipondokShell() {
   const { user, authReady, activeRoute, setActiveRoute, logout } =
@@ -41,20 +43,41 @@ function SipondokShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const shouldReduceMotion = useReducedMotion();
 
-  if (!authReady) {
-    return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center text-sm text-slate-500 dark:bg-[#09110e] dark:text-slate-400">
-        Memuat sesi SIPONDOK...
-      </div>
+  // Splash screen hanya tampil satu kali saat website pertama kali dibuka / di-refresh
+  const [minSplashElapsed, setMinSplashElapsed] = useState(false);
+  const [splashExiting, setSplashExiting] = useState(false);
+  const [splashDismissed, setSplashDismissed] = useState(false);
+
+  useEffect(() => {
+    const durationMs = shouldReduceMotion ? 350 : 1750;
+    const timer = window.setTimeout(() => {
+      setMinSplashElapsed(true);
+    }, durationMs);
+    return () => window.clearTimeout(timer);
+  }, [shouldReduceMotion]);
+
+  useEffect(() => {
+    if (!authReady || !minSplashElapsed || splashDismissed) return;
+    setSplashExiting(true);
+    const fadeTimer = window.setTimeout(
+      () => {
+        setSplashDismissed(true);
+      },
+      shouldReduceMotion ? 120 : 400
     );
-  }
+    return () => window.clearTimeout(fadeTimer);
+  }, [authReady, minSplashElapsed, splashDismissed, shouldReduceMotion]);
 
-  if (!user) {
-    return <LoginPage />;
-  }
+  const showSplash = !splashDismissed;
 
-  return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-[#09110e] dark:text-slate-100">
+  const mainContent = !authReady ? (
+    <div className="min-h-screen bg-[#fafbf9] flex items-center justify-center text-sm text-slate-500 dark:bg-[#09110e] dark:text-slate-400">
+      Memuat sesi SIPONDOK...
+    </div>
+  ) : !user ? (
+    <LoginPage />
+  ) : (
+    <div className="min-h-screen bg-[#fafbf9] text-slate-900 dark:bg-[#09110e] dark:text-slate-100">
       <Sidebar
         user={user}
         activeRoute={activeRoute}
@@ -105,6 +128,12 @@ function SipondokShell() {
                     {activeRoute === 'laporan' && <LaporanPage />}
                     {activeRoute === 'riwayat' && <RiwayatPage />}
                     {activeRoute === 'pengumuman' && <PengumumanPage />}
+                    {activeRoute === 'tentang-pondok' && (
+                      <TentangPondokPage
+                        role="admin"
+                        onNavigate={setActiveRoute}
+                      />
+                    )}
                     {activeRoute === 'pengguna' && <ManajemenPenggunaPage />}
                     {activeRoute === 'profil' && <UserProfileView />}
                     {activeRoute === 'pengaturan-supabase' && (
@@ -131,6 +160,12 @@ function SipondokShell() {
                     {activeRoute === 'wali-tabungan' && (
                       <WaliTabunganPage onBack={setActiveRoute} />
                     )}
+                    {activeRoute === 'wali-tentang-pondok' && (
+                      <TentangPondokPage
+                        role="wali_santri"
+                        onNavigate={setActiveRoute}
+                      />
+                    )}
                     {activeRoute === 'wali-profil' && <UserProfileView />}
                   </>
                 )}
@@ -149,6 +184,13 @@ function SipondokShell() {
 
       {user.role === 'admin' && <SantriDetailDrawer />}
     </div>
+  );
+
+  return (
+    <>
+      {mainContent}
+      {showSplash && <SplashScreen exiting={splashExiting} />}
+    </>
   );
 }
 

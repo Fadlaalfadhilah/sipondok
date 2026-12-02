@@ -3,6 +3,7 @@ import {
   BarChart3,
   BellRing,
   BookOpen,
+  Building2,
   ChevronLeft,
   ChevronRight,
   Database,
@@ -27,6 +28,7 @@ import type {
   AuthUser,
   WaliRoute,
 } from '../../types/sipondok';
+import { SipondokLogo } from '../ui/SipondokLogo';
 import { UserAvatar } from '../ui/UserAvatar';
 
 interface SidebarProps {
@@ -54,6 +56,7 @@ const ADMIN_NAV: {
   { id: 'laporan', label: 'Laporan', icon: BarChart3 },
   { id: 'riwayat', label: 'Riwayat', icon: History },
   { id: 'pengumuman', label: 'Pengumuman', icon: Megaphone },
+  { id: 'tentang-pondok', label: 'Tentang Pondok', icon: Building2 },
   { id: 'pengguna', label: 'Manajemen Pengguna', icon: ShieldCheck },
 ];
 
@@ -72,6 +75,7 @@ const WALI_NAV: { id: WaliRoute; label: string; icon: typeof Home }[] = [
   { id: 'wali-dashboard', label: 'Beranda Wali', icon: Home },
   { id: 'wali-tunggakan', label: 'Tunggakan Anak', icon: FileSpreadsheet },
   { id: 'wali-tabungan', label: 'Tabungan Anak', icon: Wallet },
+  { id: 'wali-tentang-pondok', label: 'Tentang Pondok', icon: Building2 },
   { id: 'wali-profil', label: 'Profil Saya', icon: User },
 ];
 
@@ -100,28 +104,16 @@ export function Sidebar({
     const isCompact = collapsed && !isMobileDrawer;
 
     return (
-      <div className="flex h-full flex-col bg-emerald-950 text-emerald-50 border-r border-emerald-900/60">
+      <div className="relative flex h-full flex-col bg-emerald-950 text-emerald-50 border-r border-emerald-900/60">
+        <div aria-hidden="true" className="pondok-accent-line h-0.5 w-full shrink-0" />
         {/* Brand Header */}
         <div
-          className={`flex items-center border-b border-emerald-900/80 py-4 ${
+          className={`flex items-center border-b border-emerald-900/80 py-3.5 ${
             isCompact ? 'justify-center px-3' : 'justify-between px-4'
           }`}
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-800/90 border border-amber-400/45 text-amber-300 shadow-sm">
-              <svg
-                viewBox="0 0 24 24"
-                className="h-5 w-5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                aria-hidden="true"
-              >
-                <path d="M12 3L4 8v12h16V8l-8-5z" />
-                <path d="M9 20v-6a3 3 0 0 1 6 0v6" />
-                <circle cx="12" cy="9.5" r="1.2" fill="currentColor" />
-              </svg>
-            </div>
+            <SipondokLogo size="sm" />
             {!isCompact && (
               <div className="min-w-0">
                 <p className="text-base font-bold tracking-tight text-white truncate">
@@ -201,13 +193,13 @@ export function Sidebar({
                       isCompact ? 'justify-center px-2' : 'px-3'
                     } ${
                       active
-                        ? 'bg-emerald-800/95 text-white border border-amber-400/40 shadow-sm'
+                        ? 'bg-emerald-800/95 text-white border border-red-400/60 shadow-sm'
                         : 'text-emerald-100/80 hover:bg-emerald-900/70 hover:text-white border border-transparent'
                     }`}
                   >
                     <Icon
                       className={`h-4 w-4 shrink-0 ${
-                        active ? 'text-amber-300' : 'text-emerald-300/80'
+                        active ? 'text-red-300' : 'text-emerald-300/80'
                       }`}
                     />
                     {!isCompact && <span className="truncate">{item.label}</span>}
@@ -242,13 +234,13 @@ export function Sidebar({
                           isCompact ? 'justify-center px-2' : 'px-3'
                         } ${
                           active
-                            ? 'bg-emerald-800/95 text-white border border-amber-400/40 shadow-sm'
+                            ? 'bg-emerald-800/95 text-white border border-red-400/60 shadow-sm'
                             : 'text-emerald-100/80 hover:bg-emerald-900/70 hover:text-white border border-transparent'
                         }`}
                       >
                         <Icon
                           className={`h-4 w-4 shrink-0 ${
-                            active ? 'text-amber-300' : 'text-emerald-300/80'
+                            active ? 'text-red-300' : 'text-emerald-300/80'
                           }`}
                         />
                         {!isCompact && (

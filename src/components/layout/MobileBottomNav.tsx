@@ -65,6 +65,12 @@ export function MobileBottomNav({
                 : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
             }`}
           >
+            {active && (
+              <span
+                aria-hidden="true"
+                className="absolute top-0 h-0.5 w-7 rounded-full bg-[#c81e1e] dark:bg-red-400"
+              />
+            )}
             <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span className="max-w-full truncate leading-tight">
               {item.label}

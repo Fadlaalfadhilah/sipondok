@@ -25,6 +25,7 @@ import {
   isPastDueDate,
   isValidWhatsAppContact,
 } from '../../utils/sipondokLogic';
+import { SipondokLogo } from '../ui/SipondokLogo';
 import { UserAvatar } from '../ui/UserAvatar';
 
 interface TopbarProps {
@@ -83,6 +84,11 @@ const ROUTE_TITLES: Record<
     title: 'Pengumuman Pesantren',
     shortTitle: 'Pengumuman',
   },
+  'tentang-pondok': {
+    section: 'Profil Lembaga',
+    title: 'Tentang Pondok Pesantren',
+    shortTitle: 'Tentang Pondok',
+  },
   pengguna: {
     section: 'Administrasi Pondok',
     title: 'Manajemen Pengguna',
@@ -122,6 +128,11 @@ const ROUTE_TITLES: Record<
     section: 'Portal Wali Santri',
     title: 'Saldo & Riwayat Tabungan',
     shortTitle: 'Tabungan Anak',
+  },
+  'wali-tentang-pondok': {
+    section: 'Portal Wali Santri',
+    title: 'Tentang Pondok Pesantren',
+    shortTitle: 'Tentang Pondok',
   },
   'wali-profil': {
     section: 'Portal Wali Santri',
@@ -302,9 +313,10 @@ export function Topbar({
   }
 
   return (
-    <header className="sticky top-0 z-30 h-14 sm:h-16 border-b border-slate-200 bg-white/95 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95">
-      <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-2 px-3 sm:gap-2.5 sm:px-6 lg:px-8">
-        {/* Left: Mobile Trigger + Breadcrumb & Title */}
+    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95">
+      <div aria-hidden="true" className="pondok-accent-line h-0.5 w-full" />
+      <div className="mx-auto flex h-14 sm:h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-2.5 sm:px-6 lg:px-8">
+        {/* Left: Mobile Trigger + Official Logo (< lg) + Breadcrumb & Title */}
         <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
           <button
             type="button"
@@ -314,6 +326,8 @@ export function Topbar({
           >
             <Menu className="h-5 w-5" />
           </button>
+
+          <SipondokLogo size="xs" className="lg:hidden" decorative />
 
           <div className="min-w-0 flex-1">
             <div className="hidden sm:flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
@@ -441,7 +455,7 @@ export function Topbar({
               >
                 <Bell className="h-4 w-4" />
                 {unreadCount > 0 && (
-                  <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-md bg-amber-600 px-1 font-mono text-[10px] font-bold text-white">
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-md bg-[#c81e1e] px-1 font-mono text-[10px] font-bold text-white dark:bg-red-500">
                     {unreadCount}
                   </span>
                 )}
@@ -627,7 +641,7 @@ export function Topbar({
             <button
               type="button"
               onClick={onQuickPay}
-              className="hidden sm:inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 text-xs font-medium text-white hover:bg-emerald-800 transition-colors whitespace-nowrap shrink-0"
+              className="hidden sm:inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#c81e1e] px-3.5 text-xs font-medium text-white hover:bg-[#b91c1c] transition-colors whitespace-nowrap shrink-0 dark:bg-red-600 dark:hover:bg-red-700"
             >
               <Plus className="h-3.5 w-3.5 shrink-0" />
               <span>Catat Pembayaran</span>

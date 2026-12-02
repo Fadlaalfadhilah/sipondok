@@ -27,14 +27,35 @@ export function PanduanXamppPage() {
 
           <li className="rounded-lg border border-slate-200 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-800/40">
             <p className="font-semibold text-slate-900 dark:text-slate-100">
-              2. Jalankan Skrip SQL Schema, RLS, RPC &amp; Storage
+              2. Hubungkan Project Baru di Secrets Google AI Studio (Frontend)
             </p>
             <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-              Buka menu <strong>SQL Editor</strong> di Supabase Dashboard, salin seluruh isi file{' '}
+              Buka <strong>Project Settings → API</strong> di Supabase baru Anda, lalu masukkan dua variabel berikut ke menu <strong>Secrets / Environment Variables</strong> di Google AI Studio (atau file <code className="font-mono">.env</code> saat lokal):
+            </p>
+            <pre className="mt-2 overflow-x-auto rounded-md border border-slate-200 bg-white p-3 font-mono text-xs text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+{`VITE_SUPABASE_URL=https://PROJECT-REF-BARU.supabase.co
+VITE_SUPABASE_ANON_KEY=sb_publishable_... (atau Anon Public Key)`}
+            </pre>
+            <ul className="mt-2 list-disc pl-5 space-y-1 text-xs text-slate-600 dark:text-slate-400">
+              <li>
+                Pastikan nilai <code className="font-mono">VITE_SUPABASE_URL</code> dan <code className="font-mono">VITE_SUPABASE_ANON_KEY</code> <strong>tidak tertukar</strong> (URL tidak memakai akhiran <code className="font-mono">/rest/v1/</code>).
+              </li>
+              <li className="text-amber-800 dark:text-amber-300">
+                <strong>Penting:</strong> Jangan pernah memasukkan <code className="font-mono">service_role</code> atau <code className="font-mono">secret key</code> ke variabel dengan awalan <code className="font-mono">VITE_</code>.
+              </li>
+            </ul>
+          </li>
+
+          <li className="rounded-lg border border-slate-200 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-800/40">
+            <p className="font-semibold text-slate-900 dark:text-slate-100">
+              3. Uji Koneksi &amp; Konfirmasi Pembuatan 7 Tabel Database
+            </p>
+            <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+              Setelah koneksi URL, Key, dan Auth terverifikasi di tab <strong>Status Supabase</strong>, jalankan skrip{' '}
               <code className="font-mono">
                 supabase/migrations/202611300001_sipondok_schema.sql
-              </code>
-              , lalu klik <strong>Run</strong>. Skrip ini otomatis membuat:
+              </code>{' '}
+              melalui <strong>SQL Editor</strong> Supabase Dashboard untuk menyiapkan:
             </p>
             <ul className="mt-1.5 list-disc pl-5 space-y-1 text-xs text-slate-600 dark:text-slate-400">
               <li>
@@ -56,25 +77,6 @@ export function PanduanXamppPage() {
                 <code className="font-mono">avatars</code> untuk foto profil.
               </li>
             </ul>
-          </li>
-
-          <li className="rounded-lg border border-slate-200 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-800/40">
-            <p className="font-semibold text-slate-900 dark:text-slate-100">
-              3. Salin API Keys ke File <code className="font-mono">.env</code>
-            </p>
-            <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-              Buka <strong>Project Settings → API</strong> di Supabase, lalu salin URL, Anon Key, dan Service Role Key ke file <code className="font-mono">.env</code> di root proyek (mengacu pada <code className="font-mono">.env.example</code>):
-            </p>
-            <pre className="mt-2 overflow-x-auto rounded-md border border-slate-200 bg-white p-3 font-mono text-xs text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
-{`VITE_SUPABASE_URL=https://PROJECT-REF.supabase.co
-VITE_SUPABASE_ANON_KEY=eyJ...
-SUPABASE_URL=https://PROJECT-REF.supabase.co
-SUPABASE_ANON_KEY=eyJ...
-SUPABASE_SERVICE_ROLE_KEY=eyJ...`}
-            </pre>
-            <p className="mt-1.5 text-xs text-amber-800 dark:text-amber-300">
-              Penting: Jangan pernah menaruh <code className="font-mono">SUPABASE_SERVICE_ROLE_KEY</code> dengan awalan <code className="font-mono">VITE_</code>.
-            </p>
           </li>
 
           <li className="rounded-lg border border-slate-200 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-800/40">

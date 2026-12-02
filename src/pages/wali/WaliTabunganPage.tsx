@@ -165,8 +165,20 @@ export function WaliTabunganPage({ onBack }: WaliTabunganPageProps) {
       {loading ? (
         <div className="h-48 animate-pulse rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" />
       ) : !selectedAnak ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
-          Akun wali Anda belum terhubung ke data santri di database.
+        <div className="rounded-xl border border-slate-200 bg-white p-8 text-center space-y-3 dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-sm font-medium text-slate-800 dark:text-slate-100">
+            Akun wali Anda belum terhubung ke data santri di database.
+          </p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Silakan hubungkan akun menggunakan Nomor Induk Santri dan Kode Verifikasi Pondok dari menu Beranda Wali.
+          </p>
+          <button
+            type="button"
+            onClick={() => onBack('wali-dashboard')}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-800 transition-colors"
+          >
+            <span>Hubungkan Data Santri</span>
+          </button>
         </div>
       ) : (
         <>

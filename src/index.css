@@ -2,9 +2,11 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-  --color-emerald-brand: #047857;
+  --font-sans: "Times New Roman", Times, serif;
+  --font-serif: "Times New Roman", Times, serif;
+  --font-mono: "Times New Roman", Times, serif;
+  --color-emerald-brand: #15803d;
+  --color-crimson-brand: #c81e1e;
   --color-gold-accent: #b45309;
 }
 
@@ -12,13 +14,26 @@
   html,
   body {
     overflow-x: clip;
+    font-family: "Times New Roman", Times, serif;
   }
 
   body {
-    font-family: var(--font-sans);
+    font-family: "Times New Roman", Times, serif;
     color: #0f172a;
-    background-color: #f8fafc;
+    background-color: #fafbf9;
     -webkit-font-smoothing: antialiased;
+  }
+
+  button,
+  input,
+  select,
+  textarea,
+  code,
+  pre,
+  kbd,
+  samp,
+  svg text {
+    font-family: "Times New Roman", Times, serif;
   }
 
   html.dark body {
@@ -33,18 +48,24 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* Garis aksen identitas hijau-merah resmi pondok */
+.pondok-accent-line {
+  background: linear-gradient(90deg, #15803d 0%, #16a34a 68%, #c81e1e 100%);
 }
 
 /* Pola kisi geometris Islami halus (hanya untuk aksen permukaan dekoratif) */
 .islamic-lattice-bg {
-  background-color: #022c22;
-  background-image: url("data:image/svg+xml,%3Csvg width='56' height='56' viewBox='0 0 56 56' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.07' stroke-width='1'%3E%3Cpath d='M28 4l6.5 17.5L52 28l-17.5 6.5L28 52l-6.5-17.5L4 28l17.5-6.5z'/%3E%3Ccircle cx='28' cy='28' r='8'/%3E%3C/g%3E%3C/svg%3E");
+  background-color: #042b1d;
+  background-image: url("data:image/svg+xml,%3Csvg width='56' height='56' viewBox='0 0 56 56' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.065' stroke-width='1'%3E%3Cpath d='M28 4l6.5 17.5L52 28l-17.5 6.5L28 52l-6.5-17.5L4 28l17.5-6.5z'/%3E%3Ccircle cx='28' cy='28' r='8'/%3E%3C/g%3E%3C/svg%3E");
   background-repeat: repeat;
   background-position: 0 0;
 }
 
 .islamic-lattice-subtle {
-  background-image: linear-gradient(135deg, rgba(4, 120, 87, 0.045) 0%, rgba(180, 83, 9, 0.02) 100%);
+  background-image: linear-gradient(135deg, rgba(21, 128, 61, 0.05) 0%, rgba(200, 30, 30, 0.03) 100%);
 }
 
 @keyframes fadeIn {
@@ -55,6 +76,91 @@
   to {
     opacity: 1;
     transform: translate(-50%, 0);
+  }
+}
+
+@keyframes splashLogoReveal {
+  0% {
+    opacity: 0;
+    transform: scale(0.84) translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes splashGlowPulse {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes splashTextRise {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes splashBarSweep {
+  0% {
+    transform: translateX(-100%) scaleX(0.6);
+  }
+  50% {
+    transform: translateX(0%) scaleX(1);
+  }
+  100% {
+    transform: translateX(100%) scaleX(0.6);
+  }
+}
+
+.splash-logo-enter {
+  animation: splashLogoReveal 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.splash-glow-ring {
+  animation: splashGlowPulse 2200ms ease-in-out infinite;
+}
+
+.splash-title-enter {
+  opacity: 0;
+  animation: splashTextRise 520ms cubic-bezier(0.16, 1, 0.3, 1) 240ms forwards;
+}
+
+.splash-subtitle-enter {
+  opacity: 0;
+  animation: splashTextRise 520ms cubic-bezier(0.16, 1, 0.3, 1) 380ms forwards;
+}
+
+.splash-loader-enter {
+  opacity: 0;
+  animation: splashTextRise 420ms ease-out 500ms forwards;
+}
+
+.splash-bar-sweep {
+  animation: splashBarSweep 1350ms cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-logo-enter,
+  .splash-glow-ring,
+  .splash-title-enter,
+  .splash-subtitle-enter,
+  .splash-loader-enter,
+  .splash-bar-sweep {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
   }
 }
 

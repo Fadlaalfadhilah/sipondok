@@ -132,7 +132,22 @@ export async function uploadAvatarToSupabase(
     });
 
   if (uploadErr) {
-    throw new Error(`Gagal mengunggah foto ke Supabase Storage: ${uploadErr.message}`);
+    const rawMsg = uploadErr.message || '';
+    if (rawMsg.toLowerCase().includes('bucket not found')) {
+      throw new Error(
+        "Bucket Storage 'avatars' belum ditemukan di project Supabase aktif. Buat bucket privat bernama 'avatars' di menu Storage Supabase."
+      );
+    }
+    if (
+      rawMsg.toLowerCase().includes('row-level security') ||
+      rawMsg.toLowerCase().includes('unauthorized') ||
+      rawMsg.toLowerCase().includes('permission')
+    ) {
+      throw new Error(
+        "Izin unggah ke bucket 'avatars' ditolak oleh Storage Policy. Jalankan policy Storage dari supabase/migrations/202611300002_avatars_storage_policies.sql."
+      );
+    }
+    throw new Error(`Gagal mengunggah foto ke Supabase Storage: ${rawMsg}`);
   }
 
   const signedUrl = (await resolveAvatarUrl(storagePath)) ?? '';
