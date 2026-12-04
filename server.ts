@@ -2,31 +2,13 @@ import 'dotenv/config';
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
-import {
-  createSupabaseAdminRouter,
-  getSupabaseConnectionStatus,
-} from './server/routes/supabaseAdminRoutes.ts';
+import { createApiApp } from './server/app.ts';
 
 const PORT = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === 'production';
 
 async function startServer() {
-  const app = express();
-  app.use(express.json({ limit: '1mb' }));
-
-  // Healthcheck
-  app.get('/api/health', async (_req, res) => {
-    const status = await getSupabaseConnectionStatus();
-    res.json({
-      service: 'sipondok-supabase-api',
-      configured: status.configured,
-      connected: status.connected,
-      missingTables: status.missingTables,
-    });
-  });
-
-  // Supabase Server Admin & Status Routes
-  app.use('/api/supabase', createSupabaseAdminRouter());
+  const app = createApiApp();
 
   if (!isProduction) {
     const { createServer: createViteServer } = await import('vite');

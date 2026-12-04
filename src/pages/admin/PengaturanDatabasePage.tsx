@@ -219,7 +219,7 @@ export function PengaturanDatabasePage({
                     </span>
                   </p>
                 )}
-                <p className="mt-1 font-mono text-[11px] text-slate-600 truncate dark:text-slate-300">
+                <p className="mt-1 font-mono text-[11px] leading-snug text-slate-600 break-words dark:text-slate-300">
                   {diag.urlStatus.ok ? diag.urlStatus.host : diag.urlStatus.message}
                 </p>
               </div>
@@ -247,7 +247,7 @@ export function PengaturanDatabasePage({
                     </span>
                   </p>
                 )}
-                <p className="mt-1 font-mono text-[11px] text-slate-600 truncate dark:text-slate-300">
+                <p className="mt-1 font-mono text-[11px] leading-snug text-slate-600 break-words dark:text-slate-300">
                   {diag.keyStatus.maskedKey}
                 </p>
               </div>
@@ -269,7 +269,7 @@ export function PengaturanDatabasePage({
                     <span>Gagal Terhubung</span>
                   </p>
                 )}
-                <p className="mt-1 text-[11px] text-slate-600 truncate dark:text-slate-300">
+                <p className="mt-1 text-[11px] leading-snug text-slate-600 break-words dark:text-slate-300">
                   {diag.connectionStatus.message}
                 </p>
               </div>
@@ -295,7 +295,7 @@ export function PengaturanDatabasePage({
                     <span>Belum Tersedia</span>
                   </p>
                 )}
-                <p className="mt-1 text-[11px] text-slate-600 truncate dark:text-slate-300">
+                <p className="mt-1 text-[11px] leading-snug text-slate-600 break-words dark:text-slate-300">
                   {diag.authStatus.message}
                 </p>
               </div>
@@ -350,10 +350,9 @@ export function PengaturanDatabasePage({
               </div>
             )}
 
-            {/* Info sinkronisasi server-side */}
+            {/* Info sinkronisasi server-side (hanya tampil bila ada error sinkronisasi nyata) */}
             {(serverHostMismatch ||
               serverStatus?.configSync?.urlMismatch ||
-              serverStatus?.configSync?.anonKeyMismatch ||
               serverStatus?.configSync?.serviceRoleError ||
               (serverStatus?.configSync &&
                 !serverStatus.configSync.anonGatewayOk)) &&
@@ -372,12 +371,11 @@ export function PengaturanDatabasePage({
                       <code className="font-mono">{diag.urlStatus.host}</code>.
                     </p>
                   )}
-                  {(serverStatus.configSync?.urlMismatch ||
-                    serverStatus.configSync?.anonKeyMismatch) && (
+                  {serverStatus.configSync?.urlMismatch && (
                     <p>
-                      Variabel <code className="font-mono">SUPABASE_*</code>{' '}
-                      lama di Secrets berbeda dengan{' '}
-                      <code className="font-mono">VITE_SUPABASE_*</code> baru.
+                      Variabel <code className="font-mono">SUPABASE_URL</code>{' '}
+                      lama berbeda dengan{' '}
+                      <code className="font-mono">VITE_SUPABASE_URL</code> baru.
                       Server otomatis menyelaraskan dengan konfigurasi frontend
                       yang aktif.
                     </p>
@@ -426,7 +424,7 @@ export function PengaturanDatabasePage({
                         )}
                         <span className="truncate">{tbl.table}</span>
                       </div>
-                      <span className="pl-5.5 text-[10px] opacity-80 truncate">
+                      <span className="pl-5.5 text-[10px] opacity-80 leading-tight break-words">
                         {tbl.status === 'ready'
                           ? 'Tersedia'
                           : tbl.status === 'rls_protected'

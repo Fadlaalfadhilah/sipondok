@@ -16,13 +16,31 @@ export interface SupabaseClientConfigCheck {
 
 function cleanEnvValue(value: unknown): string {
   if (typeof value !== 'string') return '';
-  return value.trim().replace(/^['"]|['"]$/g, '').trim();
+  return value
+    .trim()
+    .replace(/^(?:VITE_)?SUPABASE_(?:URL|ANON_KEY)\s*=\s*/i, '')
+    .trim()
+    .replace(/^[`'"\u201C\u201D\u2018\u2019]+|[`'"\u201C\u201D\u2018\u2019]+$/g, '')
+    .trim();
+}
+
+function normalizeCandidateSupabaseUrl(value: string): string {
+  const cleaned = cleanEnvValue(value);
+  if (!cleaned) return '';
+  if (
+    !/^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//.test(cleaned) &&
+    /^[a-z0-9-]+\.supabase\.(?:co|in|net)(?:\/.*)?$/i.test(cleaned)
+  ) {
+    return `https://${cleaned}`;
+  }
+  return cleaned;
 }
 
 export function isValidSupabaseHttpUrl(value: string): boolean {
-  if (!value) return false;
+  const candidate = normalizeCandidateSupabaseUrl(value);
+  if (!candidate) return false;
   try {
-    const parsed = new URL(value);
+    const parsed = new URL(candidate);
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       return false;
     }
@@ -38,14 +56,15 @@ export function isValidSupabaseHttpUrl(value: string): boolean {
 }
 
 export function normalizeSupabaseProjectUrl(value: string): string {
+  const candidate = normalizeCandidateSupabaseUrl(value);
   try {
-    const parsed = new URL(value);
+    const parsed = new URL(candidate);
     if (/^\/rest\/v1\/?$/i.test(parsed.pathname)) {
       return parsed.origin;
     }
-    return value.replace(/\/+$/, '');
+    return candidate.replace(/\/+$/, '');
   } catch {
-    return value;
+    return candidate;
   }
 }
 
@@ -128,6 +147,8 @@ export function validateSupabaseClientConfig(
   const urlValid = isValidSupabaseHttpUrl(rawUrl);
   const anonLooksLikeUrl = isValidSupabaseHttpUrl(rawAnonKey);
   const isForbiddenSecretKey = detectServiceRoleKey(rawAnonKey);
+  const keyValid =
+    Boolean(rawAnonKey) && !anonLooksLikeUrl && !isForbiddenSecretKey;
 
   if (!urlValid && anonLooksLikeUrl) {
     const msg =
@@ -170,17 +191,30 @@ export function validateSupabaseClientConfig(
   }
 
   if (!urlValid) {
-    const msg = rawUrl
-      ? 'VITE_SUPABASE_URL tidak valid. Harus berupa URL HTTP/HTTPS yang benar (contoh: https://xxxx.supabase.co).'
-      : 'VITE_SUPABASE_URL belum diisi di Secrets Google AI Studio / .env.';
+    const safePreview =
+      rawUrl.length > 48 ? `${rawUrl.slice(0, 45)}...` : rawUrl;
+    let msg =
+      'VITE_SUPABASE_URL belum diisi di Environment Variables / Secrets.';
+    if (rawUrl) {
+      if (/^postgres(?:ql)?:\/\//i.test(rawUrl)) {
+        msg =
+          'VITE_SUPABASE_URL tidak valid karena berisi Connection String PostgreSQL (postgresql://...). Salin "Project URL" (https://xxxx.supabase.co) dari Supabase → Project Settings → Data API.';
+      } else if (/^[a-z0-9]{15,30}$/i.test(rawUrl)) {
+        msg = `VITE_SUPABASE_URL tidak valid karena hanya berisi Project ID ("${rawUrl}"). Ubah menjadi "https://${rawUrl}.supabase.co".`;
+      } else if (/[<>]|your-project-ref|project-ref/i.test(rawUrl)) {
+        msg = `VITE_SUPABASE_URL tidak valid karena masih berupa placeholder ("${safePreview}"). Ganti dengan Project URL asli dari Supabase.`;
+      } else {
+        msg = `VITE_SUPABASE_URL tidak valid (nilai terbaca: "${safePreview}"). Harus berupa URL HTTP/HTTPS yang benar (contoh: https://xxxx.supabase.co).`;
+      }
+    }
     return {
       ok: false,
       url: '',
-      anonKey: '',
+      anonKey: keyValid ? rawAnonKey : '',
       rawUrlPresent,
       rawKeyPresent,
       urlValid: false,
-      keyValid: Boolean(rawAnonKey) && !anonLooksLikeUrl,
+      keyValid,
       isForbiddenSecretKey: false,
       error: msg,
       urlError: msg,
@@ -243,10 +277,43 @@ export function validateSupabaseClientConfig(
   };
 }
 
-const env = (import.meta as ImportMeta & { env?: Record<string, unknown> }).env;
+const runtimePublicConfig = (
+  globalThis as {
+    __SIPONDOK_PUBLIC_CONFIG__?: { url?: unknown; anonKey?: unknown };
+  }
+).__SIPONDOK_PUBLIC_CONFIG__;
+
+const viteUrlValue = cleanEnvValue(
+  (import.meta as ImportMeta & { env?: Record<string, unknown> }).env
+    ?.VITE_SUPABASE_URL
+);
+const viteAnonKeyValue = cleanEnvValue(
+  (import.meta as ImportMeta & { env?: Record<string, unknown> }).env
+    ?.VITE_SUPABASE_ANON_KEY
+);
+const runtimeUrlValue = cleanEnvValue(runtimePublicConfig?.url);
+const runtimeAnonKeyValue = cleanEnvValue(runtimePublicConfig?.anonKey);
+
+const selectedRawUrl = isValidSupabaseHttpUrl(viteUrlValue)
+  ? viteUrlValue
+  : isValidSupabaseHttpUrl(runtimeUrlValue)
+    ? runtimeUrlValue
+    : viteUrlValue || runtimeUrlValue;
+
+const selectedRawAnonKey =
+  viteAnonKeyValue &&
+  !isValidSupabaseHttpUrl(viteAnonKeyValue) &&
+  !detectServiceRoleKey(viteAnonKeyValue)
+    ? viteAnonKeyValue
+    : runtimeAnonKeyValue &&
+        !isValidSupabaseHttpUrl(runtimeAnonKeyValue) &&
+        !detectServiceRoleKey(runtimeAnonKeyValue)
+      ? runtimeAnonKeyValue
+      : viteAnonKeyValue || runtimeAnonKeyValue;
+
 const configCheck = validateSupabaseClientConfig(
-  env?.VITE_SUPABASE_URL,
-  env?.VITE_SUPABASE_ANON_KEY
+  selectedRawUrl,
+  selectedRawAnonKey
 );
 
 let clientInstance: SupabaseClient | null = null;

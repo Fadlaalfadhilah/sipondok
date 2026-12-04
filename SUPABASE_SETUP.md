@@ -68,3 +68,20 @@ SUPABASE_SERVICE_ROLE_KEY=your-supabase-service-role-key
    - Tambahkan data santri di menu **Data Santri**
    - Buat akun Wali Santri di menu **Manajemen Pengguna** dan tautkan langsung ke data santri terkait (`wali_user_id`)
    - Wali Santri dapat login menggunakan **Username** atau **Email** serta password yang dibuatkan admin.
+
+---
+
+## 5. Deploy ke Vercel
+
+Repository ini sudah dilengkapi **`vercel.json`** dan **`api/index.ts`** agar API backend Express (`/api/supabase/*`, `/api/health`, dan `/supabase-runtime-config.js`) berjalan sebagai Vercel Serverless Function bersama frontend Vite.
+
+1. Di Dashboard Vercel project Anda, buka **Settings → Environment Variables**, lalu tambahkan untuk environment **Production**, **Preview**, dan **Development**:
+   - `VITE_SUPABASE_URL` = `https://<project-ref>.supabase.co`
+   - `VITE_SUPABASE_ANON_KEY` = Publishable / Anon Key Supabase
+   - `SUPABASE_URL` = `https://<project-ref>.supabase.co`
+   - `SUPABASE_ANON_KEY` = Publishable / Anon Key Supabase
+   - `SUPABASE_SERVICE_ROLE_KEY` = Secret / Service Role Key Supabase *(jangan pakai awalan `VITE_`)*
+2. Pastikan **Root Directory** mengarah ke root repo ini dan **Build Command** adalah `npm run build` dengan **Output Directory** `dist`.
+3. Setelah menyimpan Environment Variables, lakukan **Redeploy** agar build dan serverless function memuat variabel terbaru.
+4. Di Dashboard Supabase → **Authentication → URL Configuration**, tambahkan domain Vercel Anda (`https://nama-app.vercel.app`) ke **Site URL** dan **Redirect URLs**.
+

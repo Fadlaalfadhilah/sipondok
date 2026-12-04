@@ -12,13 +12,31 @@ export const REQUIRED_SUPABASE_TABLES = [
 
 function cleanEnvValue(value: string | undefined): string {
   if (!value) return '';
-  return value.trim().replace(/^['"]|['"]$/g, '').trim();
+  return value
+    .trim()
+    .replace(/^(?:VITE_)?SUPABASE_(?:URL|ANON_KEY|SERVICE_ROLE_KEY)\s*=\s*/i, '')
+    .trim()
+    .replace(/^[`'"\u201C\u201D\u2018\u2019]+|[`'"\u201C\u201D\u2018\u2019]+$/g, '')
+    .trim();
+}
+
+function normalizeCandidateUrl(value: string): string {
+  const cleaned = cleanEnvValue(value);
+  if (!cleaned) return '';
+  if (
+    !/^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//.test(cleaned) &&
+    /^[a-z0-9-]+\.supabase\.(?:co|in|net)(?:\/.*)?$/i.test(cleaned)
+  ) {
+    return `https://${cleaned}`;
+  }
+  return cleaned;
 }
 
 export function isValidSupabaseHttpUrl(value: string): boolean {
-  if (!value) return false;
+  const normalized = normalizeCandidateUrl(value);
+  if (!normalized) return false;
   try {
-    const parsed = new URL(value);
+    const parsed = new URL(normalized);
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       return false;
     }
@@ -34,14 +52,15 @@ export function isValidSupabaseHttpUrl(value: string): boolean {
 }
 
 function normalizeProjectUrl(value: string): string {
+  const normalized = normalizeCandidateUrl(value);
   try {
-    const parsed = new URL(value);
+    const parsed = new URL(normalized);
     if (/^\/rest\/v1\/?$/i.test(parsed.pathname)) {
       return parsed.origin;
     }
-    return value.replace(/\/+$/, '');
+    return normalized.replace(/\/+$/, '');
   } catch {
-    return value;
+    return normalized;
   }
 }
 
@@ -70,6 +89,13 @@ function decodeJwtPayloadUnsafe(token: string): Record<string, unknown> | null {
   } catch {
     return null;
   }
+}
+
+function isServerSecretKey(key: string): boolean {
+  if (!key) return false;
+  if (/^sb_secret_/i.test(key)) return true;
+  const payload = decodeJwtPayloadUnsafe(key);
+  return payload?.role === 'service_role';
 }
 
 export function inspectServiceRoleKey(
@@ -155,16 +181,18 @@ export function getServerSupabaseEnv() {
   const viteAnonLooksLikeUrl = isValidSupabaseHttpUrl(viteAnonRaw);
   const serverAnonLooksLikeUrl = isValidSupabaseHttpUrl(serverAnonRaw);
 
-  const viteAnonIsSecret = /^sb_secret_/i.test(viteAnonRaw);
-  const serverAnonIsSecret = /^sb_secret_/i.test(serverAnonRaw);
+  const viteAnonIsSecret = isServerSecretKey(viteAnonRaw);
+  const serverAnonIsSecret = isServerSecretKey(serverAnonRaw);
 
   const viteAnonValid = Boolean(viteAnonRaw) && !viteAnonLooksLikeUrl && !viteAnonIsSecret;
   const serverAnonValid = Boolean(serverAnonRaw) && !serverAnonLooksLikeUrl && !serverAnonIsSecret;
 
-  const rawUrl = viteUrlValid ? viteUrlRaw : serverUrlRaw || viteUrlRaw;
+  const rawUrl = viteUrlValid ? viteUrlRaw : serverUrlValid ? serverUrlRaw : viteUrlRaw || serverUrlRaw;
   const rawAnonKey = viteAnonValid
     ? viteAnonRaw
-    : serverAnonRaw || viteAnonRaw;
+    : serverAnonValid
+      ? serverAnonRaw
+      : viteAnonRaw || serverAnonRaw;
 
   // Service Role Key WAJIB hanya dari variabel non-VITE di server
   const serviceRoleKey = cleanEnvValue(process.env.SUPABASE_SERVICE_ROLE_KEY);
@@ -172,7 +200,8 @@ export function getServerSupabaseEnv() {
   const urlValid = isValidSupabaseHttpUrl(rawUrl);
   const anonLooksLikeUrl = isValidSupabaseHttpUrl(rawAnonKey);
   const url = urlValid ? normalizeProjectUrl(rawUrl) : '';
-  const anonKey = anonLooksLikeUrl ? '' : rawAnonKey;
+  const anonKey =
+    anonLooksLikeUrl || isServerSecretKey(rawAnonKey) ? '' : rawAnonKey;
 
   const normalizedViteUrl = viteUrlValid ? normalizeProjectUrl(viteUrlRaw) : '';
   const normalizedServerUrl = serverUrlValid

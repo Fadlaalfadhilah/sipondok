@@ -19,12 +19,20 @@ async function requestJson<T>(
     headers,
   });
 
-  const data = (await res.json().catch(() => ({}))) as {
+  const contentType = res.headers.get('content-type') || '';
+  const isJson = contentType.includes('application/json');
+  const data = (
+    isJson ? await res.json().catch(() => ({})) : {}
+  ) as {
     error?: string;
     technicalDetails?: string;
   } & T;
   if (!res.ok) {
-    const baseMsg = data.error || `Permintaan server gagal (${res.status})`;
+    const baseMsg =
+      data.error ||
+      (!isJson && res.status === 404
+        ? 'Endpoint backend /api/supabase belum aktif di server hosting (404). Pastikan fungsi serverless api/index.ts dan vercel.json ikut ter-deploy.'
+        : `Permintaan server gagal (${res.status})`);
     const fullMsg =
       data.technicalDetails && !baseMsg.includes(data.technicalDetails)
         ? `${baseMsg} [Detail teknis: ${data.technicalDetails}]`

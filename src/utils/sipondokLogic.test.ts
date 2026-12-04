@@ -25,6 +25,7 @@ import {
   getServerSupabaseEnv,
   inspectServiceRoleKey,
 } from '../../server/lib/supabaseServer';
+import { normalizeVercelRequestUrl } from '../../api/index';
 
 const sampleSantri = [
   {
@@ -136,9 +137,21 @@ test('validasi konfigurasi URL & key Supabase menolak key tertukar dan menormali
   assert.equal(swapped.ok, false);
   assert.match(swapped.error ?? '', /tertukar/i);
 
-  const badUrl = validateSupabaseClientConfig('not-a-url', 'sb_publishable_abc123');
+  const badUrl = validateSupabaseClientConfig('not-a-url', 'sb_publishable_abc1234567890');
   assert.equal(badUrl.ok, false);
+  assert.equal(badUrl.keyValid, true);
+  assert.equal(maskSupabaseKey(badUrl.anonKey), 'sb_publishab••••7890');
   assert.match(badUrl.error ?? '', /tidak valid/i);
+
+  const normalizedHostOnly = validateSupabaseClientConfig(
+    'VITE_SUPABASE_URL=vmggardqbovgmyxmovnr.supabase.co',
+    'sb_publishable_abc123'
+  );
+  assert.equal(normalizedHostOnly.ok, true);
+  assert.equal(
+    normalizedHostOnly.url,
+    'https://vmggardqbovgmyxmovnr.supabase.co'
+  );
 
   const validWithRest = validateSupabaseClientConfig(
     'https://vmggardqbovgmyxmovnr.supabase.co/rest/v1/',
@@ -147,6 +160,20 @@ test('validasi konfigurasi URL & key Supabase menolak key tertukar dan menormali
   assert.equal(validWithRest.ok, true);
   assert.equal(validWithRest.url, 'https://vmggardqbovgmyxmovnr.supabase.co');
   assert.equal(validWithRest.error, null);
+
+  const postgresUri = validateSupabaseClientConfig(
+    'postgresql://postgres:pass@db.vmggardqbovgmyxmovnr.supabase.co:5432/postgres',
+    'sb_publishable_abc123'
+  );
+  assert.equal(postgresUri.ok, false);
+  assert.match(postgresUri.error ?? '', /PostgreSQL/i);
+
+  const bareRef = validateSupabaseClientConfig(
+    'iyhpmohhclngouuvexwf',
+    'sb_publishable_abc123'
+  );
+  assert.equal(bareRef.ok, false);
+  assert.match(bareRef.error ?? '', /https:\/\/iyhpmohhclngouuvexwf\.supabase\.co/);
 });
 
 test('keamanan frontend menolak service_role / sb_secret_ dan menyamarkan tampilan key', () => {
@@ -240,6 +267,14 @@ test('server env menyelaraskan VITE_SUPABASE_* aktif dan mendeteksi secret lama 
     assert.equal(env.anonKey, 'sb_publishable_new_key_123');
     assert.equal(env.urlMismatch, true);
     assert.equal(env.anonKeyMismatch, true);
+
+    const secretPayload = Buffer.from(
+      JSON.stringify({ iss: 'supabase', role: 'service_role' })
+    ).toString('base64url');
+    process.env.VITE_SUPABASE_ANON_KEY = `eyJhbGciOiJIUzI1NiJ9.${secretPayload}.sig`;
+    process.env.SUPABASE_ANON_KEY = 'sb_publishable_fallback_ok';
+    const safeEnv = getServerSupabaseEnv();
+    assert.equal(safeEnv.anonKey, 'sb_publishable_fallback_ok');
   } finally {
     for (const [k, v] of Object.entries(prev)) {
       if (v === undefined) delete process.env[k];
@@ -293,3 +328,23 @@ test('inspectServiceRoleKey menolak publishable/anon/ref berbeda dan menerima sb
   assert.equal(validJwtCheck.validForServerBypass, true);
   assert.equal(validJwtCheck.kind, 'jwt_service_role');
 });
+
+test('normalizeVercelRequestUrl memulihkan path asli dari rewrite vercel.json sambil menjaga query param', () => {
+  assert.equal(
+    normalizeVercelRequestUrl('/api/index?__path=/api/supabase/status'),
+    '/api/supabase/status'
+  );
+  assert.equal(
+    normalizeVercelRequestUrl('/api/index?__path=/api/supabase/santri&page=2'),
+    '/api/supabase/santri?page=2'
+  );
+  assert.equal(
+    normalizeVercelRequestUrl('/api/index?__path=/supabase-runtime-config.js'),
+    '/supabase-runtime-config.js'
+  );
+  assert.equal(
+    normalizeVercelRequestUrl('/api/supabase/status?check=1'),
+    '/api/supabase/status?check=1'
+  );
+});
+
