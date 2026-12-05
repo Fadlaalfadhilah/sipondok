@@ -22,6 +22,7 @@ import {
 } from '../lib/supabase';
 import { prepareLegacyMysqlImport } from './legacySqlImportPrep';
 import {
+  createServerAdminClient,
   getServerSupabaseEnv,
   inspectServiceRoleKey,
 } from '../../server/lib/supabaseServer';
@@ -174,6 +175,13 @@ test('validasi konfigurasi URL & key Supabase menolak key tertukar dan menormali
   );
   assert.equal(bareRef.ok, false);
   assert.match(bareRef.error ?? '', /https:\/\/iyhpmohhclngouuvexwf\.supabase\.co/);
+
+  const whitespaceKey = validateSupabaseClientConfig(
+    'https://example-pondok.supabase.co',
+    'sb_publishable_abc 123'
+  );
+  assert.equal(whitespaceKey.ok, false);
+  assert.match(whitespaceKey.error ?? '', /spasi/i);
 });
 
 test('keamanan frontend menolak service_role / sb_secret_ dan menyamarkan tampilan key', () => {
@@ -254,19 +262,32 @@ test('server env menyelaraskan VITE_SUPABASE_* aktif dan mendeteksi secret lama 
     VITE_SUPABASE_ANON_KEY: process.env.VITE_SUPABASE_ANON_KEY,
     SUPABASE_URL: process.env.SUPABASE_URL,
     SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY,
+    SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
   };
 
   try {
-    process.env.VITE_SUPABASE_URL = 'https://newproj.supabase.co';
+    process.env.VITE_SUPABASE_URL = 'https://iyhpmohhclngouuvexwf.supabase.co';
     process.env.VITE_SUPABASE_ANON_KEY = 'sb_publishable_new_key_123';
     process.env.SUPABASE_URL = 'https://oldproj.supabase.co';
     process.env.SUPABASE_ANON_KEY = 'sb_publishable_old_key_456';
 
+    const wrongRefPayload = Buffer.from(
+      JSON.stringify({ role: 'service_role', ref: 'oldproj' })
+    ).toString('base64url');
+    process.env.SUPABASE_SERVICE_ROLE_KEY = `eyJhbGciOiJIUzI1NiJ9.${wrongRefPayload}.sig`;
+
     const env = getServerSupabaseEnv();
-    assert.equal(env.url, 'https://newproj.supabase.co');
+    assert.equal(env.url, 'https://iyhpmohhclngouuvexwf.supabase.co');
     assert.equal(env.anonKey, 'sb_publishable_new_key_123');
     assert.equal(env.urlMismatch, true);
     assert.equal(env.anonKeyMismatch, true);
+    assert.equal(createServerAdminClient(), null);
+    assert.equal(env.secretsToUpdate.includes('SUPABASE_URL'), true);
+    assert.equal(env.secretsToUpdate.includes('SUPABASE_ANON_KEY'), true);
+    assert.equal(
+      env.secretsToUpdate.includes('SUPABASE_SERVICE_ROLE_KEY'),
+      true
+    );
 
     const secretPayload = Buffer.from(
       JSON.stringify({ iss: 'supabase', role: 'service_role' })

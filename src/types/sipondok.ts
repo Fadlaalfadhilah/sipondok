@@ -82,6 +82,7 @@ export interface SupabaseStatus {
     serviceRoleHealthy: boolean;
     serviceRoleKeyKind?: string;
     serviceRoleError?: string;
+    secretsToUpdate?: string[];
   };
   error?: string;
 }

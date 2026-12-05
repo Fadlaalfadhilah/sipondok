@@ -389,6 +389,15 @@ export function PengaturanDatabasePage({
                   {serverStatus.configSync?.serviceRoleError && (
                     <p>{serverStatus.configSync.serviceRoleError}</p>
                   )}
+                  {serverStatus.configSync?.secretsToUpdate &&
+                    serverStatus.configSync.secretsToUpdate.length > 0 && (
+                      <p>
+                        Secret yang perlu diperbarui:{' '}
+                        <code className="font-mono font-semibold">
+                          {serverStatus.configSync.secretsToUpdate.join(', ')}
+                        </code>
+                      </p>
+                    )}
                 </div>
               )}
 

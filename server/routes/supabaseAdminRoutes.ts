@@ -4,6 +4,7 @@ import {
   buildSyntheticSipondokEmail,
   createServerAdminClient,
   createServerAnonClient,
+  createServerUserClient,
   extractSupabaseHost,
   getServerSupabaseEnv,
   REQUIRED_SUPABASE_TABLES,
@@ -216,7 +217,7 @@ export async function getSupabaseConnectionStatus() {
 
   const adminClient = createServerAdminClient();
   const anonClient = createServerAnonClient();
-  const probeClient = adminClient ?? anonClient;
+  let probeClient = adminClient ?? anonClient;
 
   if (!probeClient) {
     return {
@@ -231,36 +232,61 @@ export async function getSupabaseConnectionStatus() {
     };
   }
 
-  const tablesFound: string[] = [];
-  const missingTables: string[] = [];
+  let tablesFound: string[] = [];
+  let missingTables: string[] = [];
   let connectionError: string | undefined;
 
-  for (const tbl of REQUIRED_SUPABASE_TABLES) {
-    const { error } = await probeClient
-      .from(tbl)
-      .select('*', { head: true, count: 'exact' });
+  async function probeTablesWithClient(
+    client: NonNullable<ReturnType<typeof createServerAnonClient>>
+  ) {
+    const found: string[] = [];
+    const missing: string[] = [];
+    let firstErr: string | undefined;
 
-    if (!error) {
-      tablesFound.push(tbl);
-    } else if (
-      error.code === 'PGRST205' ||
-      error.message.includes('Could not find the table') ||
-      error.message.includes('does not exist')
-    ) {
-      missingTables.push(tbl);
-    } else if (
-      error.code === '42501' ||
-      error.message.toLowerCase().includes('permission denied')
-    ) {
-      // Tabel ada dan terlindungi oleh RLS (klien anon tidak memiliki akses tanpa login)
-      tablesFound.push(tbl);
-    } else {
-      missingTables.push(tbl);
-      if (!connectionError) {
-        connectionError = error.message;
+    for (const tbl of REQUIRED_SUPABASE_TABLES) {
+      const { error } = await client
+        .from(tbl)
+        .select('*', { head: true, count: 'exact' });
+
+      if (!error) {
+        found.push(tbl);
+      } else if (
+        error.code === 'PGRST205' ||
+        error.message.includes('Could not find the table') ||
+        error.message.includes('does not exist')
+      ) {
+        missing.push(tbl);
+      } else if (
+        error.code === '42501' ||
+        error.message.toLowerCase().includes('permission denied')
+      ) {
+        // Tabel ada dan terlindungi oleh RLS (klien anon tidak memiliki akses tanpa login)
+        found.push(tbl);
+      } else {
+        missing.push(tbl);
+        if (!firstErr) {
+          firstErr = error.message;
+        }
       }
     }
+
+    return { found, missing, firstErr };
   }
+
+  let probeResult = await probeTablesWithClient(probeClient);
+  if (
+    adminClient &&
+    anonClient &&
+    probeResult.found.length === 0 &&
+    /invalid api key|jwt|unauthorized/i.test(probeResult.firstErr ?? '')
+  ) {
+    // Jika adminClient ditolak (misalnya sb_secret_ milik project lama), uji tabel via anonClient agar status database tetap akurat
+    probeClient = anonClient;
+    probeResult = await probeTablesWithClient(anonClient);
+  }
+  tablesFound = probeResult.found;
+  missingTables = probeResult.missing;
+  connectionError = probeResult.firstErr;
 
   let avatarsBucketReady = false;
   let avatarsBucketError: string | undefined;
@@ -286,12 +312,15 @@ export async function getSupabaseConnectionStatus() {
   let anonGatewayOk = false;
   let anonGatewayError: string | undefined;
   try {
+    const authHeaders: Record<string, string> = {
+      apikey: env.anonKey,
+    };
+    if (!/^sb_(?:publishable|secret)_/i.test(env.anonKey)) {
+      authHeaders.Authorization = `Bearer ${env.anonKey}`;
+    }
     const authRes = await fetch(`${env.url}/auth/v1/settings`, {
       method: 'GET',
-      headers: {
-        apikey: env.anonKey,
-        Authorization: `Bearer ${env.anonKey}`,
-      },
+      headers: authHeaders,
     });
     if (authRes.ok) {
       anonGatewayOk = true;
@@ -342,6 +371,14 @@ export async function getSupabaseConnectionStatus() {
   }
 
   const connected = tablesFound.length > 0 || !connectionError;
+  const secretsToUpdate = new Set(env.secretsToUpdate);
+  if (!anonGatewayOk) {
+    secretsToUpdate.add('VITE_SUPABASE_ANON_KEY');
+    secretsToUpdate.add('SUPABASE_ANON_KEY');
+  }
+  if (!serviceRoleHealthy) {
+    secretsToUpdate.add('SUPABASE_SERVICE_ROLE_KEY');
+  }
 
   return {
     configured: true,
@@ -360,6 +397,7 @@ export async function getSupabaseConnectionStatus() {
       serviceRoleHealthy,
       serviceRoleKeyKind: env.serviceRoleMeta.kind,
       serviceRoleError,
+      secretsToUpdate: Array.from(secretsToUpdate),
     },
     error: connectionError,
   };
@@ -448,12 +486,42 @@ export function createSupabaseAdminRouter(): Router {
       return;
     }
 
-    const profileFetcher = adminClient ?? anonClient;
-    const { data: profile, error: profileErr } = await profileFetcher
-      .from('profiles')
-      .select('*')
-      .eq('id', authData.user.id)
-      .maybeSingle();
+    let profile: Record<string, unknown> | null = null;
+    let profileErr: { message: string } | null = null;
+    if (adminClient) {
+      const adminRes = await adminClient
+        .from('profiles')
+        .select('*')
+        .eq('id', authData.user.id)
+        .maybeSingle();
+      if (
+        adminRes.error &&
+        /invalid api key|jwt|unauthorized/i.test(adminRes.error.message)
+      ) {
+        const userAuthedClient =
+          createServerUserClient(authData.session.access_token) ?? anonClient;
+        const fallbackRes = await userAuthedClient
+          .from('profiles')
+          .select('*')
+          .eq('id', authData.user.id)
+          .maybeSingle();
+        profile = (fallbackRes.data as Record<string, unknown> | null) ?? null;
+        profileErr = fallbackRes.error;
+      } else {
+        profile = (adminRes.data as Record<string, unknown> | null) ?? null;
+        profileErr = adminRes.error;
+      }
+    } else {
+      const userAuthedClient =
+        createServerUserClient(authData.session.access_token) ?? anonClient;
+      const userRes = await userAuthedClient
+        .from('profiles')
+        .select('*')
+        .eq('id', authData.user.id)
+        .maybeSingle();
+      profile = (userRes.data as Record<string, unknown> | null) ?? null;
+      profileErr = userRes.error;
+    }
 
     const needsAdminSetup = adminClient
       ? await isFirstAdminSetupNeeded(adminClient)
@@ -1086,8 +1154,24 @@ export function createSupabaseAdminRouter(): Router {
     }
 
     // Tolak jika belum ada Admin pertama (agar akun pendaftar mandiri tidak menyela bootstrap admin)
-    const needsAdmin = await isFirstAdminSetupNeeded(adminClient);
-    if (needsAdmin) {
+    const { count: adminCount, error: adminCountErr } = await adminClient
+      .from('profiles')
+      .select('id', { head: true, count: 'exact' })
+      .eq('role', 'admin');
+
+    if (adminCountErr) {
+      const isBadKey = /invalid api key|jwt|unauthorized/i.test(
+        adminCountErr.message
+      );
+      res.status(isBadKey ? 503 : 500).json({
+        error: isBadKey
+          ? `SUPABASE_SERVICE_ROLE_KEY tidak cocok dengan project ${extractSupabaseHost(env.url)}. Perbarui Secret SUPABASE_SERVICE_ROLE_KEY.`
+          : `Gagal memeriksa status admin: ${adminCountErr.message}`,
+      });
+      return;
+    }
+
+    if ((adminCount ?? 0) === 0) {
       res.status(403).json({
         error:
           'Belum ada akun Admin terdaftar. Akun Wali Santri dapat dibuat setelah Admin pertama aktif.',

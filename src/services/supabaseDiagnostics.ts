@@ -150,7 +150,7 @@ export async function runFrontendSupabaseDiagnostics(): Promise<ClientSupabaseDi
     const isRejectedKey =
       gatewayProbe.httpStatus === 401 || gatewayProbe.httpStatus === 403;
     const solution = isRejectedKey
-      ? 'Periksa kembali VITE_SUPABASE_ANON_KEY di Secrets Google AI Studio dan pastikan berasal dari project Supabase yang sama dengan VITE_SUPABASE_URL.'
+      ? `Periksa kembali VITE_SUPABASE_ANON_KEY (dan SUPABASE_ANON_KEY) di Environment Variables Vercel / Secrets aplikasi, lalu samakan dengan Publishable key / Anon key milik project ${supabaseHost} di Supabase → Project Settings → API Keys (lalu Redeploy jika di Vercel).`
       : 'Pastikan VITE_SUPABASE_URL benar, project Supabase dalam keadaan aktif (tidak paused), dan koneksi internet Anda stabil.';
 
     return {

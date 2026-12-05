@@ -27,13 +27,23 @@ export function createApiApp() {
 
   // Healthcheck
   app.get('/api/health', async (_req: Request, res: Response) => {
-    const status = await getSupabaseConnectionStatus();
-    res.json({
-      service: 'sipondok-supabase-api',
-      configured: status.configured,
-      connected: status.connected,
-      missingTables: status.missingTables,
-    });
+    try {
+      const status = await getSupabaseConnectionStatus();
+      res.json({
+        service: 'sipondok-supabase-api',
+        configured: status.configured,
+        connected: status.connected,
+        missingTables: status.missingTables,
+      });
+    } catch (err) {
+      res.status(200).json({
+        service: 'sipondok-supabase-api',
+        configured: false,
+        connected: false,
+        missingTables: [],
+        error: err instanceof Error ? err.message : 'Healthcheck error',
+      });
+    }
   });
 
   // Konfigurasi publik runtime (hanya URL & Publishable/Anon Key, tanpa service_role)

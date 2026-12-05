@@ -114,7 +114,7 @@ export function inspectServiceRoleKey(
     return {
       kind: 'missing',
       validForServerBypass: false,
-      error: 'SUPABASE_SERVICE_ROLE_KEY belum diisi di Secrets server.',
+      error: 'SUPABASE_SERVICE_ROLE_KEY belum diisi di Environment Variables / Secrets server.',
     };
   }
 
@@ -122,7 +122,7 @@ export function inspectServiceRoleKey(
     return {
       kind: 'publishable_key_wrong',
       validForServerBypass: false,
-      error: `SUPABASE_SERVICE_ROLE_KEY di Secrets berisi Publishable Key (sb_publishable_...), bukan Secret / Service Role Key. Kunci ini tidak dapat melewati RLS tabel profiles.`,
+      error: `SUPABASE_SERVICE_ROLE_KEY berisi Publishable Key (sb_publishable_...), bukan Secret / Service Role Key milik ${host}. Perbarui Secret SUPABASE_SERVICE_ROLE_KEY.`,
     };
   }
 
@@ -142,14 +142,14 @@ export function inspectServiceRoleKey(
       return {
         kind: 'anon_jwt_wrong',
         validForServerBypass: false,
-        error: `SUPABASE_SERVICE_ROLE_KEY di Secrets memiliki peran "${role}" (bukan "service_role"), sehingga operasi backend tetap diblokir oleh Row-Level Security (RLS) pada tabel profiles.`,
+        error: `SUPABASE_SERVICE_ROLE_KEY memiliki peran "${role}" (bukan "service_role"), sehingga ditolak backend. Perbarui Secret SUPABASE_SERVICE_ROLE_KEY.`,
       };
     }
     if (projectRef && ref && ref !== projectRef) {
       return {
         kind: 'project_mismatch',
         validForServerBypass: false,
-        error: `SUPABASE_SERVICE_ROLE_KEY berasal dari project "${ref}", sedangkan aplikasi terhubung ke "${projectRef}". Perbarui SUPABASE_SERVICE_ROLE_KEY dari project baru.`,
+        error: `SUPABASE_SERVICE_ROLE_KEY berasal dari project lama "${ref}", sedangkan aplikasi aktif di "${projectRef}". Diblokir — perbarui Secret SUPABASE_SERVICE_ROLE_KEY dari project ${projectRef}.`,
       };
     }
     if (role === 'service_role') {
@@ -230,17 +230,28 @@ export function getServerSupabaseEnv() {
       'SUPABASE_ANON_KEY / VITE_SUPABASE_ANON_KEY tidak valid karena berisi URL.';
   }
 
+  const secretsToUpdate: string[] = [];
+  if (!viteUrlValid) secretsToUpdate.push('VITE_SUPABASE_URL');
+  if (urlMismatch || !serverUrlValid) secretsToUpdate.push('SUPABASE_URL');
+  if (!viteAnonValid) secretsToUpdate.push('VITE_SUPABASE_ANON_KEY');
+  if (anonKeyMismatch || !serverAnonValid) {
+    secretsToUpdate.push('SUPABASE_ANON_KEY');
+  }
+  if (!serviceRoleMeta.validForServerBypass) {
+    secretsToUpdate.push('SUPABASE_SERVICE_ROLE_KEY');
+  }
+
   return {
     url,
     rawUrl,
     anonKey,
-    legacyServerAnonKey: serverAnonValid && anonKeyMismatch ? serverAnonRaw : '',
     serviceRoleKey,
     serviceRoleMeta,
     configured: Boolean(url && anonKey),
     hasServiceRoleKey: Boolean(url && serviceRoleKey),
     urlMismatch,
     anonKeyMismatch,
+    secretsToUpdate,
     viteHost: normalizedViteUrl ? extractSupabaseHost(normalizedViteUrl) : '',
     serverEnvHost: normalizedServerUrl
       ? extractSupabaseHost(normalizedServerUrl)
@@ -265,9 +276,38 @@ export function createServerAnonClient(): SupabaseClient | null {
   }
 }
 
+export function createServerUserClient(
+  accessToken: string
+): SupabaseClient | null {
+  const env = getServerSupabaseEnv();
+  if (!env.url || !env.anonKey || !accessToken) return null;
+  try {
+    return createClient(env.url, env.anonKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+      },
+      global: {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      },
+    });
+  } catch {
+    return null;
+  }
+}
+
 export function createServerAdminClient(): SupabaseClient | null {
   const env = getServerSupabaseEnv();
-  if (!env.url || !env.serviceRoleKey) return null;
+  if (
+    !env.url ||
+    !env.serviceRoleKey ||
+    !env.serviceRoleMeta.validForServerBypass
+  ) {
+    return null;
+  }
   try {
     return createClient(env.url, env.serviceRoleKey, {
       auth: {

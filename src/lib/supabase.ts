@@ -146,9 +146,13 @@ export function validateSupabaseClientConfig(
 
   const urlValid = isValidSupabaseHttpUrl(rawUrl);
   const anonLooksLikeUrl = isValidSupabaseHttpUrl(rawAnonKey);
+  const anonHasWhitespace = /\s/.test(rawAnonKey);
   const isForbiddenSecretKey = detectServiceRoleKey(rawAnonKey);
   const keyValid =
-    Boolean(rawAnonKey) && !anonLooksLikeUrl && !isForbiddenSecretKey;
+    Boolean(rawAnonKey) &&
+    !anonLooksLikeUrl &&
+    !anonHasWhitespace &&
+    !isForbiddenSecretKey;
 
   if (!urlValid && anonLooksLikeUrl) {
     const msg =
@@ -247,6 +251,24 @@ export function validateSupabaseClientConfig(
   if (anonLooksLikeUrl) {
     const msg =
       'VITE_SUPABASE_ANON_KEY tidak valid karena berisi URL, bukan anon/publishable key Supabase.';
+    return {
+      ok: false,
+      url: normalizeSupabaseProjectUrl(rawUrl),
+      anonKey: '',
+      rawUrlPresent,
+      rawKeyPresent,
+      urlValid: true,
+      keyValid: false,
+      isForbiddenSecretKey: false,
+      error: msg,
+      urlError: null,
+      keyError: msg,
+    };
+  }
+
+  if (anonHasWhitespace) {
+    const msg =
+      'VITE_SUPABASE_ANON_KEY mengandung spasi atau baris baru akibat copy-paste. Salin ulang Publishable / Anon Key tanpa spasi.';
     return {
       ok: false,
       url: normalizeSupabaseProjectUrl(rawUrl),
@@ -376,12 +398,15 @@ export async function probeSupabaseAuthGateway(): Promise<{
   }
 
   try {
+    const headers: Record<string, string> = {
+      apikey: configCheck.anonKey,
+    };
+    if (!/^sb_(?:publishable|secret)_/i.test(configCheck.anonKey)) {
+      headers.Authorization = `Bearer ${configCheck.anonKey}`;
+    }
     const response = await fetch(`${configCheck.url}/auth/v1/settings`, {
       method: 'GET',
-      headers: {
-        apikey: configCheck.anonKey,
-        Authorization: `Bearer ${configCheck.anonKey}`,
-      },
+      headers,
     });
 
     if (response.ok) {
