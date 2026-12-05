@@ -130,17 +130,17 @@ export function Tooltip({
           style={{
             transform: `translateX(calc(-50% + ${shiftX}px))`,
           }}
-          className={`pointer-events-none absolute left-1/2 z-40 w-max max-w-[min(220px,calc(100vw-24px))] rounded-xl border border-emerald-700/60 bg-slate-900 px-3 py-2 text-center shadow-lg dark:border-emerald-600/60 dark:bg-emerald-950 ${
+          className={`pointer-events-none absolute left-1/2 z-40 w-max max-w-[min(220px,calc(100vw-24px))] rounded-xl border border-[#C6A66B]/45 bg-[#123D32] px-3.5 py-2 text-center shadow-[0_10px_28px_-6px_rgba(11,38,31,0.45)] dark:border-[#C6A66B]/55 dark:bg-[#0B261F] ${
             placement === 'top' ? 'bottom-full mb-2.5' : 'top-full mt-2.5'
           } ${
             shouldReduceMotion ? '' : 'animate-[fadeIn_120ms_ease-out]'
           }`}
         >
-          <p className="text-[11px] font-semibold leading-snug text-white">
+          <p className="text-[11px] font-bold leading-snug text-[#FFFDF8]">
             {label}
           </p>
           {description && (
-            <p className="mt-0.5 text-[10px] leading-snug text-emerald-100/85">
+            <p className="mt-0.5 text-[10px] leading-snug text-[#E5DCCB]">
               {description}
             </p>
           )}
@@ -149,7 +149,7 @@ export function Tooltip({
             style={{
               transform: `translateX(calc(-50% - ${shiftX}px)) rotate(45deg)`,
             }}
-            className={`absolute left-1/2 h-2 w-2 border-emerald-700/60 bg-slate-900 dark:border-emerald-600/60 dark:bg-emerald-950 ${
+            className={`absolute left-1/2 h-2 w-2 border-[#C6A66B]/45 bg-[#123D32] dark:border-[#C6A66B]/55 dark:bg-[#0B261F] ${
               placement === 'top'
                 ? '-bottom-1 border-b border-r'
                 : '-top-1 border-l border-t'

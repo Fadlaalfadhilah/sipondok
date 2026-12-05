@@ -1,8 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildAdminActivityTimeline,
   buildMonthlyPaymentArrearsSeries,
+  buildMonthlySavingsSeries,
+  buildSantriDistribution,
   calculateNewSavingsBalance,
+  calculateWaliPaymentProgress,
   isNomorIndukUnique,
   isPastDueDate,
   isValidWhatsAppContact,
@@ -368,4 +372,138 @@ test('normalizeVercelRequestUrl memulihkan path asli dari rewrite vercel.json sa
     '/api/supabase/status?check=1'
   );
 });
+
+test('agregasi grafik perkembangan tabungan bulanan menghitung saldo kumulatif secara akurat', () => {
+  const series = buildMonthlySavingsSeries(
+    [
+      { jenis_transaksi: 'setoran', nominal: 100000, tanggal_transaksi: '2026-10-04' },
+      { jenis_transaksi: 'penarikan', nominal: 30000, tanggal_transaksi: '2026-10-12' },
+      { jenis_transaksi: 'setoran', nominal: 50000, tanggal_transaksi: '2026-11-08' },
+    ],
+    220000,
+    3,
+    new Date('2026-11-15T00:00:00')
+  );
+
+  assert.equal(series.length, 3);
+  assert.deepEqual(series[0], {
+    bulan: "Sep '26",
+    setoran: 0,
+    penarikan: 0,
+    netto: 0,
+    saldoKumulatif: 100000,
+  });
+  assert.deepEqual(series[1], {
+    bulan: "Okt '26",
+    setoran: 100000,
+    penarikan: 30000,
+    netto: 70000,
+    saldoKumulatif: 170000,
+  });
+  assert.deepEqual(series[2], {
+    bulan: "Nov '26",
+    setoran: 50000,
+    penarikan: 0,
+    netto: 50000,
+    saldoKumulatif: 220000,
+  });
+});
+
+test('ringkasan distribusi santri menghitung status aktif dan sebaran kelas dengan rapi', () => {
+  const summary = buildSantriDistribution([
+    { status_aktif: 'aktif', kelas: 'VII A' },
+    { status_aktif: 'aktif', kelas: 'VII A' },
+    { status_aktif: 'lulus', kelas: 'XII IPA' },
+    { status_aktif: 'nonaktif', kelas: 'VIII B' },
+  ]);
+
+  assert.equal(summary.total, 4);
+  assert.equal(summary.aktif, 2);
+  assert.equal(summary.lulus, 1);
+  assert.equal(summary.nonaktif, 1);
+  assert.deepEqual(summary.kelasBreakdown[0], { kelas: 'VII A', count: 2 });
+});
+
+test('timeline aktivitas admin menggabungkan pembayaran, tabungan, tunggakan belum lunas, dan pengumuman secara terurut', () => {
+  const timeline = buildAdminActivityTimeline({
+    pembayaran: [
+      {
+        id: 1,
+        santri_id: 10,
+        nama_santri: 'Ahmad Fauzan',
+        jenis_pembayaran: 'SPP 4 Bulanan',
+        metode_pembayaran: 'Tunai',
+        nominal: 600000,
+        tanggal_bayar: '2026-11-20',
+        status_verifikasi: 'sah',
+      },
+    ],
+    tabungan: [
+      {
+        id: 2,
+        santri_id: 10,
+        nama_santri: 'Ahmad Fauzan',
+        jenis_transaksi: 'setoran',
+        nominal: 150000,
+        tanggal_transaksi: '2026-11-22',
+      },
+    ],
+    tunggakan: [
+      {
+        id: 3,
+        santri_id: 11,
+        nama_santri: 'Zaid Abdullah',
+        jenis_tagihan: 'Daftar Ulang Tahunan',
+        sisa_nominal: 400000,
+        batas_pembayaran: '2026-11-18',
+        status_lunas: 'sebagian',
+      },
+      {
+        id: 4,
+        santri_id: 12,
+        nama_santri: 'Bilal',
+        jenis_tagihan: 'Pembayaran 4 Bulanan',
+        sisa_nominal: 0,
+        batas_pembayaran: '2026-11-25',
+        status_lunas: 'lunas',
+      },
+    ],
+    pengumuman: [
+      {
+        id: 'ann-1',
+        judul: 'Jadwal Sambang Ahad',
+        kategori: 'Informasi Pondok',
+        tanggal: '2026-11-24',
+      },
+    ],
+  });
+
+  assert.equal(timeline.length, 4);
+  assert.equal(timeline[0]?.kind, 'pengumuman');
+  assert.equal(timeline[1]?.kind, 'tabungan');
+  assert.equal(timeline[2]?.kind, 'pembayaran');
+  assert.equal(timeline[3]?.kind, 'tunggakan');
+});
+
+test('progres pelunasan wali menghitung persentase lunas dan ringkasan tagihan anak', () => {
+  const progress = calculateWaliPaymentProgress({
+    tunggakanAnak: [
+      { nominal_tagihan: 1000000, sisa_nominal: 0, status_lunas: 'lunas' },
+      { nominal_tagihan: 1000000, sisa_nominal: 500000, status_lunas: 'sebagian' },
+    ],
+    pembayaranAnak: [
+      { nominal: 1000000, status_verifikasi: 'sah' },
+      { nominal: 500000, status_verifikasi: 'sah' },
+      { nominal: 250000, status_verifikasi: 'ditolak' },
+    ],
+  });
+
+  assert.equal(progress.totalPaid, 1500000);
+  assert.equal(progress.totalOutstanding, 500000);
+  assert.equal(progress.totalObligation, 2000000);
+  assert.equal(progress.paidPercent, 75);
+  assert.equal(progress.settledCount, 1);
+  assert.equal(progress.totalBillsCount, 2);
+});
+
 

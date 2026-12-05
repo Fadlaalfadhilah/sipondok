@@ -1,17 +1,17 @@
 export function KpiGridSkeleton({ count = 4 }: { count?: number }) {
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="bento-ledger">
       {Array.from({ length: count }).map((_, idx) => (
         <div
           key={idx}
-          className="h-32 animate-pulse rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
+          className="bento-cell col-span-12 h-32 p-5 sm:col-span-6 xl:col-span-3"
         >
           <div className="flex items-center justify-between">
-            <div className="h-3 w-24 rounded bg-slate-200 dark:bg-slate-800" />
-            <div className="h-8 w-8 rounded-lg bg-slate-100 dark:bg-slate-800" />
+            <div className="luxury-skeleton h-3 w-24 rounded-sm" />
+            <div className="luxury-skeleton h-8 w-8 rounded-md" />
           </div>
-          <div className="mt-4 h-7 w-32 rounded bg-slate-200 dark:bg-slate-800" />
-          <div className="mt-2 h-3 w-28 rounded bg-slate-100 dark:bg-slate-800" />
+          <div className="luxury-skeleton mt-4 h-7 w-36 rounded-sm" />
+          <div className="luxury-skeleton mt-2.5 h-3 w-28 rounded-sm" />
         </div>
       ))}
     </div>
@@ -28,10 +28,10 @@ export function TableRowsSkeleton({
   return (
     <>
       {Array.from({ length: rows }).map((_, rIdx) => (
-        <tr key={rIdx} className="animate-pulse">
+        <tr key={rIdx}>
           {Array.from({ length: columns }).map((__, cIdx) => (
             <td key={cIdx} className="px-4 py-3.5">
-              <div className="h-4 w-full max-w-[160px] rounded bg-slate-100 dark:bg-slate-800" />
+              <div className="luxury-skeleton h-4 w-full max-w-[160px] rounded" />
             </td>
           ))}
         </tr>

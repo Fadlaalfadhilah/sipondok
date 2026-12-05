@@ -123,13 +123,13 @@ export function ManajemenPenggunaPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="mx-auto max-w-7xl min-w-0 space-y-6">
       {/* Toolbar */}
-      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-900">
+      <div className="luxury-card flex flex-col gap-3 rounded-2xl p-4 sm:p-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-1 flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
           <div className="relative w-full sm:flex-1 sm:min-w-[200px] sm:max-w-sm">
             <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C6A66B]"
               aria-hidden="true"
             />
             <input
@@ -137,11 +137,11 @@ export function ManajemenPenggunaPage() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Cari nama, username, atau no. WA..."
-              className="w-full rounded-lg border border-slate-200 bg-slate-50/70 py-2 pl-9 pr-3 text-xs text-slate-900 focus:border-emerald-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="luxury-input py-2 pl-9 pr-3 text-xs"
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-100 p-1 sm:inline-flex dark:bg-slate-800">
+          <div className="flex flex-wrap items-center gap-1 rounded-xl border border-[#E5DCCB] bg-[#F2ECE0] p-1 sm:inline-flex dark:border-[#C6A66B]/20 dark:bg-[#0B261F]">
             {(
               [
                 { id: 'semua', label: 'Semua' },
@@ -153,10 +153,10 @@ export function ManajemenPenggunaPage() {
                 key={opt.id}
                 type="button"
                 onClick={() => setRoleFilter(opt.id)}
-                className={`flex-1 sm:flex-initial rounded-md px-2.5 py-1.5 sm:py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                className={`flex-1 sm:flex-initial rounded-lg px-2.5 py-1.5 sm:py-1 text-xs font-bold transition-colors whitespace-nowrap ${
                   roleFilter === opt.id
-                    ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                    ? 'bg-[#123D32] text-[#FFFDF8] shadow-xs dark:bg-[#194B3C] dark:text-[#C6A66B]'
+                    : 'text-[#5A5C52] hover:text-[#123D32] dark:text-[#C9C2B0] dark:hover:text-[#FFFDF8]'
                 }`}
               >
                 {opt.label}
@@ -168,7 +168,7 @@ export function ManajemenPenggunaPage() {
         <button
           type="button"
           onClick={openCreateModal}
-          className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-medium text-white hover:bg-emerald-800 transition-colors whitespace-nowrap shrink-0"
+          className="luxury-btn-emerald inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold whitespace-nowrap shrink-0"
         >
           <UserPlus className="h-4 w-4" />
           <span>Tambah Pengguna</span>
@@ -178,7 +178,7 @@ export function ManajemenPenggunaPage() {
       {errorMsg && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300"
+          className="flex items-start gap-2.5 rounded-2xl border border-[#762F3B]/45 bg-[#FFFDF8] px-4 py-3 text-xs text-[#762F3B] dark:bg-[#2A1418] dark:text-[#E89AA6]"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{errorMsg}</span>
@@ -186,25 +186,25 @@ export function ManajemenPenggunaPage() {
       )}
 
       {/* Daftar Pengguna */}
-      <section className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-        <div className="border-b border-slate-200 px-4 py-4 sm:px-5 dark:border-slate-800">
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+      <section className="luxury-card min-w-0 overflow-hidden rounded-2xl">
+        <div className="border-b border-[#E5DCCB] px-4 py-4 sm:px-6 dark:border-[#C6A66B]/20">
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#C6A66B]">
+            Kontrol Akses Portal
+          </p>
+          <h2 className="mt-0.5 text-base font-bold text-[#123D32] dark:text-[#FFFDF8]">
             Daftar Akun Terdaftar ({filtered.length})
           </h2>
-          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
             Hak akses dibedakan antara Staf Administrasi dan Wali Santri.
           </p>
         </div>
 
         {/* Mobile Card View */}
-        <div className="divide-y divide-slate-100 md:hidden dark:divide-slate-800">
+        <div className="divide-y divide-[#E5DCCB]/70 md:hidden dark:divide-[#C6A66B]/15">
           {loading ? (
-            <div className="space-y-3 p-4 animate-pulse">
+            <div className="space-y-3 p-4">
               {[1, 2, 3].map((i) => (
-                <div
-                  key={i}
-                  className="h-20 rounded-lg bg-slate-100 dark:bg-slate-800"
-                />
+                <div key={i} className="luxury-skeleton h-20 rounded-xl" />
               ))}
             </div>
           ) : filtered.length === 0 ? (
@@ -222,18 +222,18 @@ export function ManajemenPenggunaPage() {
                 <div key={u.id} className="space-y-2 p-4 text-xs">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="font-semibold text-slate-900 dark:text-slate-100">
+                      <p className="font-bold text-[#252822] dark:text-[#FFFDF8]">
                         {u.nama_lengkap}
                       </p>
-                      <p className="font-mono text-emerald-700 dark:text-emerald-400">
+                      <p className="text-[#123D32] dark:text-[#C6A66B]">
                         @{u.username}
                       </p>
                     </div>
                     <span
-                      className={`inline-flex shrink-0 items-center gap-1 font-medium ${
+                      className={`inline-flex shrink-0 items-center gap-1 font-bold ${
                         u.role === 'admin'
-                          ? 'text-amber-700 dark:text-amber-400'
-                          : 'text-emerald-700 dark:text-emerald-400'
+                          ? 'text-[#8C6D32] dark:text-[#C6A66B]'
+                          : 'text-[#123D32] dark:text-[#D5EFE4]'
                       }`}
                     >
                       {u.role === 'admin' ? (
@@ -244,15 +244,13 @@ export function ManajemenPenggunaPage() {
                       {u.role === 'admin' ? 'Admin Pondok' : 'Wali Santri'}
                     </span>
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-slate-500 dark:text-slate-400">
-                    <span className="font-mono tabular-nums">
-                      WA: {u.no_wa || '-'}
-                    </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[#5A5C52] dark:text-[#C9C2B0]">
+                    <span className="tabular-nums">WA: {u.no_wa || '-'}</span>
                     <span className="tabular-nums">
                       {formatTanggalIndonesia(u.created_at.slice(0, 10))}
                     </span>
                   </div>
-                  <p className="text-slate-600 dark:text-slate-300">
+                  <p className="text-[#252822] dark:text-[#E5DCCB]">
                     Santri:{' '}
                     {u.role === 'admin'
                       ? 'Seluruh Santri'
@@ -270,16 +268,16 @@ export function ManajemenPenggunaPage() {
         <div className="hidden md:block w-full overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-400">
-                <th className="px-5 py-3">Nama Lengkap</th>
-                <th className="px-4 py-3">Username</th>
-                <th className="px-4 py-3">Peran</th>
-                <th className="px-4 py-3">WhatsApp</th>
-                <th className="px-5 py-3">Santri Tertaut</th>
-                <th className="px-5 py-3">Terdaftar</th>
+              <tr className="border-b border-[#E5DCCB] bg-[#F2ECE0]/80 text-[11px] font-bold uppercase tracking-wider text-[#123D32] dark:border-[#C6A66B]/20 dark:bg-[#0B261F] dark:text-[#C6A66B]">
+                <th className="px-5 py-3.5">Nama Lengkap</th>
+                <th className="px-4 py-3.5">Username</th>
+                <th className="px-4 py-3.5">Peran</th>
+                <th className="px-4 py-3.5">WhatsApp</th>
+                <th className="px-5 py-3.5">Santri Tertaut</th>
+                <th className="px-5 py-3.5">Terdaftar</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            <tbody className="divide-y divide-[#E5DCCB]/70 dark:divide-[#C6A66B]/15">
               {loading ? (
                 <TableRowsSkeleton rows={5} columns={6} />
               ) : filtered.length === 0 ? (
@@ -300,20 +298,20 @@ export function ManajemenPenggunaPage() {
                   return (
                     <tr
                       key={u.id}
-                      className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
+                      className="hover:bg-[#F2ECE0]/45 transition-colors dark:hover:bg-[#16473A]/35"
                     >
-                      <td className="px-5 py-3 text-xs font-medium text-slate-900 dark:text-slate-100">
+                      <td className="px-5 py-3.5 text-xs font-bold text-[#252822] dark:text-[#FFFDF8]">
                         {u.nama_lengkap}
                       </td>
-                      <td className="px-4 py-3 font-mono text-xs text-emerald-700 dark:text-emerald-400">
+                      <td className="px-4 py-3.5 text-xs font-semibold text-[#123D32] dark:text-[#C6A66B]">
                         @{u.username}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3.5">
                         <span
-                          className={`inline-flex items-center gap-1 text-xs font-medium ${
+                          className={`inline-flex items-center gap-1 text-xs font-bold ${
                             u.role === 'admin'
-                              ? 'text-amber-700 dark:text-amber-400'
-                              : 'text-emerald-700 dark:text-emerald-400'
+                              ? 'text-[#8C6D32] dark:text-[#C6A66B]'
+                              : 'text-[#123D32] dark:text-[#D5EFE4]'
                           }`}
                         >
                           {u.role === 'admin' ? (
@@ -324,17 +322,17 @@ export function ManajemenPenggunaPage() {
                           {u.role === 'admin' ? 'Admin Pondok' : 'Wali Santri'}
                         </span>
                       </td>
-                      <td className="px-4 py-3 font-mono text-xs text-slate-600 tabular-nums dark:text-slate-400">
+                      <td className="px-4 py-3.5 text-xs text-[#5A5C52] tabular-nums dark:text-[#C9C2B0]">
                         {u.no_wa || '-'}
                       </td>
-                      <td className="px-5 py-3 text-xs text-slate-600 dark:text-slate-300">
+                      <td className="px-5 py-3.5 text-xs text-[#252822] dark:text-[#E5DCCB]">
                         {u.role === 'admin'
                           ? 'Seluruh Santri'
                           : anak.length > 0
                             ? anak.map((a) => a.nama_santri).join(', ')
                             : 'Belum ditautkan'}
                       </td>
-                      <td className="px-5 py-3 text-xs text-slate-500 tabular-nums whitespace-nowrap dark:text-slate-400">
+                      <td className="px-5 py-3.5 text-xs text-[#5A5C52] tabular-nums whitespace-nowrap dark:text-[#C9C2B0]">
                         {formatTanggalIndonesia(u.created_at.slice(0, 10))}
                       </td>
                     </tr>
@@ -358,7 +356,7 @@ export function ManajemenPenggunaPage() {
           {formError && (
             <p
               role="alert"
-              className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300"
+              className="rounded-xl border border-[#762F3B]/45 bg-[#FFFDF8] px-3.5 py-2 text-xs text-[#762F3B] dark:bg-[#2A1418] dark:text-[#E89AA6]"
             >
               {formError}
             </p>
@@ -367,7 +365,7 @@ export function ManajemenPenggunaPage() {
           <div>
             <label
               htmlFor="user-role"
-              className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
+              className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
             >
               Peran Akun
             </label>
@@ -375,9 +373,11 @@ export function ManajemenPenggunaPage() {
               id="user-role"
               value={role}
               onChange={(e) => setRole(e.target.value as DbUserRole)}
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="luxury-input px-3.5 py-2 text-sm"
             >
-              <option value="wali_santri">Wali Santri (Akses Lihat Data Putra)</option>
+              <option value="wali_santri">
+                Wali Santri (Akses Lihat Data Putra)
+              </option>
               <option value="admin">Admin Pondok (Staf Administrasi)</option>
             </select>
           </div>
@@ -385,7 +385,7 @@ export function ManajemenPenggunaPage() {
           <div>
             <label
               htmlFor="user-nama"
-              className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
+              className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
             >
               Nama Lengkap
             </label>
@@ -395,7 +395,7 @@ export function ManajemenPenggunaPage() {
               value={namaLengkap}
               onChange={(e) => setNamaLengkap(e.target.value)}
               placeholder="Contoh: Bpk. Ahmad Dahlan"
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="luxury-input px-3.5 py-2 text-sm"
             />
           </div>
 
@@ -403,7 +403,7 @@ export function ManajemenPenggunaPage() {
             <div>
               <label
                 htmlFor="user-username"
-                className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
+                className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
               >
                 Username
               </label>
@@ -413,13 +413,13 @@ export function ManajemenPenggunaPage() {
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="contoh: wali.ahmad"
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="luxury-input px-3.5 py-2 text-sm"
               />
             </div>
             <div>
               <label
                 htmlFor="user-wa"
-                className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
+                className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
               >
                 No. WhatsApp (Opsional)
               </label>
@@ -429,7 +429,7 @@ export function ManajemenPenggunaPage() {
                 value={noWa}
                 onChange={(e) => setNoWa(e.target.value)}
                 placeholder="081234567890"
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="luxury-input px-3.5 py-2 text-sm tabular-nums"
               />
             </div>
           </div>
@@ -437,7 +437,7 @@ export function ManajemenPenggunaPage() {
           <div>
             <label
               htmlFor="user-password"
-              className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
+              className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
             >
               Password (minimal 6 karakter)
             </label>
@@ -447,7 +447,7 @@ export function ManajemenPenggunaPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Masukkan password awal"
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="luxury-input px-3.5 py-2 text-sm"
             />
           </div>
 
@@ -455,7 +455,7 @@ export function ManajemenPenggunaPage() {
             <div>
               <label
                 htmlFor="user-santri"
-                className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
+                className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
               >
                 Tautkan ke Santri (Opsional)
               </label>
@@ -463,7 +463,7 @@ export function ManajemenPenggunaPage() {
                 id="user-santri"
                 value={santriId}
                 onChange={(e) => setSantriId(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="luxury-input px-3.5 py-2 text-sm"
               >
                 <option value="">-- Belum ditautkan --</option>
                 {santriList.map((s) => (
@@ -475,18 +475,18 @@ export function ManajemenPenggunaPage() {
             </div>
           )}
 
-          <div className="flex justify-end gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">
+          <div className="flex justify-end gap-2 border-t border-[#E5DCCB] pt-4 dark:border-[#C6A66B]/20">
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="luxury-btn-outline rounded-xl px-3.5 py-2 text-xs font-semibold"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-800 disabled:opacity-50 transition-colors"
+              className="luxury-btn-emerald rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-50"
             >
               {submitting ? 'Menyimpan...' : 'Simpan Akun'}
             </button>

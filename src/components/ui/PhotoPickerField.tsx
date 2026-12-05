@@ -89,8 +89,8 @@ export function PhotoPickerField({
       <div
         className={`flex ${
           compact
-            ? 'flex-col sm:flex-row sm:items-center gap-3.5'
-            : 'flex-col items-center text-center gap-3.5'
+            ? 'flex-col gap-3.5 sm:flex-row sm:items-center'
+            : 'flex-col items-center gap-3.5 text-center'
         }`}
       >
         <div className="relative shrink-0">
@@ -107,7 +107,7 @@ export function PhotoPickerField({
             disabled={reading}
             aria-label={hasPhoto ? `Ganti ${entityLabel}` : `Pilih ${entityLabel}`}
             title={hasPhoto ? 'Ganti Foto' : 'Pilih Foto dari Galeri'}
-            className="absolute bottom-0 right-0 inline-flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-emerald-700 text-white shadow-sm hover:bg-emerald-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 dark:border-slate-900"
+            className="luxury-btn-emerald absolute bottom-0 right-0 inline-flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#FFFDF8] shadow-sm dark:border-[#123D32]"
           >
             <Camera className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -115,7 +115,7 @@ export function PhotoPickerField({
 
         <div
           className={`min-w-0 flex-1 space-y-2 ${
-            compact ? '' : 'w-full flex flex-col items-center'
+            compact ? '' : 'flex w-full flex-col items-center'
           }`}
         >
           <div
@@ -127,9 +127,9 @@ export function PhotoPickerField({
               type="button"
               onClick={handleTriggerPick}
               disabled={reading}
-              className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50/80 px-3.5 py-2 text-xs font-medium text-emerald-800 hover:bg-emerald-100 transition-colors disabled:opacity-60 dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-900/50"
+              className="luxury-btn-outline inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold disabled:opacity-60"
             >
-              <ImagePlus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <ImagePlus className="h-3.5 w-3.5 shrink-0 text-[#123D32] dark:text-[#C6A66B]" aria-hidden="true" />
               <span>
                 {reading
                   ? 'Memproses...'
@@ -144,7 +144,7 @@ export function PhotoPickerField({
                 type="button"
                 onClick={() => setConfirmDeleteOpen(true)}
                 disabled={reading}
-                className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3 py-2 text-xs font-medium text-rose-700 hover:bg-rose-50 transition-colors disabled:opacity-60 dark:border-rose-800/70 dark:bg-slate-900 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-[#762F3B]/35 bg-[#FFFDF8] px-3 py-2 text-xs font-semibold text-[#762F3B] transition-colors hover:bg-[#762F3B]/10 disabled:opacity-60 dark:border-[#A14A58]/50 dark:bg-[#0B261F] dark:text-[#E89AA6]"
               >
                 <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>Hapus Foto</span>
@@ -152,7 +152,7 @@ export function PhotoPickerField({
             )}
           </div>
 
-          <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+          <p className="text-[11px] leading-relaxed text-[#5A5C52] dark:text-[#C9C2B0]">
             Format JPG, JPEG, PNG, atau WEBP (maks. 5 MB).
             {hasUnsavedPhotoChange
               ? ' Pratinjau baru siap — klik Simpan Perubahan untuk mengunggah ke Supabase Storage.'
@@ -166,7 +166,7 @@ export function PhotoPickerField({
       {errorMsg && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300"
+          className="flex items-start gap-2 rounded-xl border border-[#762F3B]/40 bg-[#762F3B]/10 px-3 py-2 text-xs text-[#762F3B] dark:text-[#E89AA6]"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{errorMsg}</span>
@@ -181,7 +181,7 @@ export function PhotoPickerField({
         variant="modal"
       >
         <div className="space-y-4">
-          <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-800/50">
+          <div className="luxury-surface-soft flex items-center gap-3 rounded-xl p-3.5">
             <UserAvatar
               name={name || 'Pengguna'}
               src={null}
@@ -190,27 +190,27 @@ export function PhotoPickerField({
               alt="Pratinjau avatar default"
             />
             <div className="min-w-0 text-xs">
-              <p className="font-semibold text-slate-900 dark:text-slate-100">
+              <p className="font-bold text-[#252822] dark:text-[#F8F5ED]">
                 Avatar Default ({name})
               </p>
-              <p className="mt-0.5 text-slate-500 dark:text-slate-400">
+              <p className="mt-0.5 text-[#5A5C52] dark:text-[#C9C2B0]">
                 Tampilan akan kembali memakai avatar inisial seperti pratinjau di samping.
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#E5DCCB] pt-4 dark:border-[#C6A66B]/20">
             <button
               type="button"
               onClick={() => setConfirmDeleteOpen(false)}
-              className="rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="luxury-btn-outline rounded-xl px-3.5 py-2 text-xs font-semibold"
             >
               Batal
             </button>
             <button
               type="button"
               onClick={handleConfirmRemove}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-rose-700 px-4 py-2 text-xs font-medium text-white hover:bg-rose-800 transition-colors"
+              className="luxury-btn-burgundy inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Ya, Hapus Foto</span>

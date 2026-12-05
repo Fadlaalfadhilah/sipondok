@@ -9,16 +9,19 @@ import {
   Lock,
   LogIn,
   Moon,
-  ReceiptText,
   ShieldCheck,
   Sun,
   UserCheck,
   UserPlus,
-  Wallet,
 } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
 import { useSipondokData } from '../context/SipondokDataContext';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
 import { PondokPhoto } from '../components/ui/PondokPhoto';
 import { SipondokLogo } from '../components/ui/SipondokLogo';
+import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { useToast } from '../components/ui/ToastProvider';
 import { PONDOK_MEDIA } from '../constants/pondokMedia';
 import {
@@ -49,6 +52,7 @@ export function LoginPage() {
     toggleDarkMode,
   } = useSipondokData();
   const { showToast } = useToast();
+  const shouldReduceMotion = useReducedMotion();
 
   const [view, setView] = useState<SetupView>('login');
   const [authTab, setAuthTab] = useState<AuthTab>('login');
@@ -69,14 +73,14 @@ export function LoginPage() {
   const [waliPassword, setWaliPassword] = useState('');
   const [showWaliPassword, setShowWaliPassword] = useState(false);
 
-  // First-run Admin Setup form (user belum punya akun Supabase Auth)
+  // First-run Admin Setup form
   const [adminNama, setAdminNama] = useState('');
   const [adminUsername, setAdminUsername] = useState('');
   const [adminEmail, setAdminEmail] = useState('');
   const [adminWa, setAdminWa] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
 
-  // Complete-profile form (user SUDAH login Supabase Auth, profil admin belum lengkap)
+  // Complete-profile form
   const [completeNama, setCompleteNama] = useState('');
   const [completeUsername, setCompleteUsername] = useState('');
   const [completeWa, setCompleteWa] = useState('');
@@ -153,7 +157,6 @@ export function LoginPage() {
     setSubmitting(true);
     try {
       if (trimmedId.includes('@')) {
-        // Login langsung via Supabase Auth (email + password) untuk memperoleh session & access_token
         const { data: authData, error: authErr } =
           await supabase.auth.signInWithPassword({
             email: trimmedId,
@@ -219,7 +222,8 @@ export function LoginPage() {
             showToast({
               variant: 'success',
               title: `Assalamu'alaikum, ${ensured.user.nama_lengkap}`,
-              message: 'Profil Wali Santri Anda siap. Silakan hubungkan data santri.',
+              message:
+                'Profil Wali Santri Anda siap. Silakan hubungkan data santri.',
             });
             return;
           }
@@ -255,7 +259,6 @@ export function LoginPage() {
         return;
       }
 
-      // Username login (membutuhkan lookup username di backend yang terhubung ke project sama)
       if (!serverMatchesFrontend) {
         throw new Error(
           'Untuk login saat konfigurasi server-side belum sinkron, silakan masukkan alamat email akun Supabase Auth Anda.'
@@ -511,7 +514,9 @@ export function LoginPage() {
     }
     const waDigits = cleanWa.replace(/\D/g, '');
     if (waDigits.length < 9 || waDigits.length > 16) {
-      setErrorMsg('Masukkan nomor WhatsApp aktif yang valid (contoh: 081234567890).');
+      setErrorMsg(
+        'Masukkan nomor WhatsApp aktif yang valid (contoh: 081234567890).'
+      );
       return;
     }
     if (waliPassword.length < 6) {
@@ -556,7 +561,9 @@ export function LoginPage() {
       }
 
       if (!signUpData.user) {
-        throw new Error('Supabase Auth tidak mengembalikan data akun baru.');
+        throw new Error(
+          'Supabase Auth tidak mengembalikan data akun baru.'
+        );
       }
 
       if (
@@ -569,7 +576,6 @@ export function LoginPage() {
       }
 
       if (signUpData.session) {
-        // Pastikan profil tabel profiles terisi lengkap dengan role = 'wali_santri' (tidak pernah admin)
         const ensured = await supabaseServerApi.ensureWaliProfile(
           signUpData.session.access_token,
           {
@@ -594,7 +600,6 @@ export function LoginPage() {
         return;
       }
 
-      // Jika konfirmasi email aktif di Supabase Auth
       setWaliPassword('');
       setIdentifier(cleanEmail);
       setAuthTab('login');
@@ -617,914 +622,841 @@ export function LoginPage() {
     }
   }
 
-  return (
-    <div className="min-h-screen bg-[#fafbf9] text-slate-900 flex flex-col dark:bg-[#09110e] dark:text-slate-100">
-      {/* Garis aksen identitas hijau-merah pondok */}
-      <div aria-hidden="true" className="pondok-accent-line h-1 w-full shrink-0" />
-      {/* Header Top Bar */}
-      <header className="border-b border-slate-200 bg-white/95 px-4 py-3.5 backdrop-blur-sm sm:px-8 dark:border-slate-800 dark:bg-slate-900/95">
-        <div className="mx-auto flex max-w-6xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-          <div className="flex items-center justify-between gap-3 min-w-0">
-            <div className="flex items-center gap-3 min-w-0">
-              <SipondokLogo size="md" />
-              <div className="min-w-0">
-                <p className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
+  /* Subviews: Status Supabase & Panduan Setup */
+  if (view !== 'login') {
+    return (
+      <div className="min-h-screen flex flex-col bg-background text-foreground">
+        <div
+          aria-hidden="true"
+          className="h-[2px] w-full shrink-0 pondok-accent-line"
+        />
+        <header className="border-b border-border bg-card px-4 py-3 sm:px-8">
+          <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <SipondokLogo size="sm" />
+              <div>
+                <p className="text-sm font-bold tracking-[0.06em] text-primary">
                   SIPONDOK
                 </p>
-                <p className="text-xs text-slate-500 truncate dark:text-slate-400">
+                <p className="text-[11px] text-muted-foreground">
                   Pondok Pesantren Ulumul Qur&apos;an Putra
                 </p>
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={toggleDarkMode}
-              aria-label={
-                darkMode ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'
-              }
-              className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 sm:hidden dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-            >
-              {darkMode ? (
-                <Sun className="h-4 w-4 text-amber-400" />
-              ) : (
-                <Moon className="h-4 w-4" />
-              )}
-            </button>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setView('login');
+                  setAuthTab('login');
+                }}
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                <span>Kembali ke Login</span>
+              </Button>
+              <Button
+                variant={view === 'supabase-status' ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => setView('supabase-status')}
+              >
+                <Database className="h-3.5 w-3.5" />
+                <span>Status Supabase</span>
+              </Button>
+              <Button
+                variant={view === 'supabase-guide' ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => setView('supabase-guide')}
+              >
+                <BookOpen className="h-3.5 w-3.5" />
+                <span>Panduan Setup</span>
+              </Button>
+              <Button
+                variant="outline"
+                size="icon-sm"
+                onClick={toggleDarkMode}
+                aria-label={
+                  darkMode ? 'Tema Terang Ivory' : 'Tema Gelap Deep Emerald'
+                }
+              >
+                {darkMode ? (
+                  <Sun className="h-4 w-4 text-[#C6A66B]" />
+                ) : (
+                  <Moon className="h-4 w-4 text-primary" />
+                )}
+              </Button>
+            </div>
           </div>
+        </header>
 
-          <nav className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setView('login');
-                setAuthTab('login');
-              }}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                view === 'login'
-                  ? 'bg-emerald-700 text-white'
-                  : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
-              }`}
-            >
-              <LogIn className="h-3.5 w-3.5" />
-              <span>Login Aplikasi</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setView('supabase-status')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                view === 'supabase-status'
-                  ? 'bg-emerald-700 text-white'
-                  : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
-              }`}
-            >
-              <Database className="h-3.5 w-3.5" />
-              <span>Status Supabase</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setView('supabase-guide')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                view === 'supabase-guide'
-                  ? 'bg-emerald-700 text-white'
-                  : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
-              }`}
-            >
-              <BookOpen className="h-3.5 w-3.5" />
-              <span>Panduan Setup</span>
-            </button>
-            <button
-              type="button"
-              onClick={toggleDarkMode}
-              aria-label={
-                darkMode ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'
-              }
-              className="hidden sm:inline-flex rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-            >
-              {darkMode ? (
-                <Sun className="h-4 w-4 text-amber-400" />
-              ) : (
-                <Moon className="h-4 w-4" />
-              )}
-            </button>
-          </nav>
-        </div>
-      </header>
-
-      <main className="flex-1 min-w-0 px-3.5 py-5 sm:px-6 sm:py-8 lg:py-10">
-        {view === 'supabase-status' && (
-          <div className="mx-auto max-w-4xl min-w-0">
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-8">
+          {view === 'supabase-status' && (
             <PengaturanDatabasePage
               initialDiagnostics={diag}
               onStatusChange={(newStatus) => setStatus(newStatus)}
               onDiagnosticsChange={(newDiag) => setDiag(newDiag)}
             />
-          </div>
-        )}
+          )}
+          {view === 'supabase-guide' && <PanduanXamppPage />}
+        </main>
+      </div>
+    );
+  }
 
-        {view === 'supabase-guide' && (
-          <div className="mx-auto max-w-4xl min-w-0">
-            <PanduanXamppPage />
-          </div>
-        )}
+  /* Primary Architectural Monograph Split Canvas */
+  return (
+    <div className="min-h-screen flex flex-col bg-card text-foreground">
+      <div
+        aria-hidden="true"
+        className="h-[2px] w-full shrink-0 pondok-accent-line"
+      />
 
-        {view === 'login' && (
-          <div className="mx-auto grid max-w-6xl min-w-0 grid-cols-1 gap-6 lg:gap-8 lg:grid-cols-12 lg:items-center">
-            {/* Left Showcase Panel — foto tampil natural utuh tanpa overlay hijau atau kartu penutup */}
-            <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:col-span-7">
-              <div aria-hidden="true" className="pondok-accent-line h-1 w-full" />
-              <div className="grid grid-cols-1 md:grid-cols-12 md:items-stretch">
-                {/* Area Foto Asli Tanpa Tint/Blur/Teks Penutup */}
-                <div className="md:col-span-7 bg-[#f4f3ef] dark:bg-slate-950 flex items-center justify-center">
-                  <PondokPhoto
-                    src={PONDOK_MEDIA.loginBackdrop.src}
-                    alt={PONDOK_MEDIA.loginBackdrop.alt}
-                    priority
-                    className="w-full aspect-[695/859]"
-                    imgClassName="h-full w-full object-cover object-top"
-                  />
-                </div>
-
-                {/* Panel Sambutan Bersih di Sisi Kanan Foto */}
-                <div className="md:col-span-5 flex flex-col justify-between gap-5 p-5 sm:p-6 bg-white dark:bg-slate-900">
-                  <div className="space-y-4">
-                    <div className="flex items-center gap-3">
-                      <SipondokLogo size="md" />
-                      <div className="min-w-0">
-                        <p className="text-[11px] font-semibold text-[#b91c1c] dark:text-red-400">
-                          Administrasi Digital Pesantren
-                        </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                          Duren Mekar · Depok
-                        </p>
-                      </div>
-                    </div>
-
-                    <div>
-                      <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white leading-snug">
-                        Assalamu&apos;alaikum, Selamat Datang di SIPONDOK
-                      </h1>
-                      <div
-                        aria-hidden="true"
-                        className="pondok-accent-line mt-2.5 h-0.5 w-20 rounded-full"
-                      />
-                      <p className="mt-2.5 text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                        Sistem Informasi Pondok Pesantren Ulumul Qur&apos;an
-                        Putra untuk pencatatan pembayaran, informasi tunggakan,
-                        dan tabungan santri secara tertib dan aman.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2.5 border-t border-slate-100 pt-4 text-xs dark:border-slate-800">
-                    <div className="flex items-start gap-2.5">
-                      <ReceiptText className="mt-0.5 h-4 w-4 shrink-0 text-[#c81e1e] dark:text-red-400" />
-                      <div>
-                        <p className="font-semibold text-slate-900 dark:text-slate-100">
-                          Pembayaran &amp; Kuitansi
-                        </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                          Tunai satu pintu &amp; Virtual Account BSI.
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-start gap-2.5">
-                      <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
-                      <div>
-                        <p className="font-semibold text-slate-900 dark:text-slate-100">
-                          Proteksi RLS Akun
-                        </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                          Wali santri hanya mengakses data putranya.
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-start gap-2.5">
-                      <Wallet className="mt-0.5 h-4 w-4 shrink-0 text-[#c81e1e] dark:text-red-400" />
-                      <div>
-                        <p className="font-semibold text-slate-900 dark:text-slate-100">
-                          Tabungan Santri Akurat
-                        </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                          Saldo sinkron dengan mutasi setoran &amp; penarikan.
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+      <div className="grid flex-1 grid-cols-1 lg:grid-cols-12">
+        {/* LEFT MONOGRAPH CANVAS — Deep Emerald Heritage & Official Photo */}
+        <section
+          aria-label="Identitas Pondok Pesantren Ulumul Qur'an Putra"
+          className="flex flex-col justify-between gap-8 border-b border-[#C6A66B]/30 bg-[#123D32] px-6 py-8 text-[#F8F5ED] sm:px-10 sm:py-10 lg:col-span-6 lg:border-b-0 lg:border-r lg:px-12 lg:py-11"
+        >
+          {/* Masthead */}
+          <div className="flex items-center justify-between gap-4 border-b border-[#C6A66B]/25 pb-5">
+            <div className="flex min-w-0 items-center gap-3">
+              <SipondokLogo size="md" />
+              <div className="min-w-0">
+                <p className="text-base font-bold tracking-[0.08em] text-[#FFFDF8]">
+                  SIPONDOK
+                </p>
+                <p className="truncate text-xs text-[#C6A66B]">
+                  Pondok Pesantren Ulumul Qur&apos;an Putra · Depok
+                </p>
               </div>
-            </section>
+            </div>
+            <span className="hidden text-[10px] font-bold uppercase tracking-[0.18em] text-[#C6A66B]/90 sm:inline">
+              Administrasi Digital
+            </span>
+          </div>
 
-            {/* Right Login / Setup Panel */}
-            <div className="min-w-0 lg:col-span-5 lg:self-center space-y-4">
-              {/* Status Koneksi Supabase */}
-              <div className="rounded-xl border border-slate-200 bg-white px-4 py-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                {loadingStatus ? (
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Memeriksa koneksi database Supabase...
-                  </p>
-                ) : supabaseReady ? (
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-3">
-                      <p className="inline-flex items-center gap-2 text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                        <CheckCircle2 className="h-4 w-4 shrink-0" />
-                        <span>
-                          Terhubung ke Supabase (
-                          {diag?.urlStatus.host || supabaseHost})
-                        </span>
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => setView('supabase-status')}
-                        className="text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
-                      >
-                        Detail
-                      </button>
-                    </div>
-                    {status?.configSync?.serviceRoleError && (
-                      <p className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] leading-relaxed text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
-                        <span className="font-semibold">Perhatian Server Secret:</span>{' '}
-                        {status.configSync.serviceRoleError}
-                      </p>
-                    )}
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    <p className="inline-flex items-center gap-2 text-xs font-semibold text-amber-800 dark:text-amber-400">
-                      <AlertCircle className="h-4 w-4 shrink-0" />
+          {/* Centerpiece: Photo + Editorial Title */}
+          <motion.div
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{
+              duration: shouldReduceMotion ? 0 : 0.35,
+              ease: [0.22, 1, 0.36, 1],
+            }}
+            className="grid grid-cols-1 items-center gap-6 sm:grid-cols-12"
+          >
+            <div className="sm:col-span-6">
+              <div className="border border-[#C6A66B]/55 bg-[#0B261F] p-1.5">
+                <PondokPhoto
+                  src={PONDOK_MEDIA.loginBackdrop.src}
+                  alt={PONDOK_MEDIA.loginBackdrop.alt}
+                  priority
+                  className="aspect-[695/859] w-full"
+                  imgClassName="h-full w-full object-cover object-top"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-3 sm:col-span-6">
+              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#C6A66B]">
+                Duren Mekar · Bojongsari
+              </p>
+              <h1 className="text-2xl font-bold leading-snug tracking-tight text-[#FFFDF8] sm:text-3xl">
+                Assalamu&apos;alaikum, Selamat Datang di SIPONDOK
+              </h1>
+              <div className="h-px w-20 bg-[#C6A66B]/70" />
+              <p className="text-xs leading-relaxed text-[#E5DCCB]/90 sm:text-sm">
+                Platform tata kelola keuangan, tagihan santri, dan buku
+                tabungan uang saku resmi Pondok Pesantren Ulumul Qur&apos;an
+                Putra secara tertib dan transparan.
+              </p>
+            </div>
+          </motion.div>
+
+          {/* 3 Editorial Pillars Separated by Hairlines */}
+          <div className="grid grid-cols-1 gap-4 border-t border-[#C6A66B]/25 pt-6 sm:grid-cols-3">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#C6A66B]">
+                01. Pembayaran Satu Pintu
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-[#E5DCCB]/85">
+                Pencatatan kuitansi tunai &amp; pemantauan Virtual Account BSI.
+              </p>
+            </div>
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#C6A66B]">
+                02. Proteksi RLS Wali
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-[#E5DCCB]/85">
+                Wali santri hanya mengakses riwayat dan tagihan putranya.
+              </p>
+            </div>
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#C6A66B]">
+                03. Akurasi Tabungan
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-[#E5DCCB]/85">
+                Saldo uang saku sinkron dengan setiap mutasi setoran &amp;
+                penarikan.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* RIGHT AUTH CANVAS — Borderless Form Directly on Institutional Surface */}
+        <section
+          aria-label="Formulir masuk dan pendaftaran akun"
+          className="flex flex-col justify-between bg-card px-6 py-6 text-card-foreground sm:px-10 sm:py-8 lg:col-span-6 lg:px-14 lg:py-10"
+        >
+          {/* Minimal Top Utility Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-4">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Button
+                variant="default"
+                size="sm"
+                onClick={() => setView('login')}
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                <span>Login</span>
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setView('supabase-status')}
+              >
+                <Database className="h-3.5 w-3.5" />
+                <span>Status Supabase</span>
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setView('supabase-guide')}
+              >
+                <BookOpen className="h-3.5 w-3.5" />
+                <span>Panduan</span>
+              </Button>
+            </div>
+
+            <Button
+              variant="outline"
+              size="icon-sm"
+              onClick={toggleDarkMode}
+              aria-label={
+                darkMode
+                  ? 'Aktifkan tema terang Ivory'
+                  : 'Aktifkan tema gelap Deep Emerald'
+              }
+            >
+              {darkMode ? (
+                <Sun className="h-4 w-4 text-[#C6A66B]" />
+              ) : (
+                <Moon className="h-4 w-4 text-primary" />
+              )}
+            </Button>
+          </div>
+
+          {/* Centered Borderless Auth Container */}
+          <div className="mx-auto my-auto w-full max-w-md py-6">
+            {/* Compact Inline Supabase Readiness Strip */}
+            <div className="mb-6 border-b border-border pb-4">
+              {loadingStatus ? (
+                <p className="text-xs text-muted-foreground">
+                  Memeriksa koneksi database Supabase...
+                </p>
+              ) : supabaseReady ? (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="inline-flex items-center gap-2 text-xs font-semibold text-primary">
+                      <CheckCircle2 className="h-4 w-4 shrink-0" />
                       <span>
-                        {!isSupabaseConfigured
-                          ? supabaseConfigError
-                            ? 'Konfigurasi Supabase belum tepat'
-                            : 'Supabase belum dikonfigurasi di Secrets'
-                          : diag?.connectionStatus.ok &&
-                              (diag?.databaseStatus.missingCount ?? 0) > 0
-                            ? `Terhubung ke ${diag.urlStatus.host}, ${diag.databaseStatus.missingCount} tabel belum tersedia`
-                            : 'Koneksi Supabase gagal'}
+                        Terhubung ({diag?.urlStatus.host || supabaseHost})
                       </span>
                     </p>
-                    {(supabaseConfigError ||
-                      diag?.connectionStatus.solution ||
-                      diag?.databaseStatus.message) && (
-                      <p className="text-xs text-slate-600 break-words dark:text-slate-400">
-                        {supabaseConfigError ??
-                          (!diag?.connectionStatus.ok
-                            ? diag?.connectionStatus.message
-                            : diag?.databaseStatus.message)}
-                      </p>
-                    )}
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => setView('supabase-status')}
-                        className="rounded-md bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-800"
-                      >
-                        Status Supabase
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setView('supabase-guide')}
-                        className="rounded-md border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                      >
-                        Panduan Setup
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setView('supabase-status')}
+                      className="text-xs font-semibold text-muted-foreground hover:text-primary hover:underline"
+                    >
+                      Detail Status
+                    </button>
                   </div>
-                )}
-              </div>
-
-              {/* 1. Form Lengkapi Profil Admin Pertama (jika akun Auth sudah login tapi belum ada profil admin) */}
-              {pendingAdminSetup ? (
-                <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                  <div className="flex items-start gap-2.5 border-b border-slate-200 pb-4 dark:border-slate-800">
-                    <UserCheck className="mt-0.5 h-5 w-5 text-emerald-700 shrink-0 dark:text-emerald-400" />
-                    <div className="min-w-0">
-                      <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                        Lengkapi Profil Admin Pertama
-                      </h2>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Login Supabase Auth berhasil, namun profil admin di tabel{' '}
-                        <code className="font-mono">profiles</code> belum siap.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs text-emerald-900 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-200">
-                    Akun Auth aktif:{' '}
-                    <span className="font-mono font-semibold">
-                      {pendingAdminSetup.email ?? pendingAdminSetup.userId}
-                    </span>
-                  </div>
-
                   {status?.configSync?.serviceRoleError && (
+                    <p className="border border-[#C6A66B]/45 bg-background px-3 py-2 text-[11px] leading-relaxed text-[#762F3B] dark:text-[#E2C893]">
+                      <span className="font-bold">Perhatian Secret:</span>{' '}
+                      {status.configSync.serviceRoleError}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <p className="inline-flex items-center gap-2 text-xs font-bold text-[#762F3B] dark:text-[#E2C893]">
+                    <AlertCircle className="h-4 w-4 shrink-0" />
+                    <span>
+                      {!isSupabaseConfigured
+                        ? supabaseConfigError
+                          ? 'Konfigurasi Supabase belum tepat'
+                          : 'Supabase belum dikonfigurasi'
+                        : diag?.connectionStatus.ok &&
+                            (diag?.databaseStatus.missingCount ?? 0) > 0
+                          ? `Terhubung ke ${diag.urlStatus.host}, ${diag.databaseStatus.missingCount} tabel belum tersedia`
+                          : 'Koneksi Supabase gagal'}
+                    </span>
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      onClick={() => setView('supabase-status')}
+                    >
+                      Periksa Status
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setView('supabase-guide')}
+                    >
+                      Panduan Setup
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {pendingAdminSetup ? (
+              <div>
+                <div className="flex items-start gap-2.5 border-b border-border pb-4">
+                  <UserCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+                  <div className="min-w-0">
+                    <h2 className="text-lg font-bold text-foreground">
+                      Lengkapi Profil Admin Pertama
+                    </h2>
+                    <p className="text-xs text-muted-foreground">
+                      Login Supabase Auth berhasil, namun profil admin di tabel{' '}
+                      <code>profiles</code> belum siap.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-4 border border-[#C6A66B]/40 bg-background px-3 py-2 text-xs text-primary">
+                  Akun Auth aktif:{' '}
+                  <span className="font-bold">
+                    {pendingAdminSetup.email ?? pendingAdminSetup.userId}
+                  </span>
+                </div>
+
+                <form
+                  onSubmit={handleCompleteAdminProfile}
+                  className="mt-5 space-y-4"
+                >
+                  {errorMsg && (
                     <div
-                      role="status"
-                      className="mt-3 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200"
+                      role="alert"
+                      className="flex items-start gap-2 border border-[#762F3B]/40 bg-[#762F3B]/10 px-3 py-2.5 text-xs text-[#762F3B] dark:text-[#E89AA6]"
                     >
                       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                      <span>{status.configSync.serviceRoleError}</span>
+                      <span>{errorMsg}</span>
                     </div>
                   )}
 
-                  <form
-                    onSubmit={handleCompleteAdminProfile}
-                    className="mt-4 space-y-4"
-                  >
-                    {errorMsg && (
-                      <div
-                        role="alert"
-                        className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300"
-                      >
-                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                        <span>{errorMsg}</span>
-                      </div>
-                    )}
+                  <div>
+                    <Label htmlFor="complete-nama" className="mb-1.5 block">
+                      Nama Lengkap Staf Admin
+                    </Label>
+                    <Input
+                      id="complete-nama"
+                      type="text"
+                      required
+                      value={completeNama}
+                      onChange={(e) => setCompleteNama(e.target.value)}
+                      placeholder="Contoh: Ust. Muhammad Riza Zikri"
+                    />
+                  </div>
 
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
-                      <label
-                        htmlFor="complete-nama"
-                        className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
+                      <Label
+                        htmlFor="complete-username"
+                        className="mb-1.5 block"
                       >
-                        Nama Lengkap Staf Admin
-                      </label>
-                      <input
-                        id="complete-nama"
+                        Username Login
+                      </Label>
+                      <Input
+                        id="complete-username"
                         type="text"
                         required
-                        value={completeNama}
-                        onChange={(e) => setCompleteNama(e.target.value)}
-                        placeholder="Contoh: Ust. Muhammad Riza Zikri"
-                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        value={completeUsername}
+                        onChange={(e) => setCompleteUsername(e.target.value)}
+                        placeholder="admin.riza"
                       />
                     </div>
+                    <div>
+                      <Label htmlFor="complete-wa" className="mb-1.5 block">
+                        Nomor WhatsApp
+                      </Label>
+                      <Input
+                        id="complete-wa"
+                        type="text"
+                        value={completeWa}
+                        onChange={(e) => setCompleteWa(e.target.value)}
+                        placeholder="081234567890"
+                        className="tabular-nums"
+                      />
+                    </div>
+                  </div>
 
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <div>
-                        <label
-                          htmlFor="complete-username"
-                          className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
+                  <div>
+                    <Label htmlFor="complete-jabatan" className="mb-1.5 block">
+                      Jabatan
+                    </Label>
+                    <Input
+                      id="complete-jabatan"
+                      type="text"
+                      value={completeJabatan}
+                      onChange={(e) => setCompleteJabatan(e.target.value)}
+                      placeholder="Kepala Tata Usaha & Bendahara Pondok"
+                    />
+                  </div>
+
+                  <div className="space-y-2 pt-1">
+                    <Button
+                      type="submit"
+                      size="lg"
+                      disabled={submitting}
+                      className="w-full"
+                    >
+                      <ShieldCheck className="h-4 w-4" />
+                      <span>
+                        {submitting
+                          ? 'Menyimpan Profil...'
+                          : 'Simpan Profil Admin & Masuk'}
+                      </span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        setErrorMsg('');
+                        void logout();
+                      }}
+                      className="w-full"
+                    >
+                      Ganti Akun / Kembali ke Login
+                    </Button>
+                  </div>
+                </form>
+              </div>
+            ) : (
+              <div>
+                {supabaseReady && (
+                  <Tabs
+                    value={authTab}
+                    onValueChange={(v) => {
+                      setAuthTab(v as AuthTab);
+                      setErrorMsg('');
+                      setInfoMsg('');
+                    }}
+                    className="mb-6"
+                  >
+                    <TabsList
+                      className={`grid w-full ${
+                        showSetupAdminTab ? 'grid-cols-3' : 'grid-cols-2'
+                      }`}
+                    >
+                      <TabsTrigger value="login">
+                        <Lock className="h-3.5 w-3.5 shrink-0" />
+                        <span>Login Akun</span>
+                      </TabsTrigger>
+                      <TabsTrigger value="register-wali">
+                        <UserPlus className="h-3.5 w-3.5 shrink-0" />
+                        <span>Daftar Wali</span>
+                      </TabsTrigger>
+                      {showSetupAdminTab && (
+                        <TabsTrigger value="setup-admin">
+                          <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                          <span>Admin Pertama</span>
+                        </TabsTrigger>
+                      )}
+                    </TabsList>
+                  </Tabs>
+                )}
+
+                {authTab === 'register-wali' && supabaseReady ? (
+                  <>
+                    <div className="border-b border-border pb-4">
+                      <h2 className="text-xl font-bold text-foreground">
+                        Daftar Akun Wali Santri
+                      </h2>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Buat akun mandiri untuk memantau tagihan, kuitansi
+                        pembayaran, dan tabungan putra Anda.
+                      </p>
+                    </div>
+
+                    <form
+                      onSubmit={handleRegisterWali}
+                      className="mt-5 space-y-4"
+                    >
+                      {errorMsg && (
+                        <div
+                          role="alert"
+                          className="flex items-start gap-2 border border-[#762F3B]/40 bg-[#762F3B]/10 px-3 py-2.5 text-xs text-[#762F3B] dark:text-[#E89AA6]"
                         >
-                          Username Login
-                        </label>
-                        <input
-                          id="complete-username"
+                          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                          <span>{errorMsg}</span>
+                        </div>
+                      )}
+
+                      <div>
+                        <Label htmlFor="reg-wali-nama" className="mb-1.5 block">
+                          Nama Lengkap Wali Santri
+                        </Label>
+                        <Input
+                          id="reg-wali-nama"
                           type="text"
                           required
-                          value={completeUsername}
-                          onChange={(e) => setCompleteUsername(e.target.value)}
-                          placeholder="admin.riza"
-                          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                          value={waliNama}
+                          onChange={(e) => setWaliNama(e.target.value)}
+                          placeholder="Contoh: Bpk. Hendra Wijaya"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                          <Label
+                            htmlFor="reg-wali-username"
+                            className="mb-1.5 block"
+                          >
+                            Username
+                          </Label>
+                          <Input
+                            id="reg-wali-username"
+                            type="text"
+                            required
+                            value={waliUsername}
+                            onChange={(e) => setWaliUsername(e.target.value)}
+                            placeholder="wali.hendra"
+                          />
+                        </div>
+                        <div>
+                          <Label htmlFor="reg-wali-wa" className="mb-1.5 block">
+                            Nomor WhatsApp
+                          </Label>
+                          <Input
+                            id="reg-wali-wa"
+                            type="tel"
+                            required
+                            value={waliWa}
+                            onChange={(e) => setWaliWa(e.target.value)}
+                            placeholder="081234567890"
+                            className="tabular-nums"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <Label htmlFor="reg-wali-email" className="mb-1.5 block">
+                          Alamat Email Aktif
+                        </Label>
+                        <Input
+                          id="reg-wali-email"
+                          type="email"
+                          required
+                          value={waliEmail}
+                          onChange={(e) => setWaliEmail(e.target.value)}
+                          placeholder="nama@email.com"
                         />
                       </div>
 
                       <div>
-                        <label
-                          htmlFor="complete-wa"
-                          className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
+                        <Label htmlFor="reg-wali-pass" className="mb-1.5 block">
+                          Password (minimal 6 karakter)
+                        </Label>
+                        <div className="relative">
+                          <Input
+                            id="reg-wali-pass"
+                            type={showWaliPassword ? 'text' : 'password'}
+                            required
+                            value={waliPassword}
+                            onChange={(e) => setWaliPassword(e.target.value)}
+                            placeholder="Buat password akun Anda"
+                            className="pr-10"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowWaliPassword((v) => !v)}
+                            aria-label={
+                              showWaliPassword
+                                ? 'Sembunyikan password'
+                                : 'Lihat password'
+                            }
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
+                          >
+                            {showWaliPassword ? (
+                              <EyeOff className="h-4 w-4" />
+                            ) : (
+                              <Eye className="h-4 w-4" />
+                            )}
+                          </button>
+                        </div>
+                      </div>
+
+                      <p className="border border-border bg-background px-3.5 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
+                        Akun ini terdaftar sebagai <strong>Wali Santri</strong>.
+                        Setelah masuk, Anda akan diminta memverifikasi NIS atau
+                        Kode Verifikasi Pondok.
+                      </p>
+
+                      <Button
+                        type="submit"
+                        variant="burgundy"
+                        size="lg"
+                        disabled={submitting}
+                        className="w-full"
+                      >
+                        <UserPlus className="h-4 w-4" />
+                        <span>
+                          {submitting
+                            ? 'Mendaftarkan Akun...'
+                            : 'Daftar Akun Wali Santri'}
+                        </span>
+                      </Button>
+                    </form>
+                  </>
+                ) : authTab === 'setup-admin' && showSetupAdminTab ? (
+                  <>
+                    <div className="border-b border-border pb-4">
+                      <h2 className="text-xl font-bold text-foreground">
+                        Buat Akun Admin Pertama
+                      </h2>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Khusus jika Anda belum membuat akun admin di Supabase
+                        Authentication.
+                      </p>
+                    </div>
+
+                    <form onSubmit={handleSetupAdmin} className="mt-5 space-y-4">
+                      {errorMsg && (
+                        <div
+                          role="alert"
+                          className="flex items-start gap-2 border border-[#762F3B]/40 bg-[#762F3B]/10 px-3 py-2.5 text-xs text-[#762F3B] dark:text-[#E89AA6]"
                         >
-                          Nomor WhatsApp (Opsional)
-                        </label>
-                        <input
-                          id="complete-wa"
+                          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                          <span>{errorMsg}</span>
+                        </div>
+                      )}
+
+                      <div>
+                        <Label htmlFor="setup-nama" className="mb-1.5 block">
+                          Nama Lengkap Staf Admin
+                        </Label>
+                        <Input
+                          id="setup-nama"
                           type="text"
-                          value={completeWa}
-                          onChange={(e) => setCompleteWa(e.target.value)}
-                          placeholder="081234567890"
-                          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                          required
+                          value={adminNama}
+                          onChange={(e) => setAdminNama(e.target.value)}
+                          placeholder="Contoh: Ust. Muhammad Riza Zikri"
                         />
                       </div>
-                    </div>
 
-                    <div>
-                      <label
-                        htmlFor="complete-jabatan"
-                        className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
-                      >
-                        Jabatan
-                      </label>
-                      <input
-                        id="complete-jabatan"
-                        type="text"
-                        value={completeJabatan}
-                        onChange={(e) => setCompleteJabatan(e.target.value)}
-                        placeholder="Kepala Tata Usaha & Bendahara Pondok"
-                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                      />
-                    </div>
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                          <Label htmlFor="setup-user" className="mb-1.5 block">
+                            Username Login
+                          </Label>
+                          <Input
+                            id="setup-user"
+                            type="text"
+                            required
+                            value={adminUsername}
+                            onChange={(e) => setAdminUsername(e.target.value)}
+                            placeholder="admin.riza"
+                          />
+                        </div>
+                        <div>
+                          <Label htmlFor="setup-wa" className="mb-1.5 block">
+                            Nomor WhatsApp
+                          </Label>
+                          <Input
+                            id="setup-wa"
+                            type="text"
+                            value={adminWa}
+                            onChange={(e) => setAdminWa(e.target.value)}
+                            placeholder="081234567890"
+                            className="tabular-nums"
+                          />
+                        </div>
+                      </div>
 
-                    <div className="space-y-2">
-                      <button
+                      <div>
+                        <Label htmlFor="setup-email" className="mb-1.5 block">
+                          Email Login (Opsional)
+                        </Label>
+                        <Input
+                          id="setup-email"
+                          type="email"
+                          value={adminEmail}
+                          onChange={(e) => setAdminEmail(e.target.value)}
+                          placeholder="admin@ulumulquran.sch.id"
+                        />
+                      </div>
+
+                      <div>
+                        <Label htmlFor="setup-pass" className="mb-1.5 block">
+                          Password (minimal 6 karakter)
+                        </Label>
+                        <Input
+                          id="setup-pass"
+                          type="password"
+                          required
+                          value={adminPassword}
+                          onChange={(e) => setAdminPassword(e.target.value)}
+                          placeholder="Masukkan password aman"
+                        />
+                      </div>
+
+                      <Button
                         type="submit"
+                        size="lg"
                         disabled={submitting}
-                        className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
+                        className="w-full"
                       >
                         <ShieldCheck className="h-4 w-4" />
                         <span>
                           {submitting
-                            ? 'Menyimpan Profil...'
-                            : 'Simpan Profil Admin & Masuk Dashboard'}
+                            ? 'Menyimpan...'
+                            : 'Buat Akun Admin & Masuk'}
                         </span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setErrorMsg('');
-                          void logout();
-                        }}
-                        className="w-full rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                      >
-                        Ganti Akun / Kembali ke Login
-                      </button>
+                      </Button>
+                    </form>
+                  </>
+                ) : (
+                  <>
+                    <div className="border-b border-border pb-4">
+                      <h2 className="text-xl font-bold text-foreground">
+                        Login Akun SIPONDOK
+                      </h2>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Masuk sebagai Staf Administrasi atau Wali Santri
+                        menggunakan akun Supabase Auth Anda.
+                      </p>
                     </div>
-                  </form>
-                </section>
-              ) : (
-                /* 2. Kartu Utama Login (Default) dengan Tab Daftar Wali Santri (+ Tab Daftar Admin Pertama bila belum ada admin) */
-                <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                  {supabaseReady && (
-                    <div
-                      role="tablist"
-                      aria-label="Pilihan akses akun"
-                      className={`mb-4 grid gap-1.5 rounded-xl bg-slate-100 p-1 dark:bg-slate-800 ${
-                        showSetupAdminTab ? 'grid-cols-3' : 'grid-cols-2'
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={authTab === 'login'}
-                        onClick={() => {
-                          setAuthTab('login');
-                          setErrorMsg('');
-                        }}
-                        className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors ${
-                          authTab === 'login'
-                            ? 'bg-white text-emerald-800 shadow-sm ring-1 ring-emerald-600/20 dark:bg-slate-900 dark:text-emerald-400 dark:ring-emerald-500/30'
-                            : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-                        }`}
-                      >
-                        <Lock className="h-3.5 w-3.5 shrink-0" />
-                        <span>Login Akun</span>
-                      </button>
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={authTab === 'register-wali'}
-                        onClick={() => {
-                          setAuthTab('register-wali');
-                          setErrorMsg('');
-                          setInfoMsg('');
-                        }}
-                        className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors ${
-                          authTab === 'register-wali'
-                            ? 'bg-white text-[#b91c1c] shadow-sm ring-1 ring-red-600/25 dark:bg-slate-900 dark:text-red-300 dark:ring-red-500/30'
-                            : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-                        }`}
-                      >
-                        <UserPlus className="h-3.5 w-3.5 shrink-0" />
-                        <span>Daftar Wali Santri</span>
-                      </button>
-                      {showSetupAdminTab && (
-                        <button
-                          type="button"
-                          role="tab"
-                          aria-selected={authTab === 'setup-admin'}
-                          onClick={() => {
-                            setAuthTab('setup-admin');
-                            setErrorMsg('');
-                            setInfoMsg('');
-                          }}
-                          className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors ${
-                            authTab === 'setup-admin'
-                              ? 'bg-white text-emerald-800 shadow-sm ring-1 ring-emerald-600/20 dark:bg-slate-900 dark:text-emerald-400 dark:ring-emerald-500/30'
-                              : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-                          }`}
-                        >
-                          <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-                          <span>Admin Pertama</span>
-                        </button>
+
+                    <form onSubmit={handleLogin} className="mt-5 space-y-4">
+                      {infoMsg && (
+                        <div className="flex items-start gap-2 border border-primary/40 bg-background px-3 py-2.5 text-xs text-primary">
+                          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                          <span>{infoMsg}</span>
+                        </div>
                       )}
-                    </div>
-                  )}
 
-                  {authTab === 'register-wali' && supabaseReady ? (
-                    <>
-                      <div className="flex items-start gap-2.5 border-b border-slate-200 pb-4 dark:border-slate-800">
-                        <UserPlus className="mt-0.5 h-5 w-5 text-emerald-700 shrink-0 dark:text-emerald-400" />
-                        <div>
-                          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                            Daftar Akun Wali Santri
-                          </h2>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
-                            Buat akun mandiri untuk memantau tagihan, kuitansi
-                            pembayaran, dan tabungan putra Anda di pondok.
-                          </p>
+                      {errorMsg && (
+                        <div
+                          role="alert"
+                          className="flex items-start gap-2 border border-[#762F3B]/40 bg-[#762F3B]/10 px-3 py-2.5 text-xs text-[#762F3B] dark:text-[#E89AA6]"
+                        >
+                          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                          <span>{errorMsg}</span>
+                        </div>
+                      )}
+
+                      <div>
+                        <Label
+                          htmlFor="login-username"
+                          className="mb-1.5 block"
+                        >
+                          Email atau Username
+                        </Label>
+                        <Input
+                          id="login-username"
+                          type="text"
+                          value={identifier}
+                          onChange={(e) => setIdentifier(e.target.value)}
+                          placeholder="admin@ulumulquran.sch.id atau username"
+                        />
+                      </div>
+
+                      <div>
+                        <Label
+                          htmlFor="login-password"
+                          className="mb-1.5 block"
+                        >
+                          Password
+                        </Label>
+                        <div className="relative">
+                          <Input
+                            id="login-password"
+                            type={showPassword ? 'text' : 'password'}
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            placeholder="Masukkan password"
+                            className="pr-10"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowPassword((v) => !v)}
+                            aria-label={
+                              showPassword
+                                ? 'Sembunyikan password'
+                                : 'Lihat password'
+                            }
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
+                          >
+                            {showPassword ? (
+                              <EyeOff className="h-4 w-4" />
+                            ) : (
+                              <Eye className="h-4 w-4" />
+                            )}
+                          </button>
                         </div>
                       </div>
 
-                      <form
-                        onSubmit={handleRegisterWali}
-                        className="mt-4 space-y-3.5"
+                      <Button
+                        type="submit"
+                        size="lg"
+                        disabled={submitting || !supabaseReady}
+                        className="w-full"
                       >
-                        {errorMsg && (
-                          <div
-                            role="alert"
-                            className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300"
+                        {submitting ? 'Memeriksa Akun...' : 'Masuk ke SIPONDOK'}
+                      </Button>
+
+                      {supabaseReady && (
+                        <p className="text-center text-xs text-muted-foreground">
+                          Wali santri belum memiliki akun?{' '}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAuthTab('register-wali');
+                              setErrorMsg('');
+                              setInfoMsg('');
+                            }}
+                            className="font-bold text-[#762F3B] hover:underline dark:text-[#C6A66B]"
                           >
-                            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                            <span>{errorMsg}</span>
-                          </div>
-                        )}
-
-                        <div>
-                          <label
-                            htmlFor="reg-wali-nama"
-                            className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
-                          >
-                            Nama Lengkap Wali Santri
-                          </label>
-                          <input
-                            id="reg-wali-nama"
-                            type="text"
-                            required
-                            value={waliNama}
-                            onChange={(e) => setWaliNama(e.target.value)}
-                            placeholder="Contoh: Bpk. Hendra Wijaya"
-                            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                          />
-                        </div>
-
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                          <div>
-                            <label
-                              htmlFor="reg-wali-username"
-                              className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
-                            >
-                              Username
-                            </label>
-                            <input
-                              id="reg-wali-username"
-                              type="text"
-                              required
-                              value={waliUsername}
-                              onChange={(e) => setWaliUsername(e.target.value)}
-                              placeholder="wali.hendra"
-                              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                            />
-                          </div>
-
-                          <div>
-                            <label
-                              htmlFor="reg-wali-wa"
-                              className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
-                            >
-                              Nomor WhatsApp
-                            </label>
-                            <input
-                              id="reg-wali-wa"
-                              type="tel"
-                              required
-                              value={waliWa}
-                              onChange={(e) => setWaliWa(e.target.value)}
-                              placeholder="081234567890"
-                              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                            />
-                          </div>
-                        </div>
-
-                        <div>
-                          <label
-                            htmlFor="reg-wali-email"
-                            className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
-                          >
-                            Alamat Email Aktif
-                          </label>
-                          <input
-                            id="reg-wali-email"
-                            type="email"
-                            required
-                            value={waliEmail}
-                            onChange={(e) => setWaliEmail(e.target.value)}
-                            placeholder="nama@email.com"
-                            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                          />
-                        </div>
-
-                        <div>
-                          <label
-                            htmlFor="reg-wali-pass"
-                            className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
-                          >
-                            Password (minimal 6 karakter)
-                          </label>
-                          <div className="relative">
-                            <input
-                              id="reg-wali-pass"
-                              type={showWaliPassword ? 'text' : 'password'}
-                              required
-                              value={waliPassword}
-                              onChange={(e) => setWaliPassword(e.target.value)}
-                              placeholder="Buat password akun Anda"
-                              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 pr-10 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => setShowWaliPassword((v) => !v)}
-                              aria-label={
-                                showWaliPassword
-                                  ? 'Sembunyikan password'
-                                  : 'Lihat password'
-                              }
-                              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-                            >
-                              {showWaliPassword ? (
-                                <EyeOff className="h-4 w-4" />
-                              ) : (
-                                <Eye className="h-4 w-4" />
-                              )}
-                            </button>
-                          </div>
-                        </div>
-
-                        <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-600 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300">
-                          Akun yang dibuat melalui halaman ini otomatis terdaftar
-                          sebagai <strong>Wali Santri</strong>. Setelah masuk,
-                          Anda akan diminta memverifikasi Nomor Induk Santri
-                          (NIS) atau Kode Verifikasi Pondok.
+                            Daftar Akun Wali Santri
+                          </button>
                         </p>
+                      )}
 
-                        <button
-                          type="submit"
-                          disabled={submitting}
-                          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#c81e1e] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#b91c1c] disabled:opacity-50 transition-colors dark:bg-red-600 dark:hover:bg-red-700"
-                        >
-                          <UserPlus className="h-4 w-4" />
-                          <span>
-                            {submitting
-                              ? 'Mendaftarkan Akun...'
-                              : 'Daftar Akun Wali Santri'}
-                          </span>
-                        </button>
-                      </form>
-                    </>
-                  ) : authTab === 'setup-admin' && showSetupAdminTab ? (
-                    <>
-                      <div className="flex items-start gap-2.5 border-b border-slate-200 pb-4 dark:border-slate-800">
-                        <UserPlus className="mt-0.5 h-5 w-5 text-emerald-700 shrink-0 dark:text-emerald-400" />
-                        <div>
-                          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                            Buat Akun Admin Pertama
-                          </h2>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
-                            Khusus jika Anda belum membuat akun di Supabase
-                            Authentication. Jika sudah punya akun, gunakan tab{' '}
-                            <strong>Login Admin / Akun</strong>.
-                          </p>
-                        </div>
-                      </div>
-
-                      <form onSubmit={handleSetupAdmin} className="mt-4 space-y-4">
-                        {errorMsg && (
-                          <div
-                            role="alert"
-                            className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300"
-                          >
-                            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                            <span>{errorMsg}</span>
-                          </div>
-                        )}
-
-                        <div>
-                          <label
-                            htmlFor="setup-nama"
-                            className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
-                          >
-                            Nama Lengkap Staf Admin
-                          </label>
-                          <input
-                            id="setup-nama"
-                            type="text"
-                            required
-                            value={adminNama}
-                            onChange={(e) => setAdminNama(e.target.value)}
-                            placeholder="Contoh: Ust. Muhammad Riza Zikri"
-                            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                          />
-                        </div>
-
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                          <div>
-                            <label
-                              htmlFor="setup-user"
-                              className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
-                            >
-                              Username Login
-                            </label>
-                            <input
-                              id="setup-user"
-                              type="text"
-                              required
-                              value={adminUsername}
-                              onChange={(e) => setAdminUsername(e.target.value)}
-                              placeholder="admin.riza"
-                              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                            />
-                          </div>
-
-                          <div>
-                            <label
-                              htmlFor="setup-wa"
-                              className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
-                            >
-                              Nomor WhatsApp (Opsional)
-                            </label>
-                            <input
-                              id="setup-wa"
-                              type="text"
-                              value={adminWa}
-                              onChange={(e) => setAdminWa(e.target.value)}
-                              placeholder="081234567890"
-                              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                            />
-                          </div>
-                        </div>
-
-                        <div>
-                          <label
-                            htmlFor="setup-email"
-                            className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
-                          >
-                            Email Login (Opsional, otomatis dari username jika
-                            kosong)
-                          </label>
-                          <input
-                            id="setup-email"
-                            type="email"
-                            value={adminEmail}
-                            onChange={(e) => setAdminEmail(e.target.value)}
-                            placeholder="admin@ulumulquran.sch.id"
-                            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                          />
-                        </div>
-
-                        <div>
-                          <label
-                            htmlFor="setup-pass"
-                            className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
-                          >
-                            Password (minimal 6 karakter)
-                          </label>
-                          <input
-                            id="setup-pass"
-                            type="password"
-                            required
-                            value={adminPassword}
-                            onChange={(e) => setAdminPassword(e.target.value)}
-                            placeholder="Masukkan password aman"
-                            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                          />
-                        </div>
-
-                        <button
-                          type="submit"
-                          disabled={submitting}
-                          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
-                        >
-                          <ShieldCheck className="h-4 w-4" />
-                          <span>
-                            {submitting
-                              ? 'Menyimpan...'
-                              : 'Buat Akun Admin & Masuk'}
-                          </span>
-                        </button>
-                      </form>
-                    </>
-                  ) : (
-                    <>
-                      <div className="flex items-start gap-2.5 border-b border-slate-200 pb-4 dark:border-slate-800">
-                        <Lock className="mt-0.5 h-5 w-5 text-emerald-700 shrink-0 dark:text-emerald-400" />
-                        <div>
-                          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                            Login Akun SIPONDOK
-                          </h2>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
-                            Masuk sebagai Staf Administrasi atau Wali Santri
-                            menggunakan email dan password akun Supabase Auth
-                            Anda.
-                          </p>
-                        </div>
-                      </div>
-
-                      <form onSubmit={handleLogin} className="mt-4 space-y-4">
-                        {infoMsg && (
-                          <div className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs text-emerald-900 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-200">
-                            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-                            <span>{infoMsg}</span>
-                          </div>
-                        )}
-
-                        {errorMsg && (
-                          <div
-                            role="alert"
-                            className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300"
-                          >
-                            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                            <span>{errorMsg}</span>
-                          </div>
-                        )}
-
-                        <div>
-                          <label
-                            htmlFor="login-username"
-                            className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
-                          >
-                            Email atau Username
-                          </label>
-                          <input
-                            id="login-username"
-                            type="text"
-                            value={identifier}
-                            onChange={(e) => setIdentifier(e.target.value)}
-                            placeholder="admin@ulumulquran.sch.id atau username"
-                            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                          />
-                        </div>
-
-                        <div>
-                          <label
-                            htmlFor="login-password"
-                            className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
-                          >
-                            Password
-                          </label>
-                          <div className="relative">
-                            <input
-                              id="login-password"
-                              type={showPassword ? 'text' : 'password'}
-                              value={password}
-                              onChange={(e) => setPassword(e.target.value)}
-                              placeholder="Masukkan password"
-                              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 pr-10 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => setShowPassword((v) => !v)}
-                              aria-label={
-                                showPassword
-                                  ? 'Sembunyikan password'
-                                  : 'Lihat password'
-                              }
-                              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-                            >
-                              {showPassword ? (
-                                <EyeOff className="h-4 w-4" />
-                              ) : (
-                                <Eye className="h-4 w-4" />
-                              )}
-                            </button>
-                          </div>
-                        </div>
-
-                        <button
-                          type="submit"
-                          disabled={submitting || !supabaseReady}
-                          className="w-full rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-800 disabled:opacity-50 transition-colors"
-                        >
-                          {submitting ? 'Memeriksa Akun...' : 'Masuk ke SIPONDOK'}
-                        </button>
-
-                        {supabaseReady && (
-                          <p className="text-center text-xs text-slate-500 dark:text-slate-400">
-                            Wali santri belum memiliki akun?{' '}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setAuthTab('register-wali');
-                                setErrorMsg('');
-                                setInfoMsg('');
-                              }}
-                              className="font-semibold text-[#c81e1e] hover:underline dark:text-red-400"
-                            >
-                              Daftar Akun Wali Santri
-                            </button>
-                          </p>
-                        )}
-
-                        {!supabaseReady && !loadingStatus && (
-                          <p className="text-center text-xs text-slate-500 dark:text-slate-400">
-                            Tombol login aktif setelah konfigurasi Secrets dan 7
-                            tabel Supabase selesai.
-                          </p>
-                        )}
-                      </form>
-                    </>
-                  )}
-                </section>
-              )}
-            </div>
+                      {!supabaseReady && !loadingStatus && (
+                        <p className="text-center text-xs text-muted-foreground">
+                          Tombol login aktif setelah konfigurasi Secrets dan 7
+                          tabel Supabase selesai.
+                        </p>
+                      )}
+                    </form>
+                  </>
+                )}
+              </div>
+            )}
           </div>
-        )}
-      </main>
+
+          {/* Institutional Footer */}
+          <p className="border-t border-border pt-4 text-center text-[11px] text-muted-foreground">
+            Pondok Pesantren Ulumul Qur&apos;an Putra · Sistem Informasi
+            Keuangan &amp; Tabungan Santri
+          </p>
+        </section>
+      </div>
     </div>
   );
 }

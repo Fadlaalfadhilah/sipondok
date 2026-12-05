@@ -9,6 +9,7 @@ import { MobileBottomNav } from './components/layout/MobileBottomNav';
 import { Sidebar } from './components/layout/Sidebar';
 import { Topbar } from './components/layout/Topbar';
 import { SantriDetailDrawer } from './components/ui/SantriDetailDrawer';
+import { SidebarInset, SidebarProvider } from './components/ui/sidebar';
 import { SplashScreen } from './components/ui/SplashScreen';
 import { ToastProvider } from './components/ui/ToastProvider';
 import { UserProfileView } from './components/profile/UserProfileView';
@@ -39,8 +40,6 @@ function SipondokShell() {
   const { user, authReady, activeRoute, setActiveRoute, logout } =
     useSipondokData();
 
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
-  const [mobileOpen, setMobileOpen] = useState(false);
   const shouldReduceMotion = useReducedMotion();
 
   // Splash screen hanya tampil satu kali saat website pertama kali dibuka / di-refresh
@@ -71,49 +70,42 @@ function SipondokShell() {
   const showSplash = !splashDismissed;
 
   const mainContent = !authReady ? (
-    <div className="min-h-screen bg-[#fafbf9] flex items-center justify-center text-sm text-slate-500 dark:bg-[#09110e] dark:text-slate-400">
+    <div className="min-h-screen bg-background flex items-center justify-center text-sm font-semibold text-muted-foreground">
       Memuat sesi SIPONDOK...
     </div>
   ) : !user ? (
     <LoginPage />
   ) : (
-    <div className="min-h-screen bg-[#fafbf9] text-slate-900 dark:bg-[#09110e] dark:text-slate-100">
+    <SidebarProvider defaultOpen={true}>
       <Sidebar
         user={user}
         activeRoute={activeRoute}
         onSelectRoute={setActiveRoute}
         onLogout={() => {
-          setMobileOpen(false);
           void logout();
         }}
-        collapsed={sidebarCollapsed}
-        onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
-        mobileOpen={mobileOpen}
-        onCloseMobile={() => setMobileOpen(false)}
       />
 
-      <div
-        className={`flex min-h-screen min-w-0 flex-col transition-[padding] duration-200 ${
-          sidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64'
-        }`}
-      >
+      <SidebarInset>
         <Topbar
           user={user}
           activeRoute={activeRoute}
-          onOpenMobile={() => setMobileOpen(true)}
           onQuickPay={() => setActiveRoute('pembayaran')}
         />
 
-        <main className="flex-1 min-w-0 px-3.5 py-5 pb-24 sm:px-6 sm:py-6 lg:px-8 lg:pb-10">
+        <main className="flex-1 min-w-0 px-3.5 py-5 pb-24 sm:px-6 sm:py-7 lg:px-8 lg:pb-12">
           <div className="mx-auto w-full max-w-7xl min-w-0">
             <AnimatePresence mode="wait">
               <motion.div
                 key={`${user.role}-${activeRoute}`}
                 className="min-w-0 w-full"
-                initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
+                initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={shouldReduceMotion ? undefined : { opacity: 0, y: -4 }}
-                transition={{ duration: shouldReduceMotion ? 0 : 0.16 }}
+                transition={{
+                  duration: shouldReduceMotion ? 0 : 0.2,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
               >
                 {user.role === 'admin' && (
                   <>
@@ -173,17 +165,16 @@ function SipondokShell() {
             </AnimatePresence>
           </div>
         </main>
-      </div>
+      </SidebarInset>
 
       <MobileBottomNav
         role={user.role}
         activeRoute={activeRoute}
         onSelectRoute={setActiveRoute}
-        onOpenDrawer={() => setMobileOpen(true)}
       />
 
       {user.role === 'admin' && <SantriDetailDrawer />}
-    </div>
+    </SidebarProvider>
   );
 
   return (

@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from 'react';
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 
 export type ToastVariant = 'success' | 'error' | 'info';
 
@@ -24,6 +25,7 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const shouldReduceMotion = useReducedMotion();
 
   const dismiss = useCallback((id: number) => {
     setToasts((prev) => prev.filter((item) => item.id !== id));
@@ -49,45 +51,51 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         aria-label="Notifikasi sistem"
         className="pointer-events-none fixed bottom-20 left-3 right-3 z-[60] flex flex-col gap-2 sm:left-auto sm:bottom-5 sm:right-5 sm:w-full sm:max-w-sm"
       >
-        {toasts.map((t) => (
-          <div
-            key={t.id}
-            role="status"
-            className={`pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 shadow-lg transition-all ${
-              t.variant === 'success'
-                ? 'border-emerald-200 bg-white text-slate-900 dark:border-emerald-800/70 dark:bg-slate-900 dark:text-slate-100'
-                : t.variant === 'error'
-                  ? 'border-rose-200 bg-white text-slate-900 dark:border-rose-800/70 dark:bg-slate-900 dark:text-slate-100'
-                  : 'border-slate-200 bg-white text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100'
-            }`}
-          >
-            {t.variant === 'success' ? (
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-            ) : t.variant === 'error' ? (
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
-            ) : (
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-            )}
-
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold">{t.title}</p>
-              {t.message && (
-                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                  {t.message}
-                </p>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => dismiss(t.id)}
-              aria-label="Tutup notifikasi"
-              className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+        <AnimatePresence initial={false}>
+          {toasts.map((t) => (
+            <motion.div
+              key={t.id}
+              role="status"
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 12, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={shouldReduceMotion ? undefined : { opacity: 0, y: 8, scale: 0.97 }}
+              transition={{ duration: 0.18 }}
+              className={`pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 shadow-xl ${
+                t.variant === 'success'
+                  ? 'border-[#194B3C]/45 bg-[#FFFDF8] text-[#252822] dark:border-[#C6A66B]/45 dark:bg-[#123D32] dark:text-[#F8F5ED]'
+                  : t.variant === 'error'
+                    ? 'border-[#762F3B]/55 bg-[#FFFDF8] text-[#252822] dark:border-[#A14A58]/70 dark:bg-[#2A1418] dark:text-[#F8F5ED]'
+                    : 'border-[#C6A66B]/60 bg-[#FFFDF8] text-[#252822] dark:border-[#C6A66B]/45 dark:bg-[#123D32] dark:text-[#F8F5ED]'
+              }`}
             >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        ))}
+              {t.variant === 'success' ? (
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#194B3C] dark:text-[#C6A66B]" />
+              ) : t.variant === 'error' ? (
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#762F3B] dark:text-[#E89AA6]" />
+              ) : (
+                <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#C6A66B]" />
+              )}
+
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-bold">{t.title}</p>
+                {t.message && (
+                  <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+                    {t.message}
+                  </p>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => dismiss(t.id)}
+                aria-label="Tutup notifikasi"
+                className="rounded-md p-1 text-[#5A5C52] hover:bg-[#F2ECE0] hover:text-[#252822] dark:text-[#C9C2B0] dark:hover:bg-[#194B3C]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </motion.div>
+          ))}
+        </AnimatePresence>
       </div>
     </ToastContext.Provider>
   );

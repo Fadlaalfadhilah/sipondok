@@ -138,52 +138,55 @@ export function PengumumanPage() {
   }
 
   return (
-    <div className="space-y-5">
-      {/* Hero Informasi & Kegiatan Pondok (BG 5) */}
+    <div className="mx-auto max-w-7xl min-w-0 space-y-6">
+      {/* Hero Informasi & Kegiatan Pondok (BG 5 — Split 2 Kolom agar Penceramah di kanan tetap bersih tanpa overlay) */}
       <section
         aria-label="Header pengumuman dan kegiatan pondok"
-        className="relative min-h-[160px] sm:min-h-[190px] overflow-hidden rounded-2xl border border-emerald-900/40 bg-emerald-950 text-white shadow-xs"
+        className="luxury-card overflow-hidden rounded-2xl border-[#C6A66B]/45"
       >
-        <PondokPhoto
-          src={PONDOK_MEDIA.kegiatanPanggung.src}
-          alt={PONDOK_MEDIA.kegiatanPanggung.alt}
-          decorative
-          className="pointer-events-none absolute inset-0 h-full w-full"
-          imgClassName="h-full w-full object-cover object-[76%_22%] sm:object-[80%_20%]"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-emerald-950/95 via-emerald-950/80 to-emerald-950/20"
-        />
-        <div
-          aria-hidden="true"
-          className="pondok-accent-line relative z-10 h-1 w-full"
-        />
-        <div className="relative z-10 flex min-h-[156px] sm:min-h-[186px] flex-col justify-between p-4 sm:p-6">
-          <div className="flex items-center gap-2.5">
-            <SipondokLogo size="sm" className="ring-white/25" />
-            <p className="text-xs font-semibold text-emerald-200">
-              Informasi &amp; Kegiatan Pesantren
-            </p>
+        <div aria-hidden="true" className="pondok-accent-line h-1 w-full" />
+        <div className="grid grid-cols-1 lg:grid-cols-12 lg:items-stretch">
+          <div className="flex flex-col justify-between gap-4 bg-[#123D32] p-6 sm:p-7 text-[#FFFDF8] lg:col-span-7">
+            <div className="flex items-center gap-3">
+              <SipondokLogo size="sm" />
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.15em] text-[#C6A66B]">
+                  Warta Resmi Pesantren
+                </p>
+                <p className="text-xs text-[#E5DCCB]">
+                  Informasi &amp; Kegiatan Pesantren
+                </p>
+              </div>
+            </div>
+            <div>
+              <h2 className="text-xl sm:text-2xl font-bold leading-snug text-[#FFFDF8]">
+                Pengumuman Resmi Pondok Pesantren Ulumul Qur&apos;an
+              </h2>
+              <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-[#E5DCCB]">
+                Setiap pengumuman yang dipublikasikan di sini langsung tersinkron
+                ke Portal Wali Santri secara real-time.
+              </p>
+            </div>
           </div>
-          <div className="mt-4 max-w-xl">
-            <h2 className="text-lg sm:text-xl font-bold text-white">
-              Pengumuman Resmi Pondok Pesantren Ulumul Qur&apos;an
-            </h2>
-            <p className="mt-1 text-xs sm:text-sm text-emerald-100/90">
-              Setiap pengumuman yang dipublikasikan di sini langsung tersinkron
-              ke Portal Wali Santri secara real-time.
-            </p>
+
+          <div className="relative min-h-[190px] bg-[#0B261F] lg:col-span-5 lg:border-l lg:border-[#C6A66B]/30">
+            <PondokPhoto
+              src={PONDOK_MEDIA.kegiatanPanggung.src}
+              alt={PONDOK_MEDIA.kegiatanPanggung.alt}
+              priority
+              className="h-full w-full"
+              imgClassName="h-full w-full object-cover object-[76%_20%]"
+            />
           </div>
         </div>
       </section>
 
       {/* Toolbar */}
-      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-900">
+      <div className="luxury-card flex flex-col gap-3 rounded-2xl p-4 sm:p-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-1 flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
           <div className="relative w-full sm:flex-1 sm:min-w-[200px] sm:max-w-sm">
             <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C6A66B]"
               aria-hidden="true"
             />
             <input
@@ -191,21 +194,21 @@ export function PengumumanPage() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Cari judul atau isi pengumuman..."
-              className="w-full rounded-lg border border-slate-200 bg-slate-50/70 py-2 pl-9 pr-3 text-xs text-slate-900 focus:border-emerald-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="luxury-input py-2 pl-9 pr-3 text-xs"
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-100 p-1 sm:inline-flex dark:bg-slate-800">
+          <div className="flex flex-wrap items-center gap-1 rounded-xl border border-[#E5DCCB] bg-[#F2ECE0] p-1 sm:inline-flex dark:border-[#C6A66B]/20 dark:bg-[#0B261F]">
             {(['semua', 'Informasi', 'Pembayaran', 'Kegiatan'] as const).map(
               (kat) => (
                 <button
                   key={kat}
                   type="button"
                   onClick={() => setKategoriFilter(kat)}
-                  className={`flex-1 sm:flex-initial rounded-md px-2.5 py-1.5 sm:py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                  className={`flex-1 sm:flex-initial rounded-lg px-2.5 py-1.5 sm:py-1 text-xs font-bold transition-colors whitespace-nowrap ${
                     kategoriFilter === kat
-                      ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
-                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                      ? 'bg-[#123D32] text-[#FFFDF8] shadow-xs dark:bg-[#194B3C] dark:text-[#C6A66B]'
+                      : 'text-[#5A5C52] hover:text-[#123D32] dark:text-[#C9C2B0] dark:hover:text-[#FFFDF8]'
                   }`}
                 >
                   {kat === 'semua' ? 'Semua' : kat}
@@ -218,7 +221,7 @@ export function PengumumanPage() {
         <button
           type="button"
           onClick={openCreate}
-          className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-medium text-white hover:bg-emerald-800 transition-colors whitespace-nowrap shrink-0"
+          className="luxury-btn-emerald inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold whitespace-nowrap shrink-0"
         >
           <Plus className="h-4 w-4" />
           <span>Buat Pengumuman</span>
@@ -227,7 +230,7 @@ export function PengumumanPage() {
 
       {/* Daftar Pengumuman */}
       {filtered.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <div className="luxury-card rounded-2xl">
           <EmptyState
             icon={Megaphone}
             title="Belum ada pengumuman"
@@ -241,38 +244,44 @@ export function PengumumanPage() {
           {filtered.map((item) => (
             <article
               key={item.id}
-              className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
+              className="luxury-card-interactive flex flex-col justify-between rounded-2xl p-5 sm:p-6"
             >
               <div>
                 <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                  <span
+                    className={`rounded-md px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider ${
+                      item.kategori === 'Pembayaran'
+                        ? 'border border-[#762F3B]/35 bg-[#762F3B]/10 text-[#762F3B] dark:bg-[#762F3B]/25 dark:text-[#E89AA6]'
+                        : 'border border-[#C6A66B]/45 bg-[#F2ECE0] text-[#123D32] dark:bg-[#0B261F] dark:text-[#C6A66B]'
+                    }`}
+                  >
                     {item.kategori}
                   </span>
-                  <span className="tabular-nums text-slate-500 dark:text-slate-400">
+                  <span className="tabular-nums text-[#5A5C52] dark:text-[#C9C2B0]">
                     {formatTanggalIndonesia(item.tanggal)}
                   </span>
                 </div>
-                <h3 className="mt-2 text-sm font-semibold text-slate-900 dark:text-white">
+                <h3 className="mt-3 text-base font-bold text-[#123D32] dark:text-[#FFFDF8]">
                   {item.judul}
                 </h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                <p className="mt-1.5 text-xs leading-relaxed text-[#5A5C52] dark:text-[#E5DCCB]">
                   {item.isi}
                 </p>
               </div>
 
-              <div className="mt-4 flex items-center justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+              <div className="mt-4 flex items-center justify-end gap-2 border-t border-[#E5DCCB] pt-3.5 dark:border-[#C6A66B]/20">
                 <button
                   type="button"
                   onClick={() => openEdit(item)}
-                  className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                  className="luxury-btn-outline inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold"
                 >
-                  <Pencil className="h-3.5 w-3.5" />
+                  <Pencil className="h-3.5 w-3.5 text-[#C6A66B]" />
                   <span>Ubah</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => void handleDelete(item)}
-                  className="inline-flex items-center gap-1 rounded-md border border-rose-200 px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-50 dark:border-rose-800/60 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                  className="luxury-btn-burgundy inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   <span>Hapus</span>
@@ -295,7 +304,7 @@ export function PengumumanPage() {
           {formError && (
             <p
               role="alert"
-              className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300"
+              className="rounded-xl border border-[#762F3B]/45 bg-[#FFFDF8] px-3.5 py-2 text-xs text-[#762F3B] dark:bg-[#2A1418] dark:text-[#E89AA6]"
             >
               {formError}
             </p>
@@ -304,7 +313,7 @@ export function PengumumanPage() {
           <div>
             <label
               htmlFor="ann-judul"
-              className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
+              className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
             >
               Judul Pengumuman
             </label>
@@ -314,7 +323,7 @@ export function PengumumanPage() {
               value={judul}
               onChange={(e) => setJudul(e.target.value)}
               placeholder="Contoh: Jadwal Penilaian Akhir Semester Ganjil"
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="luxury-input px-3.5 py-2 text-sm"
             />
           </div>
 
@@ -322,7 +331,7 @@ export function PengumumanPage() {
             <div>
               <label
                 htmlFor="ann-kategori"
-                className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
+                className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
               >
                 Kategori
               </label>
@@ -332,7 +341,7 @@ export function PengumumanPage() {
                 onChange={(e) =>
                   setKategori(e.target.value as KategoriPengumuman)
                 }
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="luxury-input px-3.5 py-2 text-sm"
               >
                 <option value="Informasi">Informasi</option>
                 <option value="Pembayaran">Pembayaran</option>
@@ -342,7 +351,7 @@ export function PengumumanPage() {
             <div>
               <label
                 htmlFor="ann-tanggal"
-                className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
+                className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
               >
                 Tanggal
               </label>
@@ -351,7 +360,7 @@ export function PengumumanPage() {
                 type="date"
                 value={tanggal}
                 onChange={(e) => setTanggal(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="luxury-input px-3.5 py-2 text-sm tabular-nums"
               />
             </div>
           </div>
@@ -359,7 +368,7 @@ export function PengumumanPage() {
           <div>
             <label
               htmlFor="ann-isi"
-              className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
+              className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
             >
               Isi Pengumuman
             </label>
@@ -369,22 +378,22 @@ export function PengumumanPage() {
               value={isi}
               onChange={(e) => setIsi(e.target.value)}
               placeholder="Tuliskan informasi lengkap untuk wali santri..."
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="luxury-input px-3.5 py-2 text-sm"
             />
           </div>
 
-          <div className="flex justify-end gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">
+          <div className="flex justify-end gap-2 border-t border-[#E5DCCB] pt-4 dark:border-[#C6A66B]/20">
             <button
               type="button"
               onClick={() => setModalOpen(false)}
-              className="rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="luxury-btn-outline rounded-xl px-3.5 py-2 text-xs font-semibold"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-800 disabled:opacity-50 transition-colors"
+              className="luxury-btn-emerald rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-50"
             >
               {saving
                 ? 'Menyimpan...'

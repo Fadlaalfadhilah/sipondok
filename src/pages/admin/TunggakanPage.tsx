@@ -13,6 +13,7 @@ import {
   User,
   XCircle,
 } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
 import { DataPagination } from '../../components/ui/DataPagination';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { TableRowsSkeleton } from '../../components/ui/LoadingSkeleton';
@@ -54,6 +55,7 @@ export function TunggakanPage() {
     navigateWithIntent,
   } = useSipondokData();
   const { showToast } = useToast();
+  const shouldReduceMotion = useReducedMotion();
 
   const [daftarTunggakan, setDaftarTunggakan] = useState<TunggakanRow[]>([]);
   const [daftarSantri, setDaftarSantri] = useState<SantriRow[]>([]);
@@ -274,11 +276,11 @@ export function TunggakanPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-7xl min-w-0 space-y-6">
       {loadError && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300"
+          className="flex items-start gap-2.5 rounded-2xl border border-[#762F3B]/45 bg-[#FFFDF8] px-4 py-3 text-xs text-[#762F3B] dark:bg-[#2A1418] dark:text-[#E89AA6]"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{loadError}</span>
@@ -286,14 +288,17 @@ export function TunggakanPage() {
       )}
 
       {/* Daftar Tunggakan & Aksi Pengiriman */}
-      <section className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-        <div className="border-b border-slate-200 p-4 sm:p-5 space-y-4 dark:border-slate-800">
+      <section className="luxury-card min-w-0 overflow-hidden rounded-2xl">
+        <div className="border-b border-[#E5DCCB] p-4 sm:p-6 space-y-4 dark:border-[#C6A66B]/20">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="min-w-0">
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#C6A66B]">
+                Penagihan &amp; Pemberitahuan
+              </p>
+              <h2 className="mt-0.5 text-base font-bold text-[#123D32] dark:text-[#FFFDF8]">
                 Daftar Tunggakan &amp; Penyampaian Informasi
               </h2>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
                 Kelola tagihan santri, kirim informasi massal ke wali santri, dan pantau status kontak WhatsApp.
               </p>
             </div>
@@ -302,9 +307,9 @@ export function TunggakanPage() {
               <button
                 type="button"
                 onClick={() => setShowCreateForm((v) => !v)}
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                className="luxury-btn-outline inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold"
               >
-                <Plus className="h-3.5 w-3.5 shrink-0" />
+                <Plus className="h-3.5 w-3.5 text-[#C6A66B] shrink-0" />
                 <span>
                   {showCreateForm ? 'Tutup Form Tagihan' : 'Tambah Tagihan'}
                 </span>
@@ -314,7 +319,7 @@ export function TunggakanPage() {
                 type="button"
                 disabled={sending}
                 onClick={() => void handleAutoReminder()}
-                className="inline-flex items-center justify-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50 transition-colors dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-300"
+                className="luxury-btn-burgundy inline-flex items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold disabled:opacity-50"
               >
                 <BellRing className="h-3.5 w-3.5 shrink-0" />
                 <span>Pengingat Jatuh Tempo</span>
@@ -324,7 +329,7 @@ export function TunggakanPage() {
                 type="button"
                 disabled={sending}
                 onClick={() => void handleSendSelected()}
-                className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-800 disabled:opacity-50 transition-colors"
+                className="luxury-btn-emerald inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-50"
               >
                 <Send className="h-3.5 w-3.5 shrink-0" />
                 <span>
@@ -339,16 +344,16 @@ export function TunggakanPage() {
           {showCreateForm && (
             <form
               onSubmit={handleCreateTunggakan}
-              className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 space-y-3 dark:border-slate-700 dark:bg-slate-800/60"
+              className="luxury-surface-soft rounded-xl p-4 space-y-3"
             >
-              <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+              <p className="text-xs font-bold text-[#123D32] dark:text-[#FFFDF8]">
                 Tambah Tagihan Tunggakan Baru
               </p>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
                 <div className="lg:col-span-2">
                   <label
                     htmlFor="tg-santri"
-                    className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
+                    className="block text-xs font-semibold text-[#123D32] mb-1 dark:text-[#E5DCCB]"
                   >
                     Santri
                   </label>
@@ -356,7 +361,7 @@ export function TunggakanPage() {
                     id="tg-santri"
                     value={santriId}
                     onChange={(e) => setSantriId(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    className="luxury-input px-3 py-2 text-xs"
                   >
                     {daftarSantri.length === 0 && (
                       <option value="">— Belum ada data santri —</option>
@@ -372,7 +377,7 @@ export function TunggakanPage() {
                 <div>
                   <label
                     htmlFor="tg-jenis"
-                    className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
+                    className="block text-xs font-semibold text-[#123D32] mb-1 dark:text-[#E5DCCB]"
                   >
                     Jenis Tagihan
                   </label>
@@ -382,7 +387,7 @@ export function TunggakanPage() {
                     onChange={(e) =>
                       setJenisTagihan(e.target.value as JenisTagihan)
                     }
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    className="luxury-input px-3 py-2 text-xs"
                   >
                     {JENIS_TAGIHAN_LIST.map((j) => (
                       <option key={j} value={j}>
@@ -395,7 +400,7 @@ export function TunggakanPage() {
                 <div>
                   <label
                     htmlFor="tg-nominal"
-                    className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
+                    className="block text-xs font-semibold text-[#123D32] mb-1 dark:text-[#E5DCCB]"
                   >
                     Nominal (Rp)
                   </label>
@@ -406,14 +411,14 @@ export function TunggakanPage() {
                     value={nominalInput}
                     onChange={(e) => setNominalInput(e.target.value)}
                     placeholder="800000"
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-mono tabular-nums text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    className="luxury-input px-3 py-2 text-xs tabular-nums font-bold"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="tg-batas"
-                    className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
+                    className="block text-xs font-semibold text-[#123D32] mb-1 dark:text-[#E5DCCB]"
                   >
                     Batas Pembayaran
                   </label>
@@ -422,7 +427,7 @@ export function TunggakanPage() {
                     type="date"
                     value={batasPembayaran}
                     onChange={(e) => setBatasPembayaran(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-mono text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    className="luxury-input px-3 py-2 text-xs tabular-nums"
                   />
                 </div>
               </div>
@@ -431,7 +436,7 @@ export function TunggakanPage() {
                 <div className="flex-1">
                   <label
                     htmlFor="tg-ket"
-                    className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
+                    className="block text-xs font-semibold text-[#123D32] mb-1 dark:text-[#E5DCCB]"
                   >
                     Keterangan Tagihan
                   </label>
@@ -441,13 +446,13 @@ export function TunggakanPage() {
                     value={keterangan}
                     onChange={(e) => setKeterangan(e.target.value)}
                     placeholder="Contoh: Syahriah 4 Bulanan Periode Genap 2026"
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    className="luxury-input px-3 py-2 text-xs"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={creating || !santriId}
-                  className="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-800 disabled:opacity-50 whitespace-nowrap"
+                  className="luxury-btn-emerald rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-50 whitespace-nowrap"
                 >
                   {creating ? 'Menyimpan...' : 'Simpan Tagihan'}
                 </button>
@@ -459,7 +464,7 @@ export function TunggakanPage() {
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div className="relative flex-1 min-w-0 md:max-w-md">
               <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C6A66B]"
                 aria-hidden="true"
               />
               <label htmlFor="cari-tunggakan" className="sr-only">
@@ -474,12 +479,12 @@ export function TunggakanPage() {
                   setPage(1);
                 }}
                 placeholder="Cari NIS, nama santri, wali, atau jenis tagihan..."
-                className="w-full rounded-lg border border-slate-200 bg-slate-50/70 py-2 pl-9 pr-3 text-xs text-slate-900 focus:border-emerald-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="luxury-input py-2 pl-9 pr-3 text-xs"
               />
             </div>
 
             <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5">
-              <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 rounded-lg bg-slate-100 p-1 w-full sm:w-auto dark:bg-slate-800">
+              <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 rounded-xl border border-[#E5DCCB] bg-[#F2ECE0] p-1 w-full sm:w-auto dark:border-[#C6A66B]/20 dark:bg-[#0B261F]">
                 {(
                   [
                     { id: 'semua', label: 'Semua' },
@@ -495,10 +500,10 @@ export function TunggakanPage() {
                       setFilter(tab.id);
                       setPage(1);
                     }}
-                    className={`rounded-md px-2.5 sm:px-3 py-1.5 text-center text-xs font-medium transition-colors ${
+                    className={`rounded-lg px-2.5 sm:px-3 py-1.5 text-center text-xs font-bold transition-colors ${
                       filter === tab.id
-                        ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
-                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                        ? 'bg-[#123D32] text-[#FFFDF8] shadow-xs dark:bg-[#194B3C] dark:text-[#C6A66B]'
+                        : 'text-[#5A5C52] hover:text-[#123D32] dark:text-[#C9C2B0] dark:hover:text-[#FFFDF8]'
                     }`}
                   >
                     {tab.label}
@@ -510,7 +515,7 @@ export function TunggakanPage() {
                 <button
                   type="button"
                   onClick={toggleSelectAllUnpaid}
-                  className="self-start sm:self-center text-xs font-medium text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 whitespace-nowrap"
+                  className="self-start sm:self-center text-xs font-bold text-[#123D32] hover:underline dark:text-[#C6A66B] whitespace-nowrap"
                 >
                   {selectedIds.length === unpaidIds.length
                     ? 'Batalkan pilihan'
@@ -523,7 +528,7 @@ export function TunggakanPage() {
           {actionError && (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300"
+              className="flex items-start gap-2 rounded-xl border border-[#762F3B]/45 bg-[#FFFDF8] px-3.5 py-2.5 text-xs text-[#762F3B] dark:bg-[#2A1418] dark:text-[#E89AA6]"
             >
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{actionError}</span>
@@ -532,14 +537,11 @@ export function TunggakanPage() {
         </div>
 
         {/* Mobile Card View (< md) */}
-        <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+        <div className="md:hidden divide-y divide-[#E5DCCB]/70 dark:divide-[#C6A66B]/15">
           {loading ? (
-            <div className="p-4 space-y-3 animate-pulse">
+            <div className="p-4 space-y-3">
               {[1, 2, 3].map((i) => (
-                <div
-                  key={i}
-                  className="h-28 rounded-lg bg-slate-100 dark:bg-slate-800"
-                />
+                <div key={i} className="luxury-skeleton h-28 rounded-xl" />
               ))}
             </div>
           ) : paginated.length === 0 ? (
@@ -563,7 +565,7 @@ export function TunggakanPage() {
                         checked={checked}
                         onChange={() => toggleSelect(t.id)}
                         aria-label={`Pilih tunggakan ${t.nama_santri}`}
-                        className="mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-emerald-700 focus:ring-emerald-600"
+                        className="mt-1 h-4 w-4 shrink-0 rounded border-[#C6A66B] accent-[#123D32]"
                       />
                     )}
                     <div className="min-w-0 flex-1">
@@ -572,48 +574,46 @@ export function TunggakanPage() {
                           <button
                             type="button"
                             onClick={() => openSantriDetail(t.santri_id)}
-                            className="text-left text-sm font-semibold text-slate-900 hover:text-emerald-700 dark:text-slate-100 dark:hover:text-emerald-400"
+                            className="text-left text-sm font-bold text-[#252822] hover:text-[#123D32] dark:text-[#FFFDF8] dark:hover:text-[#C6A66B]"
                           >
                             {t.nama_santri}
                           </button>
-                          <p className="text-xs text-slate-500 dark:text-slate-400 break-words">
-                            <span className="font-mono tabular-nums">
-                              {t.nomor_induk}
-                            </span>
+                          <p className="text-xs text-[#5A5C52] dark:text-[#C9C2B0] break-words">
+                            <span className="tabular-nums">{t.nomor_induk}</span>
                             {' · '}
                             <span>{t.nama_wali ?? '-'}</span>
                           </p>
                         </div>
                         <div className="text-right shrink-0">
                           <p
-                            className={`font-mono text-sm font-bold tabular-nums ${
+                            className={`text-sm font-bold tabular-nums ${
                               t.status_lunas === 'lunas' || sisa === 0
-                                ? 'text-emerald-700 dark:text-emerald-400'
-                                : 'text-slate-900 dark:text-slate-100'
+                                ? 'text-[#123D32] dark:text-[#C6A66B]'
+                                : 'text-[#762F3B] dark:text-[#E89AA6]'
                             }`}
                           >
                             {t.status_lunas === 'lunas' || sisa === 0
                               ? 'Lunas'
                               : formatRupiah(sisa)}
                           </p>
-                          <p className="font-mono text-[11px] text-slate-400 tabular-nums">
+                          <p className="text-[11px] text-[#5A5C52] tabular-nums dark:text-[#C9C2B0]">
                             dari {formatRupiah(Number(t.nominal_tagihan))}
                           </p>
                         </div>
                       </div>
 
-                      <div className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-xs dark:bg-slate-800/50">
-                        <p className="font-medium text-slate-800 dark:text-slate-200">
+                      <div className="luxury-surface-soft mt-2 rounded-xl px-3 py-2 text-xs">
+                        <p className="font-bold text-[#252822] dark:text-[#FFFDF8]">
                           {t.jenis_tagihan}
                         </p>
-                        <p className="text-slate-500 dark:text-slate-400">
+                        <p className="text-[#5A5C52] dark:text-[#C9C2B0]">
                           {t.keterangan}
                         </p>
                         <p
                           className={`mt-1 tabular-nums ${
                             overdue
-                              ? 'text-rose-700 font-medium dark:text-rose-400'
-                              : 'text-slate-500 dark:text-slate-400'
+                              ? 'text-[#762F3B] font-bold dark:text-[#E89AA6]'
+                              : 'text-[#5A5C52] dark:text-[#C9C2B0]'
                           }`}
                         >
                           Batas: {formatTanggalIndonesia(t.batas_pembayaran)}
@@ -624,19 +624,19 @@ export function TunggakanPage() {
                       <div className="mt-2.5 flex items-center justify-between gap-2">
                         <div className="min-w-0">
                           {t.status_pengiriman === 'terkirim' && (
-                            <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                            <span className="inline-flex items-center gap-1 text-xs font-bold text-[#123D32] dark:text-[#C6A66B]">
                               <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                               <span className="truncate">Terkirim</span>
                             </span>
                           )}
                           {t.status_pengiriman === 'belum_dikirim' && (
-                            <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 dark:text-slate-400">
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#5A5C52] dark:text-[#C9C2B0]">
                               <Clock className="h-3.5 w-3.5 shrink-0" />
                               <span>Belum Dikirim</span>
                             </span>
                           )}
                           {t.status_pengiriman === 'gagal_kontak' && (
-                            <span className="inline-flex items-center gap-1 text-xs font-medium text-rose-700 dark:text-rose-400">
+                            <span className="inline-flex items-center gap-1 text-xs font-bold text-[#762F3B] dark:text-[#E89AA6]">
                               <XCircle className="h-3.5 w-3.5 shrink-0" />
                               <span>Gagal Kontak</span>
                             </span>
@@ -645,9 +645,9 @@ export function TunggakanPage() {
                         <button
                           type="button"
                           onClick={() => setSelectedTunggakan(t)}
-                          className="inline-flex shrink-0 items-center gap-1 rounded-md border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                          className="luxury-btn-outline inline-flex shrink-0 items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold"
                         >
-                          <Eye className="h-3.5 w-3.5" />
+                          <Eye className="h-3.5 w-3.5 text-[#C6A66B]" />
                           <span>Detail</span>
                         </button>
                       </div>
@@ -662,18 +662,18 @@ export function TunggakanPage() {
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-400">
-                <th className="w-10 px-5 py-3">
+              <tr className="border-b border-[#E5DCCB] bg-[#F2ECE0]/80 text-[11px] font-bold uppercase tracking-wider text-[#123D32] dark:border-[#C6A66B]/20 dark:bg-[#0B261F] dark:text-[#C6A66B]">
+                <th className="w-10 px-5 py-3.5">
                   <span className="sr-only">Pilih</span>
                 </th>
-                <th className="px-4 py-3">Santri &amp; Wali</th>
-                <th className="px-4 py-3">Tagihan &amp; Batas Bayar</th>
-                <th className="px-4 py-3 text-right">Sisa Tunggakan</th>
-                <th className="px-4 py-3">Status Pengiriman</th>
-                <th className="px-5 py-3 text-right">Aksi</th>
+                <th className="px-4 py-3.5">Santri &amp; Wali</th>
+                <th className="px-4 py-3.5">Tagihan &amp; Batas Bayar</th>
+                <th className="px-4 py-3.5 text-right">Sisa Tunggakan</th>
+                <th className="px-4 py-3.5">Status Pengiriman</th>
+                <th className="px-5 py-3.5 text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            <tbody className="divide-y divide-[#E5DCCB]/70 dark:divide-[#C6A66B]/15">
               {loading ? (
                 <TableRowsSkeleton rows={5} columns={6} />
               ) : paginated.length === 0 ? (
@@ -695,76 +695,74 @@ export function TunggakanPage() {
                   return (
                     <tr
                       key={t.id}
-                      className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
+                      className="hover:bg-[#F2ECE0]/45 transition-colors dark:hover:bg-[#16473A]/35"
                     >
-                      <td className="px-5 py-3">
+                      <td className="px-5 py-3.5">
                         {t.status_lunas !== 'lunas' && sisa > 0 && (
                           <input
                             type="checkbox"
                             checked={checked}
                             onChange={() => toggleSelect(t.id)}
                             aria-label={`Pilih tunggakan ${t.nama_santri}`}
-                            className="h-4 w-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-600"
+                            className="h-4 w-4 rounded border-[#C6A66B] accent-[#123D32]"
                           />
                         )}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3.5">
                         <button
                           type="button"
                           onClick={() => openSantriDetail(t.santri_id)}
-                          className="text-left font-medium text-slate-900 hover:text-emerald-700 hover:underline dark:text-slate-100 dark:hover:text-emerald-400"
+                          className="text-left font-bold text-[#252822] hover:text-[#123D32] hover:underline dark:text-[#FFFDF8] dark:hover:text-[#C6A66B]"
                         >
                           {t.nama_santri}
                         </button>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
-                          <span className="font-mono tabular-nums">
-                            {t.nomor_induk}
-                          </span>
+                        <p className="text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+                          <span className="tabular-nums">{t.nomor_induk}</span>
                           {' · '}
                           <span>{t.nama_wali ?? '-'}</span>
                           {' · '}
-                          <span className="font-mono tabular-nums">
+                          <span className="tabular-nums">
                             {t.no_wa_wali ?? '-'}
                           </span>
                         </p>
                       </td>
-                      <td className="px-4 py-3">
-                        <p className="text-slate-800 dark:text-slate-200">
+                      <td className="px-4 py-3.5">
+                        <p className="font-semibold text-[#252822] dark:text-[#FFFDF8]">
                           {t.jenis_tagihan}
                         </p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                        <p className="text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
                           {t.keterangan}
                         </p>
                         <p
                           className={`text-xs tabular-nums ${
                             overdue
-                              ? 'text-rose-700 font-medium dark:text-rose-400'
-                              : 'text-slate-500 dark:text-slate-400'
+                              ? 'text-[#762F3B] font-bold dark:text-[#E89AA6]'
+                              : 'text-[#5A5C52] dark:text-[#C9C2B0]'
                           }`}
                         >
                           Batas: {formatTanggalIndonesia(t.batas_pembayaran)}
                           {overdue && ' (Terlewat)'}
                         </p>
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-4 py-3.5 text-right">
                         <p
-                          className={`font-mono font-semibold tabular-nums ${
+                          className={`font-bold tabular-nums ${
                             t.status_lunas === 'lunas' || sisa === 0
-                              ? 'text-emerald-700 dark:text-emerald-400'
-                              : 'text-slate-900 dark:text-slate-100'
+                              ? 'text-[#123D32] dark:text-[#C6A66B]'
+                              : 'text-[#762F3B] dark:text-[#E89AA6]'
                           }`}
                         >
                           {t.status_lunas === 'lunas' || sisa === 0
                             ? 'Lunas'
                             : formatRupiah(sisa)}
                         </p>
-                        <p className="font-mono text-xs text-slate-400 tabular-nums">
+                        <p className="text-xs text-[#5A5C52] tabular-nums dark:text-[#C9C2B0]">
                           dari {formatRupiah(Number(t.nominal_tagihan))}
                         </p>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3.5">
                         {t.status_pengiriman === 'terkirim' && (
-                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#123D32] dark:text-[#C6A66B]">
                             <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                             <span>
                               Terkirim
@@ -775,25 +773,25 @@ export function TunggakanPage() {
                           </span>
                         )}
                         {t.status_pengiriman === 'belum_dikirim' && (
-                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-400">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5A5C52] dark:text-[#C9C2B0]">
                             <Clock className="h-3.5 w-3.5 shrink-0" />
                             <span>Belum Dikirim</span>
                           </span>
                         )}
                         {t.status_pengiriman === 'gagal_kontak' && (
-                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-700 dark:text-rose-400">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#762F3B] dark:text-[#E89AA6]">
                             <XCircle className="h-3.5 w-3.5 shrink-0" />
                             <span>Gagal Kontak (Perbaiki WA)</span>
                           </span>
                         )}
                       </td>
-                      <td className="px-5 py-3 text-right whitespace-nowrap">
+                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => setSelectedTunggakan(t)}
-                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                          className="luxury-btn-outline inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold"
                         >
-                          <Eye className="h-3.5 w-3.5" />
+                          <Eye className="h-3.5 w-3.5 text-[#C6A66B]" />
                           <span>Detail</span>
                         </button>
                       </td>
@@ -812,11 +810,11 @@ export function TunggakanPage() {
           onPageChange={setPage}
         />
 
-        <div className="border-t border-slate-200 bg-slate-50/70 px-4 sm:px-5 py-3 rounded-b-xl flex items-start sm:items-center gap-2 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
-          <AlertTriangle className="mt-0.5 sm:mt-0 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" />
+        <div className="border-t border-[#E5DCCB] bg-[#F2ECE0]/70 px-4 sm:px-5 py-3 flex items-start sm:items-center gap-2 text-xs text-[#5A5C52] dark:border-[#C6A66B]/20 dark:bg-[#0B261F]/70 dark:text-[#C9C2B0]">
+          <AlertTriangle className="mt-0.5 sm:mt-0 h-4 w-4 shrink-0 text-[#C6A66B]" />
           <span>
             Kontak wali yang tidak valid ditandai{' '}
-            <strong className="font-medium text-slate-800 dark:text-slate-200">
+            <strong className="font-bold text-[#252822] dark:text-[#FFFDF8]">
               Gagal Kontak
             </strong>{' '}
             agar staf dapat memperbaikinya di menu Data Santri.
@@ -825,20 +823,23 @@ export function TunggakanPage() {
       </section>
 
       {/* Ringkasan Log Pengiriman Terakhir */}
-      <section className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-        <div className="border-b border-slate-200 px-4 sm:px-5 py-4 dark:border-slate-800">
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+      <section className="luxury-card min-w-0 overflow-hidden rounded-2xl">
+        <div className="border-b border-[#E5DCCB] px-4 sm:px-6 py-4 dark:border-[#C6A66B]/20">
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#C6A66B]">
+            Catatan Notifikasi
+          </p>
+          <h3 className="mt-0.5 text-base font-bold text-[#123D32] dark:text-[#FFFDF8]">
             Log Pengiriman Informasi Terbaru
           </h3>
-          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
             Menampilkan catatan pengiriman informasi tunggakan dan pengingat jatuh tempo terakhir.
           </p>
         </div>
 
         {/* Mobile Log Cards (< md) */}
-        <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+        <div className="md:hidden divide-y divide-[#E5DCCB]/70 dark:divide-[#C6A66B]/15">
           {daftarLogs.length === 0 ? (
-            <p className="px-4 py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+            <p className="px-4 py-6 text-center text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
               Belum ada riwayat pengiriman informasi tunggakan.
             </p>
           ) : (
@@ -846,13 +847,13 @@ export function TunggakanPage() {
               <div key={log.id} className="p-4 space-y-1.5 text-xs">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="font-medium text-slate-900 dark:text-slate-100">
+                    <p className="font-bold text-[#252822] dark:text-[#FFFDF8]">
                       {log.nama_santri}{' '}
-                      <span className="font-mono text-slate-500 dark:text-slate-400">
+                      <span className="tabular-nums font-normal text-[#5A5C52] dark:text-[#C9C2B0]">
                         ({log.nomor_induk})
                       </span>
                     </p>
-                    <p className="text-slate-500 dark:text-slate-400">
+                    <p className="text-[#5A5C52] dark:text-[#C9C2B0]">
                       {log.jenis_tagihan} ·{' '}
                       {log.tipe_pesan === 'pengingat_otomatis'
                         ? 'Pengingat Jatuh Tempo'
@@ -860,23 +861,23 @@ export function TunggakanPage() {
                     </p>
                   </div>
                   {log.status_kirim === 'terkirim' ? (
-                    <span className="shrink-0 font-medium text-emerald-700 dark:text-emerald-400">
+                    <span className="shrink-0 font-bold text-[#123D32] dark:text-[#C6A66B]">
                       Terkirim
                     </span>
                   ) : (
-                    <span className="shrink-0 font-medium text-rose-700 dark:text-rose-400">
+                    <span className="shrink-0 font-bold text-[#762F3B] dark:text-[#E89AA6]">
                       Gagal
                     </span>
                   )}
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 text-slate-500 dark:text-slate-400">
-                  <span className="font-mono tabular-nums">{log.no_wa_tujuan}</span>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[#5A5C52] dark:text-[#C9C2B0]">
+                  <span className="tabular-nums">{log.no_wa_tujuan}</span>
                   <span className="tabular-nums">
                     {formatTanggalIndonesia(log.dikirim_pada)}
                   </span>
                 </div>
                 {log.catatan_error && (
-                  <p className="text-rose-600 dark:text-rose-400">
+                  <p className="text-[#762F3B] dark:text-[#E89AA6]">
                     {log.catatan_error}
                   </p>
                 )}
@@ -888,19 +889,19 @@ export function TunggakanPage() {
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 font-medium text-slate-500 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-400">
-                <th className="px-5 py-3">Waktu Kirim</th>
-                <th className="px-4 py-3">Santri &amp; Tagihan</th>
-                <th className="px-4 py-3">Tujuan WA &amp; Tipe</th>
-                <th className="px-5 py-3">Status</th>
+              <tr className="border-b border-[#E5DCCB] bg-[#F2ECE0]/80 text-[11px] font-bold uppercase tracking-wider text-[#123D32] dark:border-[#C6A66B]/20 dark:bg-[#0B261F] dark:text-[#C6A66B]">
+                <th className="px-5 py-3.5">Waktu Kirim</th>
+                <th className="px-4 py-3.5">Santri &amp; Tagihan</th>
+                <th className="px-4 py-3.5">Tujuan WA &amp; Tipe</th>
+                <th className="px-5 py-3.5">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            <tbody className="divide-y divide-[#E5DCCB]/70 dark:divide-[#C6A66B]/15">
               {daftarLogs.length === 0 ? (
                 <tr>
                   <td
                     colSpan={4}
-                    className="px-5 py-6 text-center text-slate-500 dark:text-slate-400"
+                    className="px-5 py-6 text-center text-[#5A5C52] dark:text-[#C9C2B0]"
                   >
                     Belum ada riwayat pengiriman informasi tunggakan.
                   </td>
@@ -909,44 +910,44 @@ export function TunggakanPage() {
                 daftarLogs.slice(0, 6).map((log) => (
                   <tr
                     key={log.id}
-                    className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
+                    className="hover:bg-[#F2ECE0]/45 transition-colors dark:hover:bg-[#16473A]/35"
                   >
-                    <td className="px-5 py-3 text-slate-600 tabular-nums whitespace-nowrap dark:text-slate-400">
+                    <td className="px-5 py-3.5 text-[#5A5C52] tabular-nums whitespace-nowrap dark:text-[#C9C2B0]">
                       {formatTanggalIndonesia(log.dikirim_pada)}
                     </td>
-                    <td className="px-4 py-3">
-                      <p className="font-medium text-slate-900 dark:text-slate-100">
+                    <td className="px-4 py-3.5">
+                      <p className="font-bold text-[#252822] dark:text-[#FFFDF8]">
                         {log.nama_santri}{' '}
-                        <span className="font-mono text-slate-500 dark:text-slate-400">
+                        <span className="tabular-nums font-normal text-[#5A5C52] dark:text-[#C9C2B0]">
                           ({log.nomor_induk})
                         </span>
                       </p>
-                      <p className="text-slate-500 dark:text-slate-400">
+                      <p className="text-[#5A5C52] dark:text-[#C9C2B0]">
                         {log.jenis_tagihan}
                       </p>
                     </td>
-                    <td className="px-4 py-3">
-                      <p className="font-mono text-slate-800 dark:text-slate-200">
+                    <td className="px-4 py-3.5">
+                      <p className="tabular-nums font-semibold text-[#252822] dark:text-[#FFFDF8]">
                         {log.no_wa_tujuan}
                       </p>
-                      <p className="text-slate-500 dark:text-slate-400">
+                      <p className="text-[#5A5C52] dark:text-[#C9C2B0]">
                         {log.tipe_pesan === 'pengingat_otomatis'
                           ? 'Pengingat Jatuh Tempo'
                           : 'Informasi Bulanan'}
                       </p>
                     </td>
-                    <td className="px-5 py-3">
+                    <td className="px-5 py-3.5">
                       {log.status_kirim === 'terkirim' ? (
-                        <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                        <span className="font-bold text-[#123D32] dark:text-[#C6A66B]">
                           Terkirim
                         </span>
                       ) : (
                         <div>
-                          <span className="font-medium text-rose-700 dark:text-rose-400">
+                          <span className="font-bold text-[#762F3B] dark:text-[#E89AA6]">
                             Gagal
                           </span>
                           {log.catatan_error && (
-                            <p className="text-slate-500 dark:text-slate-400">
+                            <p className="text-[#5A5C52] dark:text-[#C9C2B0]">
                               {log.catatan_error}
                             </p>
                           )}
@@ -972,157 +973,168 @@ export function TunggakanPage() {
         }
         variant="modal"
       >
-        {selectedTunggakan && (() => {
-          const total = Number(selectedTunggakan.nominal_tagihan);
-          const sisa = Number(selectedTunggakan.sisa_nominal);
-          const terbayar = Math.max(0, total - sisa);
-          const pct = total > 0 ? Math.min(100, Math.round((terbayar / total) * 100)) : 0;
-          const relatedLog = daftarLogs.find(
-            (l) => l.tunggakan_id === selectedTunggakan.id
-          );
+        {selectedTunggakan &&
+          (() => {
+            const total = Number(selectedTunggakan.nominal_tagihan);
+            const sisa = Number(selectedTunggakan.sisa_nominal);
+            const terbayar = Math.max(0, total - sisa);
+            const pct =
+              total > 0 ? Math.min(100, Math.round((terbayar / total) * 100)) : 0;
+            const relatedLog = daftarLogs.find(
+              (l) => l.tunggakan_id === selectedTunggakan.id
+            );
 
-          return (
-            <div className="space-y-4 text-xs">
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2 dark:border-slate-800 dark:bg-slate-800/50">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                      {selectedTunggakan.jenis_tagihan}
-                    </p>
-                    <p className="mt-0.5 text-slate-600 dark:text-slate-300">
-                      {selectedTunggakan.keterangan}
-                    </p>
-                  </div>
-                  <span
-                    className={`rounded-md px-2 py-1 font-medium whitespace-nowrap ${
-                      sisa <= 0
-                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+            return (
+              <div className="space-y-4 text-xs">
+                <div className="luxury-surface-soft rounded-xl p-4 space-y-2.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-bold text-[#123D32] dark:text-[#FFFDF8]">
+                        {selectedTunggakan.jenis_tagihan}
+                      </p>
+                      <p className="mt-0.5 text-[#5A5C52] dark:text-[#C9C2B0]">
+                        {selectedTunggakan.keterangan}
+                      </p>
+                    </div>
+                    <span
+                      className={`rounded-md px-2 py-1 font-bold whitespace-nowrap ${
+                        sisa <= 0
+                          ? 'border border-[#194B3C]/25 bg-[#194B3C]/10 text-[#123D32] dark:bg-[#194B3C]/60 dark:text-[#C6A66B]'
+                          : isPastDueDate(selectedTunggakan)
+                            ? 'border border-[#762F3B]/35 bg-[#762F3B]/10 text-[#762F3B] dark:bg-[#762F3B]/25 dark:text-[#E89AA6]'
+                            : 'border border-[#C6A66B]/45 bg-[#C6A66B]/18 text-[#8C6D32] dark:text-[#C6A66B]'
+                      }`}
+                    >
+                      {sisa <= 0
+                        ? 'Lunas'
                         : isPastDueDate(selectedTunggakan)
-                          ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
-                          : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                    }`}
-                  >
-                    {sisa <= 0
-                      ? 'Lunas'
-                      : isPastDueDate(selectedTunggakan)
-                        ? 'Lewat Batas'
-                        : selectedTunggakan.status_lunas === 'sebagian'
-                          ? 'Sebagian'
-                          : 'Belum Lunas'}
-                  </span>
-                </div>
-
-                <div className="pt-2">
-                  <div className="flex justify-between text-[11px] text-slate-500 mb-1 dark:text-slate-400">
-                    <span>Progres Pembayaran</span>
-                    <span className="font-mono tabular-nums">{pct}%</span>
-                  </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
-                    <div
-                      style={{ width: `${pct}%` }}
-                      className="h-full rounded-full bg-emerald-600 transition-all"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <dl className="grid grid-cols-1 gap-2 rounded-xl border border-slate-200 p-4 sm:grid-cols-2 dark:border-slate-800">
-                <div>
-                  <dt className="text-slate-500 dark:text-slate-400">
-                    Total Tagihan
-                  </dt>
-                  <dd className="mt-0.5 font-mono text-sm font-semibold text-slate-900 tabular-nums dark:text-slate-100">
-                    {formatRupiah(total)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-slate-500 dark:text-slate-400">
-                    Sisa Belum Lunas
-                  </dt>
-                  <dd className="mt-0.5 font-mono text-sm font-semibold text-amber-700 tabular-nums dark:text-amber-400">
-                    {formatRupiah(sisa)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-slate-500 dark:text-slate-400">
-                    Batas Pembayaran
-                  </dt>
-                  <dd className="mt-0.5 font-medium text-slate-900 tabular-nums dark:text-slate-100">
-                    {formatTanggalIndonesia(selectedTunggakan.batas_pembayaran)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-slate-500 dark:text-slate-400">
-                    Wali &amp; Nomor WA
-                  </dt>
-                  <dd className="mt-0.5 font-medium text-slate-900 dark:text-slate-100">
-                    {selectedTunggakan.nama_wali ?? '-'} (
-                    <span className="font-mono">
-                      {selectedTunggakan.no_wa_wali ?? '-'}
+                          ? 'Lewat Batas'
+                          : selectedTunggakan.status_lunas === 'sebagian'
+                            ? 'Sebagian'
+                            : 'Belum Lunas'}
                     </span>
-                    )
-                  </dd>
-                </div>
-              </dl>
+                  </div>
 
-              {relatedLog && (
-                <div className="rounded-xl border border-slate-200 p-3.5 dark:border-slate-800">
-                  <p className="font-semibold text-slate-900 dark:text-slate-100">
-                    Catatan Pengiriman WA Terakhir (
-                    {formatTanggalIndonesia(relatedLog.dikirim_pada)})
-                  </p>
-                  <p className="mt-1 text-slate-600 leading-relaxed dark:text-slate-300">
-                    {relatedLog.isi_pesan}
-                  </p>
-                  {relatedLog.catatan_error && (
-                    <p className="mt-1 text-rose-600 font-medium dark:text-rose-400">
-                      Catatan: {relatedLog.catatan_error}
+                  <div className="pt-1">
+                    <div className="flex justify-between text-[11px] font-semibold text-[#5A5C52] mb-1.5 dark:text-[#C9C2B0]">
+                      <span>Progres Pembayaran</span>
+                      <span className="tabular-nums font-bold text-[#123D32] dark:text-[#C6A66B]">
+                        {pct}%
+                      </span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-[#E5DCCB] dark:bg-[#0B261F]">
+                      <motion.div
+                        initial={shouldReduceMotion ? false : { width: 0 }}
+                        animate={{ width: `${pct}%` }}
+                        transition={{
+                          duration: shouldReduceMotion ? 0 : 0.6,
+                          ease: [0.22, 1, 0.36, 1],
+                        }}
+                        className="h-full rounded-full bg-gradient-to-r from-[#123D32] via-[#194B3C] to-[#C6A66B]"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <dl className="luxury-card grid grid-cols-1 gap-3 rounded-xl p-4 sm:grid-cols-2">
+                  <div>
+                    <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">
+                      Total Tagihan
+                    </dt>
+                    <dd className="mt-0.5 text-sm font-bold text-[#252822] tabular-nums dark:text-[#FFFDF8]">
+                      {formatRupiah(total)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">
+                      Sisa Belum Lunas
+                    </dt>
+                    <dd className="mt-0.5 text-sm font-bold text-[#762F3B] tabular-nums dark:text-[#E89AA6]">
+                      {formatRupiah(sisa)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">
+                      Batas Pembayaran
+                    </dt>
+                    <dd className="mt-0.5 font-semibold text-[#252822] tabular-nums dark:text-[#FFFDF8]">
+                      {formatTanggalIndonesia(
+                        selectedTunggakan.batas_pembayaran
+                      )}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">
+                      Wali &amp; Nomor WA
+                    </dt>
+                    <dd className="mt-0.5 font-semibold text-[#252822] dark:text-[#FFFDF8]">
+                      {selectedTunggakan.nama_wali ?? '-'} (
+                      <span className="tabular-nums">
+                        {selectedTunggakan.no_wa_wali ?? '-'}
+                      </span>
+                      )
+                    </dd>
+                  </div>
+                </dl>
+
+                {relatedLog && (
+                  <div className="luxury-surface-soft rounded-xl p-3.5">
+                    <p className="font-bold text-[#123D32] dark:text-[#FFFDF8]">
+                      Catatan Pengiriman WA Terakhir (
+                      {formatTanggalIndonesia(relatedLog.dikirim_pada)})
                     </p>
-                  )}
-                </div>
-              )}
+                    <p className="mt-1 text-[#5A5C52] leading-relaxed dark:text-[#C9C2B0]">
+                      {relatedLog.isi_pesan}
+                    </p>
+                    {relatedLog.catatan_error && (
+                      <p className="mt-1 text-[#762F3B] font-bold dark:text-[#E89AA6]">
+                        Catatan: {relatedLog.catatan_error}
+                      </p>
+                    )}
+                  </div>
+                )}
 
-              <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setSelectedTunggakan(null)}
-                  className="rounded-lg border border-slate-200 px-3.5 py-2 font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                >
-                  Tutup
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const id = selectedTunggakan.santri_id;
-                    setSelectedTunggakan(null);
-                    openSantriDetail(id);
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3.5 py-2 font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-                >
-                  <User className="h-3.5 w-3.5" />
-                  <span>Profil Santri</span>
-                </button>
-                {sisa > 0 && (
+                <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedTunggakan(null)}
+                    className="luxury-btn-outline rounded-xl px-3.5 py-2 font-semibold"
+                  >
+                    Tutup
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
-                      const t = selectedTunggakan;
+                      const id = selectedTunggakan.santri_id;
                       setSelectedTunggakan(null);
-                      navigateWithIntent('pembayaran', {
-                        santriId: t.santri_id,
-                        tunggakanId: t.id,
-                      });
+                      openSantriDetail(id);
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-2 font-medium text-white hover:bg-emerald-800"
+                    className="luxury-btn-outline inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-semibold"
                   >
-                    <CreditCard className="h-3.5 w-3.5" />
-                    <span>Catat Pembayaran Tagihan Ini</span>
+                    <User className="h-3.5 w-3.5 text-[#C6A66B]" />
+                    <span>Profil Santri</span>
                   </button>
-                )}
+                  {sisa > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const t = selectedTunggakan;
+                        setSelectedTunggakan(null);
+                        navigateWithIntent('pembayaran', {
+                          santriId: t.santri_id,
+                          tunggakanId: t.id,
+                        });
+                      }}
+                      className="luxury-btn-emerald inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold"
+                    >
+                      <CreditCard className="h-3.5 w-3.5" />
+                      <span>Catat Pembayaran Tagihan Ini</span>
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          );
-        })()}
+            );
+          })()}
       </ModalDrawer>
     </div>
   );

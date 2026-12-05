@@ -1,47 +1,135 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
+  ArrowRight,
+  ArrowUpRight,
   BarChart3,
   BellRing,
   BookOpen,
+  Building2,
+  CalendarDays,
+  Database,
+  FileText,
   History,
   Megaphone,
+  Plus,
   ReceiptText,
-  Settings,
+  RefreshCw,
+  Search,
   ShieldCheck,
+  User,
   UserCheck,
   Users,
   Wallet,
 } from 'lucide-react';
+import { Badge } from '../../components/ui/badge';
+import { Button } from '../../components/ui/button';
 import {
-  DashboardIconGrid,
-  type DashboardMenuTile,
-} from '../../components/ui/DashboardIconGrid';
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '../../components/ui/card';
+import { CountUpNumber } from '../../components/ui/CountUpNumber';
+import {
+  DashboardIconNav,
+  type DashboardIconNavItem,
+} from '../../components/ui/DashboardIconNav';
+import { Input } from '../../components/ui/input';
 import { KpiGridSkeleton } from '../../components/ui/LoadingSkeleton';
+import {
+  MonthlyPaymentsChart,
+  SantriStatsChart,
+  SavingsGrowthChart,
+} from '../../components/ui/LuxuryCharts';
 import { PondokPhoto } from '../../components/ui/PondokPhoto';
-import { SipondokLogo } from '../../components/ui/SipondokLogo';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '../../components/ui/table';
+import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { PONDOK_MEDIA } from '../../constants/pondokMedia';
 import { useSipondokData } from '../../context/SipondokDataContext';
-import type { AdminDashboardStats, AdminRoute } from '../../types/sipondok';
-import { formatRupiah } from '../../utils/sipondokLogic';
+import type {
+  AdminDashboardStats,
+  AdminRoute,
+  PembayaranRow,
+  SantriRow,
+  TabunganTxRow,
+  TunggakanRow,
+} from '../../types/sipondok';
+import {
+  buildAdminActivityTimeline,
+  buildMonthlyPaymentArrearsSeries,
+  buildMonthlySavingsSeries,
+  buildSantriDistribution,
+  formatTanggalIndonesia,
+} from '../../utils/sipondokLogic';
 
 interface AdminDashboardPageProps {
   onNavigate: (route: AdminRoute) => void;
 }
 
+type ActivityFilter = 'semua' | 'pembayaran' | 'tunggakan' | 'tabungan';
+
+function getGreetingByHour(): string {
+  const hour = new Date().getHours();
+  if (hour >= 4 && hour < 11) return 'Selamat Pagi';
+  if (hour >= 11 && hour < 15) return 'Selamat Siang';
+  if (hour >= 15 && hour < 18) return 'Selamat Sore';
+  return 'Selamat Malam';
+}
+
 export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
-  const { user, getDashboard } = useSipondokData();
+  const {
+    user,
+    getDashboard,
+    listSantri,
+    listPembayaran,
+    listTunggakan,
+    listAllTabunganTx,
+    pengumumanList,
+    openSantriDetail,
+  } = useSipondokData();
 
   const [stats, setStats] = useState<AdminDashboardStats | null>(null);
+  const [santriList, setSantriList] = useState<SantriRow[]>([]);
+  const [pembayaranList, setPembayaranList] = useState<PembayaranRow[]>([]);
+  const [tunggakanList, setTunggakanList] = useState<TunggakanRow[]>([]);
+  const [tabunganTxList, setTabunganTxList] = useState<TabunganTxRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  async function loadDashboard() {
-    setLoading(true);
+  const [periodRange, setPeriodRange] = useState<'3m' | '6m'>('6m');
+  const [activityFilter, setActivityFilter] = useState<ActivityFilter>('semua');
+  const [activitySearch, setActivitySearch] = useState('');
+
+  async function loadDashboard(silent = false) {
+    if (silent) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
     setErrorMsg('');
     try {
-      const res = await getDashboard();
-      setStats(res.stats);
+      const [dashRes, santriRows, bayarRows, tagihanRows, tabTxRows] =
+        await Promise.all([
+          getDashboard(),
+          listSantri('', ''),
+          listPembayaran(''),
+          listTunggakan(''),
+          listAllTabunganTx(300).catch(() => [] as TabunganTxRow[]),
+        ]);
+      setStats(dashRes.stats);
+      setSantriList(santriRows);
+      setPembayaranList(bayarRows);
+      setTunggakanList(tagihanRows);
+      setTabunganTxList(tabTxRows);
     } catch (err) {
       setErrorMsg(
         err instanceof Error
@@ -50,6 +138,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
       );
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }
 
@@ -57,13 +146,166 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
     void loadDashboard();
   }, []);
 
+  const monthlyPaymentsData = useMemo(
+    () => buildMonthlyPaymentArrearsSeries(pembayaranList, tunggakanList, 6),
+    [pembayaranList, tunggakanList]
+  );
+
+  const savingsGrowthData = useMemo(
+    () =>
+      buildMonthlySavingsSeries(
+        tabunganTxList,
+        stats?.total_saldo_tabungan ?? 0,
+        6
+      ),
+    [tabunganTxList, stats?.total_saldo_tabungan]
+  );
+
+  const santriDistribution = useMemo(
+    () => buildSantriDistribution(santriList),
+    [santriList]
+  );
+
+  const activityTimeline = useMemo(
+    () =>
+      buildAdminActivityTimeline({
+        pembayaran: pembayaranList,
+        tunggakan: tunggakanList,
+        tabungan: tabunganTxList,
+        pengumuman: pengumumanList,
+      }),
+    [pembayaranList, tunggakanList, tabunganTxList, pengumumanList]
+  );
+
+  const filteredActivities = useMemo(() => {
+    const q = activitySearch.trim().toLowerCase();
+    return activityTimeline.filter((entry) => {
+      if (activityFilter !== 'semua' && entry.kind !== activityFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        entry.title.toLowerCase().includes(q) ||
+        entry.subtitle.toLowerCase().includes(q) ||
+        (entry.amountLabel ?? '').toLowerCase().includes(q)
+      );
+    });
+  }, [activityTimeline, activityFilter, activitySearch]);
+
+  const paymentChannels = useMemo(() => {
+    let tunai = 0;
+    let vaBsi = 0;
+    for (const p of pembayaranList) {
+      if (p.status_verifikasi === 'ditolak') continue;
+      if (p.metode_pembayaran === 'Virtual Account BSI') {
+        vaBsi += 1;
+      } else {
+        tunai += 1;
+      }
+    }
+    return { tunai, vaBsi };
+  }, [pembayaranList]);
+
   const firstName = user?.nama_lengkap ?? 'Admin';
+  const latestAnnouncement = pengumumanList[0] ?? null;
+
+  const adminIconMenus = useMemo<DashboardIconNavItem[]>(
+    () => [
+      {
+        id: 'santri',
+        label: 'Data Santri',
+        icon: Users,
+        onClick: () => onNavigate('santri'),
+      },
+      {
+        id: 'wali-list',
+        label: 'Wali Santri',
+        icon: UserCheck,
+        onClick: () => onNavigate('wali-list'),
+      },
+      {
+        id: 'pengumuman',
+        label: 'Pengumuman',
+        icon: Megaphone,
+        onClick: () => onNavigate('pengumuman'),
+      },
+      {
+        id: 'pembayaran',
+        label: 'Pembayaran',
+        icon: ReceiptText,
+        tone: 'gold',
+        onClick: () => onNavigate('pembayaran'),
+      },
+      {
+        id: 'tunggakan',
+        label: 'Tunggakan',
+        icon: BellRing,
+        tone: 'gold',
+        onClick: () => onNavigate('tunggakan'),
+      },
+      {
+        id: 'tabungan',
+        label: 'Tabungan',
+        icon: Wallet,
+        tone: 'gold',
+        onClick: () => onNavigate('tabungan'),
+      },
+      {
+        id: 'laporan',
+        label: 'Laporan',
+        icon: BarChart3,
+        tone: 'gold',
+        onClick: () => onNavigate('laporan'),
+      },
+      {
+        id: 'riwayat',
+        label: 'Riwayat Transaksi',
+        icon: History,
+        onClick: () => onNavigate('riwayat'),
+      },
+      {
+        id: 'pengguna',
+        label: 'Manajemen Pengguna',
+        icon: ShieldCheck,
+        onClick: () => onNavigate('pengguna'),
+      },
+      {
+        id: 'profil',
+        label: 'Profil Saya',
+        icon: User,
+        onClick: () => onNavigate('profil'),
+      },
+      {
+        id: 'pengaturan-supabase',
+        label: 'Status Supabase',
+        icon: Database,
+        onClick: () => onNavigate('pengaturan-supabase'),
+      },
+      {
+        id: 'panduan-supabase',
+        label: 'Panduan Supabase',
+        icon: BookOpen,
+        onClick: () => onNavigate('panduan-supabase'),
+      },
+    ],
+    [onNavigate]
+  );
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-5xl space-y-6">
-        <KpiGridSkeleton count={3} />
-        <div className="h-72 animate-pulse rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" />
+      <div className="mx-auto max-w-7xl space-y-6">
+        <div className="luxury-card h-24 p-5">
+          <div className="luxury-skeleton h-full w-full rounded-lg" />
+        </div>
+        <KpiGridSkeleton count={4} />
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+          <div className="luxury-card h-72 p-5 xl:col-span-7">
+            <div className="luxury-skeleton h-full w-full rounded-lg" />
+          </div>
+          <div className="luxury-card h-72 p-5 xl:col-span-5">
+            <div className="luxury-skeleton h-full w-full rounded-lg" />
+          </div>
+        </div>
       </div>
     );
   }
@@ -72,24 +314,22 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
     return (
       <div
         role="alert"
-        className="mx-auto max-w-5xl flex items-start justify-between gap-4 rounded-xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-900 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-200"
+        className="mx-auto flex max-w-5xl items-start justify-between gap-4 border border-[#762F3B]/45 bg-card p-5 text-sm text-[#762F3B] dark:text-[#E89AA6]"
       >
         <div className="flex items-start gap-3">
-          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-700 dark:text-rose-400" />
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
           <div>
-            <p className="font-semibold">Gagal Memuat Data Database</p>
-            <p className="mt-1 text-xs text-rose-800 dark:text-rose-300">
-              {errorMsg}
-            </p>
+            <p className="font-bold">Gagal Memuat Data Database</p>
+            <p className="mt-1 text-xs opacity-90">{errorMsg}</p>
           </div>
         </div>
-        <button
-          type="button"
+        <Button
+          variant="outline"
+          size="sm"
           onClick={() => void loadDashboard()}
-          className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-medium text-rose-900 hover:bg-rose-100 dark:border-rose-700 dark:bg-slate-900 dark:text-rose-200"
         >
           Coba Lagi
-        </button>
+        </Button>
       </div>
     );
   }
@@ -101,241 +341,614 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
     year: 'numeric',
   }).format(new Date());
 
-  const adminMenuTiles: DashboardMenuTile[] = [
-    {
-      id: 'santri',
-      label: 'Data Santri',
-      tooltipTitle: 'Data Santri',
-      tooltipDescription: 'Kelola profil, NIS, kelas, dan status aktif santri',
-      icon: Users,
-      tone: 'emerald',
-      onClick: () => onNavigate('santri'),
-    },
-    {
-      id: 'wali-list',
-      label: 'Data Wali Santri',
-      tooltipTitle: 'Data Wali Santri',
-      tooltipDescription: 'Pantau kontak WhatsApp wali dan tautan akun santri',
-      icon: UserCheck,
-      tone: 'emerald',
-      onClick: () => onNavigate('wali-list'),
-    },
-    {
-      id: 'tunggakan',
-      label: 'Tunggakan',
-      tooltipTitle: 'Tunggakan & Pengingat',
-      tooltipDescription: 'Kelola tagihan belum lunas dan kirim pengingat WA',
-      icon: BellRing,
-      tone: 'crimson',
-      onClick: () => onNavigate('tunggakan'),
-    },
-    {
-      id: 'pembayaran',
-      label: 'Pembayaran',
-      tooltipTitle: 'Pembayaran & Kuitansi',
-      tooltipDescription: 'Catat pembayaran tunai dan pantau Virtual Account BSI',
-      icon: ReceiptText,
-      tone: 'emerald',
-      onClick: () => onNavigate('pembayaran'),
-    },
-    {
-      id: 'tabungan',
-      label: 'Tabungan',
-      tooltipTitle: 'Tabungan Santri',
-      tooltipDescription: 'Catat setoran, penarikan, dan saldo uang saku santri',
-      icon: Wallet,
-      tone: 'emerald',
-      onClick: () => onNavigate('tabungan'),
-    },
-    {
-      id: 'laporan',
-      label: 'Laporan',
-      tooltipTitle: 'Laporan Administrasi',
-      tooltipDescription: 'Grafik pembayaran, rekap tunggakan, cetak, dan ekspor CSV',
-      icon: BarChart3,
-      tone: 'emerald',
-      onClick: () => onNavigate('laporan'),
-    },
-    {
-      id: 'riwayat',
-      label: 'Riwayat Transaksi',
-      tooltipTitle: 'Riwayat Transaksi',
-      tooltipDescription: 'Telusuri aktivitas pembayaran, mutasi tabungan, dan log WA',
-      icon: History,
-      tone: 'emerald',
-      onClick: () => onNavigate('riwayat'),
-    },
-    {
-      id: 'pengumuman',
-      label: 'Pengumuman',
-      tooltipTitle: 'Pengumuman Pesantren',
-      tooltipDescription: 'Buat dan kelola informasi resmi untuk portal wali santri',
-      icon: Megaphone,
-      tone: 'crimson',
-      onClick: () => onNavigate('pengumuman'),
-    },
-    {
-      id: 'pengguna',
-      label: 'Manajemen Pengguna',
-      tooltipTitle: 'Manajemen Pengguna',
-      tooltipDescription: 'Kelola daftar akun staf admin dan akun wali santri',
-      icon: ShieldCheck,
-      tone: 'emerald',
-      onClick: () => onNavigate('pengguna'),
-    },
-    {
-      id: 'pengaturan',
-      label: 'Pengaturan',
-      tooltipTitle: 'Pengaturan Supabase',
-      tooltipDescription: 'Status koneksi database Supabase, Auth, Storage, dan panduan setup',
-      icon: Settings,
-      tone: 'emerald',
-      onClick: () => onNavigate('pengaturan-supabase'),
-    },
-  ];
+  const activePercent =
+    (stats?.total_santri ?? 0) > 0
+      ? Math.round(((stats?.total_aktif ?? 0) / (stats?.total_santri ?? 1)) * 100)
+      : 0;
 
   return (
-    <div className="mx-auto max-w-5xl min-w-0 space-y-5 sm:space-y-6">
-      {/* Sapaan Hero BG 1 + 3 Ringkasan Minimal */}
+    <div className="mx-auto max-w-7xl min-w-0 space-y-6">
+      {/* 1. EXECUTIVE ACTION HEADER BAR (OverviewTab Pattern) */}
       <section
-        aria-label="Ringkasan singkat administrasi"
-        className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900"
+        aria-label="Ringkasan pimpinan tata usaha"
+        className="flex flex-col justify-between gap-4 border-b border-border pb-4 md:flex-row md:items-end"
       >
-        <div aria-hidden="true" className="pondok-accent-line h-1 w-full" />
-
-        <div className="relative min-h-[230px] sm:min-h-[280px] lg:min-h-[320px] overflow-hidden bg-slate-900">
-          {/* Layer Background Foto Asli BG 1 (tanpa tint hijau, tanpa overlay menutupi foto, tanpa blur) */}
-          <PondokPhoto
-            src={PONDOK_MEDIA.adminHero.src}
-            alt={PONDOK_MEDIA.adminHero.alt}
-            decorative
-            priority
-            className="pointer-events-none absolute inset-0 h-full w-full"
-            imgClassName="h-full w-full object-cover object-[center_45%]"
-          />
-
-          {/* Layer Foreground: Panel teks terpisah yang ringkas agar foto panggung tetap terbuka & jelas */}
-          <div className="relative z-10 flex min-h-[230px] sm:min-h-[280px] lg:min-h-[320px] flex-col justify-between gap-4 p-4 sm:p-5">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex max-w-full items-center gap-3 rounded-xl border border-white/80 bg-white/92 px-3.5 py-2.5 shadow-md dark:border-slate-700/80 dark:bg-slate-950/90">
-                <SipondokLogo size="md" className="shrink-0 shadow-xs" />
-                <div className="min-w-0">
-                  <p className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
-                    {todayFormatted}
-                    {user?.username ? ` · @${user.username}` : ''}
-                  </p>
-                  <h2 className="text-base font-bold tracking-tight text-slate-900 sm:text-xl dark:text-white">
-                    Assalamu&apos;alaikum, {firstName}
-                  </h2>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => onNavigate('tentang-pondok')}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-white/85 bg-white/95 px-3 py-2 text-xs font-semibold text-emerald-800 shadow-md hover:bg-white transition-colors whitespace-nowrap shrink-0 dark:border-slate-700 dark:bg-slate-950/90 dark:text-emerald-300 dark:hover:bg-slate-900"
-              >
-                <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Profil Pondok</span>
-              </button>
-            </div>
-
-            <div className="w-fit max-w-full rounded-lg border border-white/80 bg-white/92 px-3 py-1.5 shadow-sm dark:border-slate-700/80 dark:bg-slate-950/90">
-              <p className="text-xs font-medium text-slate-800 dark:text-slate-100">
-                Pondok Pesantren Ulumul Qur&apos;an Putra · Panel Kendali
-                Administrasi Santri
-              </p>
-            </div>
-          </div>
+        <div className="min-w-0 space-y-1">
+          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#C6A66B]">
+            Pondok Pesantren Ulumul Qur&apos;an Putra · Panel Tata Usaha
+          </p>
+          <h2 className="text-2xl font-bold tracking-tight text-foreground sm:text-[26px]">
+            {getGreetingByHour()}, {firstName}
+          </h2>
+          <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <CalendarDays className="h-3.5 w-3.5 text-[#C6A66B]" />
+              {todayFormatted}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>Ringkasan Keuangan, Tabungan &amp; Layanan Wali</span>
+          </p>
         </div>
 
-        <div className="p-4 sm:p-5">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={refreshing}
+            onClick={() => void loadDashboard(true)}
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`}
+            />
+            <span>{refreshing ? 'Menyegarkan...' : 'Muat Ulang'}</span>
+          </Button>
+
+          <Tabs
+            value={periodRange}
+            onValueChange={(v) => setPeriodRange(v as '3m' | '6m')}
+          >
+            <TabsList>
+              <TabsTrigger value="3m">3 Bulan</TabsTrigger>
+              <TabsTrigger value="6m">6 Bulan</TabsTrigger>
+            </TabsList>
+          </Tabs>
+
+          <Button size="sm" onClick={() => onNavigate('pembayaran')}>
+            <Plus className="h-3.5 w-3.5" />
+            <span>Catat Pembayaran</span>
+          </Button>
+        </div>
+      </section>
+
+      {/* MENU UTAMA ADMIN BERBENTUK IKON */}
+      <DashboardIconNav
+        eyebrow="Menu Utama Administrasi"
+        title="Navigasi Cepat Modul SIPONDOK"
+        description="Pilih ikon modul untuk langsung membuka halaman administrasi"
+        items={adminIconMenus}
+        columnsClassName="grid-cols-4 sm:grid-cols-6"
+        ariaLabel="Navigasi menu utama admin"
+      />
+
+      {/* 2. ROW 1: LYRA HAIRLINE BENTO LEDGER (GRAFIK RECHARTS + MATRIKS 2x2) */}
+      <section
+        aria-label="Grafik realisasi dan matriks aset pondok"
+        className="bento-ledger"
+      >
+        {/* Left 7 Cols: Recharts MonthlyPaymentsChart */}
+        <div className="bento-cell col-span-12 xl:col-span-7">
+          <MonthlyPaymentsChart
+            data={monthlyPaymentsData}
+            range={periodRange}
+            onRangeChange={setPeriodRange}
+            embedded
+          />
+        </div>
+
+        {/* Right 5 Cols: 2x2 Hairline Matriks Pondok (TotalAssets Pattern) */}
+        <div className="bento-cell col-span-12 flex flex-col xl:col-span-5">
+          <CardHeader className="border-b border-border">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#C6A66B]">
+                Ikhtisar Lembaga
+              </p>
+              <CardTitle className="mt-0.5">Matriks Pondok 2×2</CardTitle>
+              <CardDescription className="mt-0.5">
+                Klik kuadran untuk membuka modul administrasi terkait
+              </CardDescription>
+            </div>
+          </CardHeader>
+
+          <div className="grid flex-1 grid-cols-1 gap-px bg-border sm:grid-cols-2">
+            {/* Kuadran 1: Santri */}
             <button
               type="button"
               onClick={() => onNavigate('santri')}
-              className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-emerald-200/70 bg-emerald-50/45 px-4 py-3 text-left transition-colors hover:border-emerald-400 hover:bg-emerald-50 dark:border-emerald-900/60 dark:bg-emerald-950/35 dark:hover:border-emerald-700"
+              className="group flex flex-col justify-between bg-[#123D32] p-5 text-left text-[#FFFDF8] transition-colors hover:bg-[#194B3C] cursor-pointer"
             >
-              <div className="min-w-0">
-                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#C6A66B]">
                   Jumlah Santri
-                </p>
-                <p className="mt-0.5 font-mono text-lg sm:text-xl font-bold text-slate-900 tabular-nums dark:text-white">
-                  {stats?.total_santri ?? 0}
-                </p>
-                <p className="text-[11px] text-emerald-700 tabular-nums dark:text-emerald-400">
-                  {stats?.total_aktif ?? 0} aktif
-                </p>
+                </span>
+                <Users className="h-4 w-4 text-[#C6A66B]" />
               </div>
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-emerald-700 border border-emerald-200/70 dark:bg-slate-900 dark:border-emerald-800/60 dark:text-emerald-400">
-                <Users className="h-5 w-5" aria-hidden="true" />
+              <div className="mt-4">
+                <p className="text-3xl font-bold tracking-tight tabular-nums">
+                  <CountUpNumber value={stats?.total_santri ?? 0} />
+                </p>
+                <div className="mt-2 flex items-center justify-between text-[11px] text-[#E5DCCB]">
+                  <span className="tabular-nums">
+                    {stats?.total_aktif ?? 0} aktif ({activePercent}%)
+                  </span>
+                  <ArrowUpRight className="h-3.5 w-3.5 text-[#C6A66B] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                </div>
               </div>
             </button>
 
+            {/* Kuadran 2: Total Pembayaran */}
+            <button
+              type="button"
+              onClick={() => onNavigate('pembayaran')}
+              className="group flex flex-col justify-between bg-card p-5 text-left transition-colors hover:bg-secondary cursor-pointer"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-primary">
+                  Total Pembayaran
+                </span>
+                <ReceiptText className="h-4 w-4 text-primary" />
+              </div>
+              <div className="mt-4">
+                <p className="truncate text-xl font-bold tracking-tight text-foreground tabular-nums">
+                  <CountUpNumber
+                    value={stats?.total_pembayaran_sah ?? 0}
+                    format="rupiah"
+                  />
+                </p>
+                <div className="mt-2 flex items-center justify-between text-[11px] text-muted-foreground">
+                  <span className="tabular-nums">
+                    {stats?.total_transaksi_pembayaran ?? 0} transaksi sah
+                  </span>
+                  <ArrowUpRight className="h-3.5 w-3.5 text-[#C6A66B] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                </div>
+              </div>
+            </button>
+
+            {/* Kuadran 3: Total Tunggakan */}
             <button
               type="button"
               onClick={() => onNavigate('tunggakan')}
-              className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-red-200/80 bg-red-50/45 px-4 py-3 text-left transition-colors hover:border-red-400 hover:bg-red-50 dark:border-red-900/50 dark:bg-red-950/25 dark:hover:border-red-700"
+              className="group flex flex-col justify-between bg-card p-5 text-left transition-colors hover:bg-secondary cursor-pointer"
             >
-              <div className="min-w-0">
-                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#762F3B] dark:text-[#E89AA6]">
                   Total Tunggakan
-                </p>
-                <p className="mt-0.5 truncate font-mono text-lg sm:text-xl font-bold text-slate-900 tabular-nums dark:text-white">
-                  {formatRupiah(stats?.total_sisa_tunggakan ?? 0)}
-                </p>
-                <p className="text-[11px] text-[#b91c1c] tabular-nums dark:text-red-400">
-                  {stats?.jumlah_tunggakan_aktif ?? 0} tagihan aktif
-                </p>
+                </span>
+                <BellRing className="h-4 w-4 text-[#762F3B] dark:text-[#E89AA6]" />
               </div>
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#c81e1e] border border-red-200/80 dark:bg-slate-900 dark:border-red-800/60 dark:text-red-400">
-                <BellRing className="h-5 w-5" aria-hidden="true" />
+              <div className="mt-4">
+                <p className="truncate text-xl font-bold tracking-tight text-[#762F3B] tabular-nums dark:text-[#F4D0D6]">
+                  <CountUpNumber
+                    value={stats?.total_sisa_tunggakan ?? 0}
+                    format="rupiah"
+                  />
+                </p>
+                <div className="mt-2 flex items-center justify-between text-[11px] text-muted-foreground">
+                  <span className="tabular-nums">
+                    {stats?.jumlah_tunggakan_aktif ?? 0} aktif ·{' '}
+                    {stats?.jumlah_lewat_batas ?? 0} lewat batas
+                  </span>
+                  <ArrowUpRight className="h-3.5 w-3.5 text-[#762F3B] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 dark:text-[#E89AA6]" />
+                </div>
               </div>
             </button>
 
-          <button
-            type="button"
-            onClick={() => onNavigate('pembayaran')}
-            className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-emerald-200/70 bg-emerald-50/45 px-4 py-3 text-left transition-colors hover:border-emerald-400 hover:bg-emerald-50 dark:border-emerald-900/60 dark:bg-emerald-950/35 dark:hover:border-emerald-700"
-          >
-            <div className="min-w-0">
-              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                Pembayaran Bulan Ini
-              </p>
-              <p className="mt-0.5 truncate font-mono text-lg sm:text-xl font-bold text-emerald-800 tabular-nums dark:text-emerald-400">
-                {formatRupiah(stats?.total_pembayaran_sah ?? 0)}
-              </p>
-              <p className="text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
-                {stats?.total_transaksi_pembayaran ?? 0} transaksi sah
-              </p>
-            </div>
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-emerald-700 border border-emerald-200/70 dark:bg-slate-900 dark:border-emerald-800/60 dark:text-emerald-400">
-              <ReceiptText className="h-5 w-5" aria-hidden="true" />
-            </div>
-          </button>
+            {/* Kuadran 4: Total Tabungan */}
+            <button
+              type="button"
+              onClick={() => onNavigate('tabungan')}
+              className="group flex flex-col justify-between bg-background p-5 text-left transition-colors hover:bg-secondary cursor-pointer"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#8C6D32] dark:text-[#C6A66B]">
+                  Total Tabungan
+                </span>
+                <Wallet className="h-4 w-4 text-[#C6A66B]" />
+              </div>
+              <div className="mt-4">
+                <p className="truncate text-xl font-bold tracking-tight text-primary tabular-nums">
+                  <CountUpNumber
+                    value={stats?.total_saldo_tabungan ?? 0}
+                    format="rupiah"
+                  />
+                </p>
+                <div className="mt-2 flex items-center justify-between text-[11px] text-muted-foreground">
+                  <span className="tabular-nums">
+                    {tabunganTxList.length} mutasi uang saku
+                  </span>
+                  <ArrowUpRight className="h-3.5 w-3.5 text-[#C6A66B] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                </div>
+              </div>
+            </button>
           </div>
         </div>
       </section>
 
-      {/* Grid Ikon Menu Utama Admin */}
+      {/* 3. ROW 2: 3 ACTION FOCUS CELLS (TotalOrders / TotalProfit / AdCost Pattern) */}
       <section
-        aria-label="Menu utama admin"
-        className="min-w-0 rounded-2xl border border-slate-200 bg-white px-3 py-5 sm:px-8 sm:py-8 shadow-xs dark:border-slate-800 dark:bg-slate-900"
+        aria-label="Fokus operasional keuangan harian"
+        className="bento-ledger"
       >
-        <div className="mb-6 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-            Menu Utama
-          </h3>
-          <span className="hidden sm:inline text-[11px] text-slate-400 dark:text-slate-500">
-            Arahkan kursor ke ikon untuk deskripsi modul
-          </span>
+        {/* Cell A: Pembayaran & Verifikasi */}
+        <div className="bento-cell col-span-12 flex flex-col justify-between p-5 md:col-span-4">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#C6A66B]">
+                Penerimaan Kas &amp; Bank
+              </span>
+              <ReceiptText className="h-4 w-4 text-primary" />
+            </div>
+            <h3 className="mt-1.5 text-base font-bold text-foreground">
+              Pembayaran &amp; Verifikasi
+            </h3>
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+              Proporsi kuitansi Tunai satu pintu vs transfer Virtual Account BSI.
+            </p>
+          </div>
+
+          <div className="mt-4 flex items-center justify-between border-t border-border pt-3.5">
+            <div className="text-xs tabular-nums">
+              <span className="font-bold text-foreground">
+                {paymentChannels.tunai} Tunai
+              </span>
+              <span className="mx-1.5 text-muted-foreground">·</span>
+              <span className="font-bold text-primary">
+                {paymentChannels.vaBsi} VA BSI
+              </span>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => onNavigate('pembayaran')}
+            >
+              Catat
+            </Button>
+          </div>
         </div>
 
-        <DashboardIconGrid
-          items={adminMenuTiles}
-          columnsDesktop={5}
-          ariaLabel="Grid menu layanan administrasi"
-        />
+        {/* Cell B: Pengingat Jatuh Tempo */}
+        <div className="bento-cell col-span-12 flex flex-col justify-between p-5 md:col-span-4">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#762F3B] dark:text-[#E89AA6]">
+                Penagihan &amp; WhatsApp
+              </span>
+              <BellRing className="h-4 w-4 text-[#762F3B] dark:text-[#E89AA6]" />
+            </div>
+            <h3 className="mt-1.5 text-base font-bold text-foreground">
+              Pengingat Jatuh Tempo
+            </h3>
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+              Tagihan melewati tenggat waktu yang perlu ditindaklanjuti ke wali.
+            </p>
+          </div>
+
+          <div className="mt-4 flex items-center justify-between border-t border-border pt-3.5">
+            <div className="flex items-center gap-2 text-xs tabular-nums">
+              <Badge
+                variant={
+                  (stats?.jumlah_lewat_batas ?? 0) > 0
+                    ? 'destructive'
+                    : 'emerald'
+                }
+              >
+                {stats?.jumlah_lewat_batas ?? 0} Lewat Batas
+              </Badge>
+              <span className="text-muted-foreground">
+                / {stats?.jumlah_tunggakan_aktif ?? 0} aktif
+              </span>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => onNavigate('tunggakan')}
+            >
+              Kelola
+            </Button>
+          </div>
+        </div>
+
+        {/* Cell C: Rekap & Ekspor Laporan */}
+        <div className="bento-cell col-span-12 flex flex-col justify-between p-5 md:col-span-4">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#C6A66B]">
+                Pelaporan &amp; Audit
+              </span>
+              <BarChart3 className="h-4 w-4 text-primary" />
+            </div>
+            <h3 className="mt-1.5 text-base font-bold text-foreground">
+              Rekap &amp; Ekspor Laporan
+            </h3>
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+              Cetak buku rekap administrasi, laporan periodik, dan ekspor CSV.
+            </p>
+          </div>
+
+          <div className="mt-4 flex items-center justify-between border-t border-border pt-3.5">
+            <span className="text-xs font-bold text-foreground tabular-nums">
+              {(stats?.total_transaksi_pembayaran ?? 0) + tabunganTxList.length}{' '}
+              total entri tercatat
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => onNavigate('laporan')}
+            >
+              Buka Laporan
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      {/* 4. ROW 3: SAVINGS AREA CHART (5 COLS) + INTERACTIVE ACTIVITY LEDGER TABLE (7 COLS) */}
+      <section
+        aria-label="Tabungan santri dan buku transaksi terbaru"
+        className="bento-ledger"
+      >
+        <div className="bento-cell col-span-12 xl:col-span-5">
+          <SavingsGrowthChart
+            data={savingsGrowthData}
+            totalSaldo={stats?.total_saldo_tabungan ?? 0}
+            embedded
+          />
+        </div>
+
+        {/* Interactive Filterable Recent Financial Ledger Table (ProjectsOrders / RecentOrders Pattern) */}
+        <div className="bento-cell col-span-12 flex flex-col xl:col-span-7">
+          <CardHeader className="flex-wrap border-b border-border">
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#C6A66B]">
+                Linimasa Terpadu
+              </p>
+              <CardTitle className="mt-0.5">
+                Buku Transaksi &amp; Aktivitas Terbaru
+              </CardTitle>
+              <CardDescription className="mt-0.5">
+                Klik baris santri untuk membuka rincian profil keuangan lengkap
+              </CardDescription>
+            </div>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => onNavigate('riwayat')}
+            >
+              <span>Semua Riwayat</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Button>
+          </CardHeader>
+
+          {/* Toolbar: Filter Tabs + Search Input */}
+          <div className="flex flex-col justify-between gap-3 border-b border-border bg-background/60 px-5 py-3 sm:flex-row sm:items-center">
+            <Tabs
+              value={activityFilter}
+              onValueChange={(v) => setActivityFilter(v as ActivityFilter)}
+            >
+              <TabsList>
+                <TabsTrigger value="semua">Semua</TabsTrigger>
+                <TabsTrigger value="pembayaran">Pembayaran</TabsTrigger>
+                <TabsTrigger value="tunggakan">Tunggakan</TabsTrigger>
+                <TabsTrigger value="tabungan">Tabungan</TabsTrigger>
+              </TabsList>
+            </Tabs>
+
+            <div className="relative w-full sm:w-56">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                type="text"
+                value={activitySearch}
+                onChange={(e) => setActivitySearch(e.target.value)}
+                placeholder="Cari aktivitas atau santri..."
+                className="h-8 pl-8 text-xs"
+              />
+            </div>
+          </div>
+
+          <div className="flex-1">
+            {filteredActivities.length === 0 ? (
+              <p className="px-5 py-12 text-center text-xs text-muted-foreground">
+                Tidak ada catatan aktivitas yang sesuai filter saat ini.
+              </p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Kategori</TableHead>
+                    <TableHead>Keterangan &amp; Santri</TableHead>
+                    <TableHead>Tanggal</TableHead>
+                    <TableHead className="text-right">Nominal</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredActivities.slice(0, 7).map((entry) => {
+                    const badgeVariant =
+                      entry.kind === 'pembayaran'
+                        ? 'emerald'
+                        : entry.kind === 'tunggakan'
+                          ? 'destructive'
+                          : entry.kind === 'tabungan'
+                            ? 'gold'
+                            : 'secondary';
+
+                    const badgeLabel =
+                      entry.kind === 'pembayaran'
+                        ? 'Pembayaran'
+                        : entry.kind === 'tunggakan'
+                          ? 'Tunggakan'
+                          : entry.kind === 'tabungan'
+                            ? 'Tabungan'
+                            : 'Pengumuman';
+
+                    return (
+                      <TableRow
+                        key={entry.id}
+                        onClick={() => {
+                          if (entry.santriId) {
+                            openSantriDetail(entry.santriId);
+                          } else {
+                            onNavigate(entry.route);
+                          }
+                        }}
+                        className="cursor-pointer"
+                      >
+                        <TableCell>
+                          <Badge variant={badgeVariant}>{badgeLabel}</Badge>
+                        </TableCell>
+                        <TableCell className="max-w-[260px]">
+                          <p className="truncate font-bold text-foreground">
+                            {entry.title}
+                          </p>
+                          <p className="truncate text-[11px] text-muted-foreground">
+                            {entry.subtitle}
+                          </p>
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-[11px] text-muted-foreground tabular-nums">
+                          {formatTanggalIndonesia(entry.dateIso)}
+                        </TableCell>
+                        <TableCell className="text-right font-bold tabular-nums">
+                          {entry.amountLabel ? (
+                            <span
+                              className={
+                                entry.kind === 'tunggakan'
+                                  ? 'text-[#762F3B] dark:text-[#E89AA6]'
+                                  : 'text-primary'
+                              }
+                            >
+                              {entry.amountLabel}
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* 5. ROW 4: SANTRI STATS DONUT (5 COLS) + PROFIL & KABAR PONDOK SHOWCASE (7 COLS) */}
+      <section
+        aria-label="Demografi santri dan identitas lembaga"
+        className="bento-ledger"
+      >
+        <div className="bento-cell col-span-12 xl:col-span-5">
+          <SantriStatsChart
+            summary={santriDistribution}
+            onSelectSantri={() => onNavigate('santri')}
+            embedded
+          />
+        </div>
+
+        <div className="bento-cell col-span-12 flex flex-col xl:col-span-7">
+          <CardHeader className="flex-wrap border-b border-border">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#C6A66B]">
+                Identitas &amp; Informasi Resmi
+              </p>
+              <CardTitle className="mt-0.5">
+                Pondok Pesantren Ulumul Qur&apos;an Putra
+              </CardTitle>
+              <CardDescription className="mt-0.5">
+                Akses cepat direktori pondok, pengumuman wali, dan tata kelola
+                sistem
+              </CardDescription>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => onNavigate('tentang-pondok')}
+            >
+              <Building2 className="h-3.5 w-3.5" />
+              <span>Tentang Pondok</span>
+            </Button>
+          </CardHeader>
+
+          <CardContent className="grid flex-1 grid-cols-1 gap-5 md:grid-cols-12 md:items-stretch">
+            {/* Unobstructed Stage Photo Showcase */}
+            <div className="border border-[#C6A66B]/40 bg-background md:col-span-6">
+              <PondokPhoto
+                src={PONDOK_MEDIA.adminHero.src}
+                alt={PONDOK_MEDIA.adminHero.alt}
+                className="h-full min-h-[200px] w-full"
+                imgClassName="h-full w-full object-cover object-[center_42%]"
+              />
+            </div>
+
+            {/* Latest Announcement + Institutional Directory Links */}
+            <div className="flex flex-col justify-between gap-4 md:col-span-6">
+              <div className="border border-border bg-background p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[#C6A66B]">
+                    <Megaphone className="h-3.5 w-3.5" />
+                    Pengumuman Terkini
+                  </span>
+                  {latestAnnouncement && (
+                    <span className="text-[11px] text-muted-foreground tabular-nums">
+                      {formatTanggalIndonesia(latestAnnouncement.tanggal)}
+                    </span>
+                  )}
+                </div>
+
+                {latestAnnouncement ? (
+                  <>
+                    <p className="mt-2 font-bold text-foreground">
+                      {latestAnnouncement.judul}
+                    </p>
+                    <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-muted-foreground">
+                      {latestAnnouncement.isi}
+                    </p>
+                  </>
+                ) : (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Belum ada pengumuman pondok yang dipublikasikan.
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => onNavigate('pengumuman')}
+                  className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline"
+                >
+                  <span>Kelola Pengumuman</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => onNavigate('wali-list')}
+                  className="justify-start"
+                >
+                  <UserCheck className="h-3.5 w-3.5 text-primary" />
+                  <span>Wali Santri</span>
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => onNavigate('pengguna')}
+                  className="justify-start"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5 text-primary" />
+                  <span>Pengguna</span>
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => onNavigate('pengaturan-supabase')}
+                  className="justify-start"
+                >
+                  <FileText className="h-3.5 w-3.5 text-[#C6A66B]" />
+                  <span>Status DB</span>
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => onNavigate('rencana-apsi')}
+                  className="justify-start"
+                >
+                  <FileText className="h-3.5 w-3.5 text-[#C6A66B]" />
+                  <span>Rencana APSI</span>
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </div>
       </section>
     </div>
   );

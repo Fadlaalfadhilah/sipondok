@@ -201,6 +201,7 @@ interface SipondokDataContextValue {
     alasan_penolakan?: string;
   }) => Promise<PembayaranRow>;
   listTabungan: (q?: string) => Promise<TabunganSummaryRow[]>;
+  listAllTabunganTx: (limit?: number) => Promise<TabunganTxRow[]>;
   getTabunganRiwayat: (santriId: number) => Promise<TabunganTxRow[]>;
   createTabunganTransaksi: (payload: {
     santri_id: number;
@@ -1379,6 +1380,50 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
             saldo_ledger: ledger?.saldo ?? s.saldo_tabungan,
             saldo_cache: s.saldo_tabungan,
             terakhir_transaksi: ledger?.latestDate ?? null,
+          };
+        });
+      },
+
+      async listAllTabunganTx(limit = 300) {
+        const client = requireSupabase();
+        const { data, error } = await client
+          .from('data_tabungan')
+          .select(
+            '*, santri:santri(nomor_induk, nama_santri, kelas), petugas:profiles(nama_lengkap)'
+          )
+          .order('tanggal_transaksi', { ascending: false })
+          .order('id', { ascending: false })
+          .limit(limit);
+
+        if (error) {
+          throw new Error(
+            `Gagal memuat mutasi tabungan: ${error.message}`
+          );
+        }
+
+        return (data ?? []).map((row) => {
+          const s = row.santri as
+            | { nomor_induk?: string; nama_santri?: string; kelas?: string }
+            | null
+            | undefined;
+          const p = row.petugas as
+            | { nama_lengkap?: string }
+            | null
+            | undefined;
+          return {
+            id: Number(row.id),
+            santri_id: Number(row.santri_id),
+            jenis_transaksi: row.jenis_transaksi as JenisTransaksiTabungan,
+            nominal: Number(row.nominal),
+            saldo_sebelumnya: Number(row.saldo_sebelumnya),
+            saldo_baru: Number(row.saldo_baru),
+            tanggal_transaksi: String(row.tanggal_transaksi).slice(0, 10),
+            keterangan: (row.keterangan as string | null) ?? null,
+            dicatat_oleh: String(row.dicatat_oleh),
+            nama_petugas: p?.nama_lengkap ?? 'Staf Administrasi',
+            nomor_induk: s?.nomor_induk,
+            nama_santri: s?.nama_santri,
+            kelas: s?.kelas,
           };
         });
       },

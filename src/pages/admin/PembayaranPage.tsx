@@ -181,25 +181,29 @@ export function PembayaranPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-7xl min-w-0 space-y-6">
       {loadError && (
         <div
           role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300"
+          className="flex items-start gap-2.5 rounded-2xl border border-[#762F3B]/45 bg-[#FFFDF8] px-4 py-3 text-xs text-[#762F3B] dark:bg-[#2A1418] dark:text-[#E89AA6]"
         >
-          {loadError}
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{loadError}</span>
         </div>
       )}
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         {/* Form Catat Pembayaran (DB Transaction) */}
         <section className="xl:col-span-5 min-w-0 space-y-5">
-          <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900">
-            <div className="border-b border-slate-200 pb-4 dark:border-slate-800">
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+          <div className="luxury-card rounded-2xl p-5 sm:p-6">
+            <div className="border-b border-[#E5DCCB] pb-4 dark:border-[#C6A66B]/20">
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#C6A66B]">
+                Loket Kasir Pondok
+              </p>
+              <h2 className="mt-0.5 text-base font-bold text-[#123D32] dark:text-[#FFFDF8]">
                 Catat &amp; Sahkan Pembayaran
               </h2>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
                 Pembayaran dan pembaruan sisa tunggakan diproses atomik dalam satu transaksi aman.
               </p>
             </div>
@@ -208,7 +212,7 @@ export function PembayaranPage() {
               {errorMsg && (
                 <div
                   role="alert"
-                  className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300"
+                  className="flex items-start gap-2 rounded-xl border border-[#762F3B]/45 bg-[#FFFDF8] px-3.5 py-2.5 text-xs text-[#762F3B] dark:bg-[#2A1418] dark:text-[#E89AA6]"
                 >
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>{errorMsg}</span>
@@ -218,7 +222,7 @@ export function PembayaranPage() {
               <div>
                 <label
                   htmlFor="pay-santri"
-                  className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
+                  className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
                 >
                   Pilih Santri (Nomor Induk · Nama)
                 </label>
@@ -229,7 +233,7 @@ export function PembayaranPage() {
                     setSelectedSantriId(e.target.value);
                     setSelectedTunggakanId('');
                   }}
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                  className="luxury-input px-3.5 py-2.5 text-sm"
                 >
                   {daftarSantri.length === 0 && (
                     <option value="">— Belum ada data santri —</option>
@@ -246,7 +250,7 @@ export function PembayaranPage() {
                 <div>
                   <label
                     htmlFor="pay-tunggakan"
-                    className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
+                    className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
                   >
                     Tautkan ke Tagihan Tunggakan (Opsional)
                   </label>
@@ -263,7 +267,7 @@ export function PembayaranPage() {
                         setJenisPembayaran(found.jenis_tagihan);
                       }
                     }}
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                    className="luxury-input px-3.5 py-2 text-xs font-medium"
                   >
                     <option value="">
                       — Pembayaran umum tanpa potongan tagihan —
@@ -282,7 +286,7 @@ export function PembayaranPage() {
                 <div>
                   <label
                     htmlFor="pay-jenis"
-                    className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
+                    className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
                   >
                     Jenis Pembayaran
                   </label>
@@ -290,7 +294,7 @@ export function PembayaranPage() {
                     id="pay-jenis"
                     value={jenisPembayaran}
                     onChange={(e) => setJenisPembayaran(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                    className="luxury-input px-3 py-2 text-xs font-medium"
                   >
                     {JENIS_LIST.map((j) => (
                       <option key={j} value={j}>
@@ -303,7 +307,7 @@ export function PembayaranPage() {
                 <div>
                   <label
                     htmlFor="pay-metode"
-                    className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
+                    className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
                   >
                     Metode Pembayaran
                   </label>
@@ -313,7 +317,7 @@ export function PembayaranPage() {
                     onChange={(e) =>
                       setMetodePembayaran(e.target.value as MetodePembayaran)
                     }
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                    className="luxury-input px-3 py-2 text-xs font-medium"
                   >
                     <option value="Tunai">Tunai</option>
                     <option value="Virtual Account BSI">
@@ -327,7 +331,7 @@ export function PembayaranPage() {
                 <div>
                   <label
                     htmlFor="pay-nominal"
-                    className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
+                    className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
                   >
                     Nominal (Rp)
                   </label>
@@ -338,13 +342,13 @@ export function PembayaranPage() {
                     value={nominalInput}
                     onChange={(e) => setNominalInput(e.target.value)}
                     placeholder="800000"
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono tabular-nums text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                    className="luxury-input px-3.5 py-2 text-sm tabular-nums font-bold"
                   />
                 </div>
                 <div>
                   <label
                     htmlFor="pay-tanggal"
-                    className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
+                    className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
                   >
                     Tanggal Bayar
                   </label>
@@ -353,7 +357,7 @@ export function PembayaranPage() {
                     type="date"
                     value={tanggalBayar}
                     onChange={(e) => setTanggalBayar(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                    className="luxury-input px-3.5 py-2 text-sm tabular-nums"
                   />
                 </div>
               </div>
@@ -361,7 +365,7 @@ export function PembayaranPage() {
               <button
                 type="submit"
                 disabled={submitting || !selectedSantriId}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-800 disabled:opacity-50"
+                className="luxury-btn-emerald inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold disabled:opacity-50"
               >
                 <CheckCircle2 className="h-4 w-4" />
                 <span>
@@ -374,35 +378,35 @@ export function PembayaranPage() {
           </div>
 
           {lastReceipt && (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 sm:p-5 dark:border-emerald-800/60 dark:bg-emerald-950/30">
+            <div className="luxury-card rounded-2xl border-[#C6A66B]/60 bg-gradient-to-br from-[#FFFDF8] to-[#F2ECE0] p-5 dark:from-[#16473A] dark:to-[#123D32]">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-emerald-900 dark:text-emerald-300">
-                  <ReceiptText className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
-                  <h3 className="text-sm font-semibold">
+                <div className="flex items-center gap-2 text-[#123D32] dark:text-[#FFFDF8]">
+                  <ReceiptText className="h-4 w-4 shrink-0 text-[#C6A66B]" />
+                  <h3 className="text-sm font-bold">
                     Kuitansi Pembayaran Sah
                   </h3>
                 </div>
-                <span className="font-mono text-xs text-emerald-800 dark:text-emerald-300">
+                <span className="rounded-md border border-[#C6A66B]/45 bg-[#FFFDF8] px-2 py-0.5 text-xs font-bold text-[#123D32] tabular-nums dark:bg-[#0B261F] dark:text-[#C6A66B]">
                   {lastReceipt.nomor_kuitansi}
                 </span>
               </div>
-              <dl className="mt-3 space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
+              <dl className="mt-3.5 space-y-2 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
                 <div className="flex justify-between gap-3">
                   <dt className="shrink-0">Santri</dt>
-                  <dd className="text-right font-medium text-slate-900 dark:text-slate-100">
+                  <dd className="text-right font-bold text-[#252822] dark:text-[#FFFDF8]">
                     {lastReceipt.nama_santri} ({lastReceipt.nomor_induk})
                   </dd>
                 </div>
                 <div className="flex justify-between gap-3">
                   <dt className="shrink-0">Jenis &amp; Metode</dt>
-                  <dd className="text-right font-medium text-slate-900 dark:text-slate-100">
+                  <dd className="text-right font-semibold text-[#252822] dark:text-[#FFFDF8]">
                     {lastReceipt.jenis_pembayaran} ·{' '}
                     {lastReceipt.metode_pembayaran}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-3">
                   <dt className="shrink-0">Nominal Disahkan</dt>
-                  <dd className="text-right font-mono font-semibold text-emerald-800 tabular-nums dark:text-emerald-400">
+                  <dd className="text-right font-bold text-[#123D32] tabular-nums dark:text-[#C6A66B]">
                     {formatRupiah(Number(lastReceipt.nominal))}
                   </dd>
                 </div>
@@ -416,9 +420,9 @@ export function PembayaranPage() {
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="mt-4 inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-white px-3 py-1.5 text-xs font-medium text-emerald-900 hover:bg-emerald-50 dark:border-emerald-700 dark:bg-slate-900 dark:text-emerald-300 dark:hover:bg-slate-800"
+                className="luxury-btn-outline mt-4 inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
               >
-                <Printer className="h-3.5 w-3.5" />
+                <Printer className="h-3.5 w-3.5 text-[#C6A66B]" />
                 <span>Cetak Kuitansi</span>
               </button>
             </div>
@@ -426,21 +430,24 @@ export function PembayaranPage() {
         </section>
 
         {/* Riwayat Pembayaran */}
-        <section className="xl:col-span-7 min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white self-start dark:border-slate-800 dark:bg-slate-900">
-          <div className="border-b border-slate-200 p-4 sm:p-5 space-y-3 dark:border-slate-800">
+        <section className="luxury-card xl:col-span-7 min-w-0 overflow-hidden rounded-2xl self-start">
+          <div className="border-b border-[#E5DCCB] p-4 sm:p-6 space-y-3.5 dark:border-[#C6A66B]/20">
             <div>
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#C6A66B]">
+                Arsip Kuitansi
+              </p>
+              <h2 className="mt-0.5 text-base font-bold text-[#123D32] dark:text-[#FFFDF8]">
                 Riwayat Pembayaran &amp; Verifikasi Klaim
               </h2>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
                 Menampilkan seluruh pembayaran tersimpan beserta nomor kuitansi resmi.
               </p>
             </div>
 
-            <div className="flex flex-col gap-2 sm:flex-row">
+            <div className="flex flex-col gap-2.5 sm:flex-row">
               <div className="relative flex-1 min-w-0">
                 <Search
-                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C6A66B]"
                   aria-hidden="true"
                 />
                 <label htmlFor="cari-riwayat-bayar" className="sr-only">
@@ -457,7 +464,7 @@ export function PembayaranPage() {
                     void loadAll(val);
                   }}
                   placeholder="Cari nomor induk, nama santri, atau nomor kuitansi..."
-                  className="w-full rounded-lg border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-4 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                  className="luxury-input py-2.5 pl-9 pr-4 text-sm"
                 />
               </div>
 
@@ -470,7 +477,7 @@ export function PembayaranPage() {
                   );
                   setPage(1);
                 }}
-                className="w-full sm:w-auto rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                className="luxury-input w-full sm:w-48 px-3.5 py-2.5 text-xs font-semibold"
               >
                 <option value="semua">Semua Metode</option>
                 <option value="Tunai">Tunai</option>
@@ -480,14 +487,11 @@ export function PembayaranPage() {
           </div>
 
           {/* Mobile Card View (< md) */}
-          <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+          <div className="md:hidden divide-y divide-[#E5DCCB]/70 dark:divide-[#C6A66B]/15">
             {loading ? (
-              <div className="p-4 space-y-3 animate-pulse">
+              <div className="p-4 space-y-3">
                 {[1, 2, 3].map((i) => (
-                  <div
-                    key={i}
-                    className="h-24 rounded-lg bg-slate-100 dark:bg-slate-800"
-                  />
+                  <div key={i} className="luxury-skeleton h-24 rounded-xl" />
                 ))}
               </div>
             ) : paginatedHistory.length === 0 ? (
@@ -501,25 +505,25 @@ export function PembayaranPage() {
                 <div
                   key={p.id}
                   onClick={() => setSelectedTx(p)}
-                  className="p-4 space-y-2.5 cursor-pointer active:bg-slate-50 dark:active:bg-slate-800/40"
+                  className="p-4 space-y-2.5 cursor-pointer hover:bg-[#F2ECE0]/45 transition-colors dark:hover:bg-[#16473A]/35"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                      <p className="text-sm font-bold text-[#252822] dark:text-[#FFFDF8]">
                         {p.nama_santri}
                       </p>
-                      <p className="font-mono text-xs text-slate-500 tabular-nums dark:text-slate-400">
+                      <p className="text-xs text-[#5A5C52] tabular-nums dark:text-[#C9C2B0]">
                         {p.nomor_induk} · {p.nomor_kuitansi}
                       </p>
                     </div>
-                    <p className="shrink-0 font-mono text-sm font-bold text-emerald-700 tabular-nums dark:text-emerald-400">
+                    <p className="shrink-0 text-sm font-bold text-[#123D32] tabular-nums dark:text-[#C6A66B]">
                       {formatRupiah(Number(p.nominal))}
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
                     <div className="min-w-0">
-                      <p className="font-medium text-slate-800 dark:text-slate-200">
+                      <p className="font-semibold text-[#252822] dark:text-[#FFFDF8]">
                         {p.jenis_pembayaran}
                       </p>
                       <p className="tabular-nums">
@@ -533,9 +537,9 @@ export function PembayaranPage() {
                         e.stopPropagation();
                         setSelectedTx(p);
                       }}
-                      className="inline-flex shrink-0 items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                      className="luxury-btn-outline inline-flex shrink-0 items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold"
                     >
-                      <Eye className="h-3.5 w-3.5" />
+                      <Eye className="h-3.5 w-3.5 text-[#C6A66B]" />
                       <span>Kuitansi</span>
                     </button>
                   </div>
@@ -547,15 +551,15 @@ export function PembayaranPage() {
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-400">
-                  <th className="px-5 py-3">Tanggal &amp; Kuitansi</th>
-                  <th className="px-4 py-3">Santri</th>
-                  <th className="px-4 py-3">Jenis &amp; Metode</th>
-                  <th className="px-4 py-3 text-right">Nominal</th>
-                  <th className="px-5 py-3 text-right">Aksi</th>
+                <tr className="border-b border-[#E5DCCB] bg-[#F2ECE0]/80 text-[11px] font-bold uppercase tracking-wider text-[#123D32] dark:border-[#C6A66B]/20 dark:bg-[#0B261F] dark:text-[#C6A66B]">
+                  <th className="px-5 py-3.5">Tanggal &amp; Kuitansi</th>
+                  <th className="px-4 py-3.5">Santri</th>
+                  <th className="px-4 py-3.5">Jenis &amp; Metode</th>
+                  <th className="px-4 py-3.5 text-right">Nominal</th>
+                  <th className="px-5 py-3.5 text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className="divide-y divide-[#E5DCCB]/70 dark:divide-[#C6A66B]/15">
                 {loading ? (
                   <TableRowsSkeleton rows={5} columns={5} />
                 ) : paginatedHistory.length === 0 ? (
@@ -573,45 +577,45 @@ export function PembayaranPage() {
                     <tr
                       key={p.id}
                       onClick={() => setSelectedTx(p)}
-                      className="cursor-pointer hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
+                      className="cursor-pointer hover:bg-[#F2ECE0]/45 transition-colors dark:hover:bg-[#16473A]/35"
                     >
-                      <td className="px-5 py-3">
-                        <p className="text-slate-900 tabular-nums dark:text-slate-100">
+                      <td className="px-5 py-3.5">
+                        <p className="text-[#252822] tabular-nums dark:text-[#FFFDF8]">
                           {formatTanggalIndonesia(p.tanggal_bayar)}
                         </p>
-                        <p className="font-mono text-xs text-slate-500 dark:text-slate-400">
+                        <p className="text-xs text-[#5A5C52] tabular-nums dark:text-[#C9C2B0]">
                           {p.nomor_kuitansi}
                         </p>
                       </td>
-                      <td className="px-4 py-3">
-                        <p className="font-medium text-slate-900 dark:text-slate-100">
+                      <td className="px-4 py-3.5">
+                        <p className="font-bold text-[#252822] dark:text-[#FFFDF8]">
                           {p.nama_santri}
                         </p>
-                        <p className="font-mono text-xs text-slate-500 tabular-nums dark:text-slate-400">
+                        <p className="text-xs text-[#5A5C52] tabular-nums dark:text-[#C9C2B0]">
                           {p.nomor_induk}
                         </p>
                       </td>
-                      <td className="px-4 py-3">
-                        <p className="text-slate-800 dark:text-slate-200">
+                      <td className="px-4 py-3.5">
+                        <p className="text-[#252822] dark:text-[#E5DCCB]">
                           {p.jenis_pembayaran}
                         </p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                        <p className="text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
                           {p.metode_pembayaran} · {p.nama_petugas ?? '-'}
                         </p>
                       </td>
-                      <td className="px-4 py-3 text-right font-mono font-semibold text-emerald-700 tabular-nums dark:text-emerald-400">
+                      <td className="px-4 py-3.5 text-right font-bold text-[#123D32] tabular-nums dark:text-[#C6A66B]">
                         {formatRupiah(Number(p.nominal))}
                       </td>
-                      <td className="px-5 py-3 text-right whitespace-nowrap">
+                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             setSelectedTx(p);
                           }}
-                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                          className="luxury-btn-outline inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold"
                         >
-                          <Eye className="h-3.5 w-3.5" />
+                          <Eye className="h-3.5 w-3.5 text-[#C6A66B]" />
                           <span>Kuitansi</span>
                         </button>
                       </td>
@@ -644,66 +648,66 @@ export function PembayaranPage() {
       >
         {selectedTx && (
           <div className="space-y-4 text-xs">
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-800/60 dark:bg-emerald-950/30">
+            <div className="rounded-xl border border-[#C6A66B]/55 bg-[#123D32] p-4 text-[#FFFDF8]">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-medium text-emerald-800 dark:text-emerald-300">
+                <span className="font-bold text-[#C6A66B]">
                   Status Verifikasi: Sah
                 </span>
-                <span className="font-mono font-semibold text-emerald-900 dark:text-emerald-200">
+                <span className="font-bold text-[#E5DCCB] tabular-nums">
                   {selectedTx.nomor_kuitansi}
                 </span>
               </div>
-              <p className="mt-2 font-mono text-2xl font-bold text-emerald-900 tabular-nums dark:text-white">
+              <p className="mt-2 text-2xl font-bold text-[#FFFDF8] tabular-nums">
                 {formatRupiah(Number(selectedTx.nominal))}
               </p>
             </div>
 
-            <dl className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 p-4 sm:grid-cols-2 dark:border-slate-800">
+            <dl className="luxury-surface-soft grid grid-cols-1 gap-3 rounded-xl p-4 sm:grid-cols-2">
               <div>
-                <dt className="text-slate-500 dark:text-slate-400">
+                <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">
                   Nama Santri
                 </dt>
-                <dd className="mt-0.5 font-semibold text-slate-900 dark:text-slate-100">
+                <dd className="mt-0.5 font-bold text-[#252822] dark:text-[#FFFDF8]">
                   {selectedTx.nama_santri}
                 </dd>
               </div>
               <div>
-                <dt className="text-slate-500 dark:text-slate-400">
+                <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">
                   Nomor Induk &amp; Kelas
                 </dt>
-                <dd className="mt-0.5 font-mono text-slate-900 dark:text-slate-100">
+                <dd className="mt-0.5 font-bold tabular-nums text-[#252822] dark:text-[#FFFDF8]">
                   {selectedTx.nomor_induk} · {selectedTx.kelas}
                 </dd>
               </div>
               <div>
-                <dt className="text-slate-500 dark:text-slate-400">
+                <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">
                   Jenis Pembayaran
                 </dt>
-                <dd className="mt-0.5 font-medium text-slate-900 dark:text-slate-100">
+                <dd className="mt-0.5 font-semibold text-[#252822] dark:text-[#FFFDF8]">
                   {selectedTx.jenis_pembayaran}
                 </dd>
               </div>
               <div>
-                <dt className="text-slate-500 dark:text-slate-400">
+                <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">
                   Metode Pembayaran
                 </dt>
-                <dd className="mt-0.5 font-medium text-slate-900 dark:text-slate-100">
+                <dd className="mt-0.5 font-semibold text-[#252822] dark:text-[#FFFDF8]">
                   {selectedTx.metode_pembayaran}
                 </dd>
               </div>
               <div>
-                <dt className="text-slate-500 dark:text-slate-400">
+                <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">
                   Tanggal Bayar
                 </dt>
-                <dd className="mt-0.5 tabular-nums text-slate-900 dark:text-slate-100">
+                <dd className="mt-0.5 tabular-nums text-[#252822] dark:text-[#FFFDF8]">
                   {formatTanggalIndonesia(selectedTx.tanggal_bayar)}
                 </dd>
               </div>
               <div>
-                <dt className="text-slate-500 dark:text-slate-400">
+                <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">
                   Petugas Pencatat
                 </dt>
-                <dd className="mt-0.5 text-slate-900 dark:text-slate-100">
+                <dd className="mt-0.5 text-[#252822] dark:text-[#FFFDF8]">
                   {selectedTx.nama_petugas ?? '-'}
                 </dd>
               </div>
@@ -713,7 +717,7 @@ export function PembayaranPage() {
               <button
                 type="button"
                 onClick={() => setSelectedTx(null)}
-                className="rounded-lg border border-slate-200 px-3.5 py-2 font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                className="luxury-btn-outline rounded-xl px-3.5 py-2 font-semibold"
               >
                 Tutup
               </button>
@@ -724,15 +728,15 @@ export function PembayaranPage() {
                   setSelectedTx(null);
                   openSantriDetail(id);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3.5 py-2 font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                className="luxury-btn-outline inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-semibold"
               >
-                <User className="h-3.5 w-3.5" />
+                <User className="h-3.5 w-3.5 text-[#C6A66B]" />
                 <span>Profil Santri</span>
               </button>
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-2 font-medium text-white hover:bg-emerald-800"
+                className="luxury-btn-emerald inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold"
               >
                 <Printer className="h-3.5 w-3.5" />
                 <span>Cetak Kuitansi</span>

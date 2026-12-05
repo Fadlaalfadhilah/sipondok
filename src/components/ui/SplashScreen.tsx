@@ -10,62 +10,61 @@ export function SplashScreen({ exiting }: SplashScreenProps) {
       role="status"
       aria-live="polite"
       aria-label="Memuat SIPONDOK"
-      className={`fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden bg-[#fafbf9] px-6 text-slate-900 transition-opacity duration-400 ease-out dark:bg-[#09110e] dark:text-slate-100 ${
+      className={`fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden bg-[#F8F5ED] px-6 text-[#252822] transition-opacity duration-400 ease-out dark:bg-[#0B261F] dark:text-[#F8F5ED] ${
         exiting ? 'pointer-events-none opacity-0' : 'opacity-100'
       }`}
     >
-      {/* Garis aksen hijau-merah di tepi atas */}
       <div
         aria-hidden="true"
         className="pondok-accent-line fixed inset-x-0 top-0 h-1"
       />
 
-      {/* Latar cahaya halus bernuansa hijau & merah logo */}
+      {/* Latar cahaya lembut bernuansa Deep Emerald & Champagne Gold */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 flex items-center justify-center"
       >
-        <div className="splash-glow-ring h-64 w-64 sm:h-80 sm:w-80 rounded-full bg-gradient-to-tr from-emerald-600/15 via-emerald-500/10 to-red-600/15 blur-3xl dark:from-emerald-500/20 dark:via-emerald-700/10 dark:to-red-500/15" />
+        <div className="splash-glow-ring h-72 w-72 sm:h-96 sm:w-96 rounded-full bg-radial from-[#C6A66B]/22 via-[#123D32]/10 to-transparent blur-3xl dark:from-[#C6A66B]/25 dark:via-[#194B3C]/20" />
       </div>
 
       <div className="relative z-10 flex flex-col items-center text-center">
-        {/* Logo resmi pondok dengan glow lembut */}
         <div className="splash-logo-enter relative flex items-center justify-center">
           <div
             aria-hidden="true"
-            className="absolute -inset-2 rounded-3xl bg-gradient-to-br from-emerald-500/20 via-transparent to-red-500/20 blur-md dark:from-emerald-400/25 dark:to-red-500/20"
+            className="absolute -inset-3 rounded-3xl border border-[#C6A66B]/45 bg-[#FFFDF8]/60 shadow-lg dark:border-[#C6A66B]/35 dark:bg-[#123D32]/70"
           />
           <SipondokLogo
             size="xl"
-            className="relative shadow-lg ring-emerald-700/15 dark:ring-white/20"
+            className="relative shadow-md"
           />
         </div>
 
-        {/* Tulisan SIPONDOK & subjudul */}
-        <div className="splash-title-enter mt-5">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+        <div className="splash-title-enter mt-6">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.26em] text-[#762F3B] dark:text-[#C6A66B]">
+            Platform Administrasi Pesantren
+          </p>
+          <h1 className="mt-1 text-3xl sm:text-4xl font-bold tracking-tight text-[#123D32] dark:text-[#F8F5ED]">
             SIPONDOK
           </h1>
           <div
             aria-hidden="true"
-            className="pondok-accent-line mx-auto mt-2 h-0.5 w-16 rounded-full"
+            className="luxury-gold-rule mx-auto mt-2.5 w-28"
           />
         </div>
 
-        <p className="splash-subtitle-enter mt-2.5 text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300">
-          Sistem Informasi Pondok Pesantren
+        <p className="splash-subtitle-enter mt-3 text-xs sm:text-sm font-semibold text-[#252822] dark:text-[#F8F5ED]">
+          Sistem Informasi Pondok Pesantren Ulumul Qur&apos;an Putra
         </p>
-        <p className="splash-subtitle-enter mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-          Pondok Pesantren Ulumul Qur&apos;an Putra
+        <p className="splash-subtitle-enter mt-0.5 text-[11px] text-[#5A5C52] dark:text-[#C9C2B0]">
+          Duren Mekar · Depok
         </p>
 
-        {/* Loading indicator minimalis */}
-        <div className="splash-loader-enter mt-6 flex flex-col items-center gap-2">
-          <div className="h-1 w-32 sm:w-36 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-            <div className="pondok-accent-line splash-bar-sweep h-full w-2/3 rounded-full" />
+        <div className="splash-loader-enter mt-7 flex flex-col items-center gap-2.5">
+          <div className="h-1 w-36 overflow-hidden rounded-full bg-[#E5DCCB] dark:bg-[#194B3C]">
+            <div className="splash-bar-sweep h-full w-2/3 rounded-full bg-gradient-to-r from-[#123D32] via-[#C6A66B] to-[#762F3B]" />
           </div>
-          <span className="text-[11px] text-slate-500 dark:text-slate-400">
-            Menyiapkan portal pesantren...
+          <span className="text-[11px] text-[#5A5C52] dark:text-[#C9C2B0]">
+            Menyiapkan ruang layanan pesantren...
           </span>
         </div>
       </div>

@@ -20,16 +20,17 @@ export function DataPagination({
   const end = Math.min(totalItems, page * pageSize);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-200 px-4 py-3 text-xs text-slate-600 sm:px-5 dark:border-slate-800 dark:text-slate-400">
+    <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[#E5DCCB] bg-[#F8F5ED]/60 px-4 py-3.5 text-xs text-[#5A5C52] sm:px-5 dark:border-[#C6A66B]/20 dark:bg-[#0B261F]/60 dark:text-[#C9C2B0]">
       <p className="tabular-nums">
-        <span className="font-semibold text-slate-900 dark:text-slate-200">
+        Menampilkan{' '}
+        <span className="font-bold text-[#252822] dark:text-[#F8F5ED]">
           {start}–{end}
         </span>{' '}
         dari{' '}
-        <span className="font-semibold text-slate-900 dark:text-slate-200">
+        <span className="font-bold text-[#252822] dark:text-[#F8F5ED]">
           {totalItems}
         </span>{' '}
-        data
+        entri
       </p>
 
       <div className="flex items-center gap-1.5">
@@ -38,15 +39,15 @@ export function DataPagination({
           disabled={page <= 1}
           onClick={() => onPageChange(page - 1)}
           aria-label="Halaman sebelumnya"
-          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+          className="luxury-btn-outline inline-flex items-center gap-1 rounded-lg px-3 py-1.5 font-semibold disabled:opacity-40"
         >
           <ChevronLeft className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">Sebelumnya</span>
           <span className="sm:hidden">Prev</span>
         </button>
 
-        <span className="px-1.5 font-mono text-xs tabular-nums text-slate-700 dark:text-slate-300">
-          {page}/{totalPages}
+        <span className="rounded-lg border border-[#C6A66B]/30 bg-[#FFFDF8] px-2.5 py-1.5 text-xs font-bold tabular-nums text-[#123D32] dark:bg-[#123D32] dark:text-[#C6A66B]">
+          {page} / {totalPages}
         </span>
 
         <button
@@ -54,7 +55,7 @@ export function DataPagination({
           disabled={page >= totalPages}
           onClick={() => onPageChange(page + 1)}
           aria-label="Halaman berikutnya"
-          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+          className="luxury-btn-outline inline-flex items-center gap-1 rounded-lg px-3 py-1.5 font-semibold disabled:opacity-40"
         >
           <span className="hidden sm:inline">Berikutnya</span>
           <span className="sm:hidden">Next</span>

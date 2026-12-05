@@ -5,9 +5,154 @@
   --font-sans: "Times New Roman", Times, serif;
   --font-serif: "Times New Roman", Times, serif;
   --font-mono: "Times New Roman", Times, serif;
-  --color-emerald-brand: #15803d;
-  --color-crimson-brand: #c81e1e;
-  --color-gold-accent: #b45309;
+
+  --color-emerald-deep: #123D32;
+  --color-emerald-forest: #194B3C;
+  --color-ivory: #F8F5ED;
+  --color-gold-champagne: #C6A66B;
+  --color-warm-white: #FFFDF8;
+  --color-burgundy: #762F3B;
+  --color-charcoal: #252822;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+/* Ketentuan Wajib: Seluruh elemen aplikasi menggunakan Times New Roman */
+* {
+  font-family: "Times New Roman", Times, serif !important;
+}
+
+:root {
+  /* Luxury Islamic Institutional Palette — Ivory Light Mode */
+  --background: #F8F5ED;
+  --foreground: #252822;
+  --card: #FFFDF8;
+  --card-foreground: #252822;
+  --popover: #FFFDF8;
+  --popover-foreground: #252822;
+  --primary: #123D32;
+  --primary-foreground: #FFFDF8;
+  --secondary: #F2ECE0;
+  --secondary-foreground: #123D32;
+  --muted: #EFE8D8;
+  --muted-foreground: #5A5C52;
+  --accent: #C6A66B;
+  --accent-foreground: #123D32;
+  --destructive: #762F3B;
+  --destructive-foreground: #FFFDF8;
+  --border: #DED4C1;
+  --input: #DED4C1;
+  --ring: #C6A66B;
+  --chart-1: #123D32;
+  --chart-2: #C6A66B;
+  --chart-3: #762F3B;
+  --chart-4: #194B3C;
+  --chart-5: #8C6D32;
+
+  /* Sidebar Deep Emerald Identity */
+  --sidebar: #123D32;
+  --sidebar-foreground: #F8F5ED;
+  --sidebar-primary: #C6A66B;
+  --sidebar-primary-foreground: #123D32;
+  --sidebar-accent: #194B3C;
+  --sidebar-accent-foreground: #FFFDF8;
+  --sidebar-border: rgba(198, 166, 107, 0.24);
+  --sidebar-ring: #C6A66B;
+
+  /* SIPONDOK semantic aliases */
+  --sip-bg: #F8F5ED;
+  --sip-surface: #FFFDF8;
+  --sip-surface-muted: #F2ECE0;
+  --sip-ink: #252822;
+  --sip-ink-muted: #5A5C52;
+  --sip-border: #DED4C1;
+  --sip-border-gold: rgba(198, 166, 107, 0.45);
+  --sip-emerald: #123D32;
+  --sip-forest: #194B3C;
+  --sip-gold: #C6A66B;
+  --sip-burgundy: #762F3B;
+}
+
+html.dark {
+  /* Deep Emerald Executive Mode */
+  --background: #0B261F;
+  --foreground: #F8F5ED;
+  --card: #123D32;
+  --card-foreground: #F8F5ED;
+  --popover: #123D32;
+  --popover-foreground: #F8F5ED;
+  --primary: #C6A66B;
+  --primary-foreground: #0B261F;
+  --secondary: #16473A;
+  --secondary-foreground: #F8F5ED;
+  --muted: #16473A;
+  --muted-foreground: #C9C2B0;
+  --accent: #194B3C;
+  --accent-foreground: #C6A66B;
+  --destructive: #A14A58;
+  --destructive-foreground: #FFFDF8;
+  --border: rgba(198, 166, 107, 0.24);
+  --input: rgba(198, 166, 107, 0.28);
+  --ring: #C6A66B;
+  --chart-1: #C6A66B;
+  --chart-2: #52A88B;
+  --chart-3: #E89AA6;
+  --chart-4: #D8BC84;
+  --chart-5: #9ED8BE;
+
+  --sidebar: #091E18;
+  --sidebar-foreground: #F8F5ED;
+  --sidebar-primary: #C6A66B;
+  --sidebar-primary-foreground: #0B261F;
+  --sidebar-accent: #123D32;
+  --sidebar-accent-foreground: #FFFDF8;
+  --sidebar-border: rgba(198, 166, 107, 0.22);
+  --sidebar-ring: #C6A66B;
+
+  --sip-bg: #0B261F;
+  --sip-surface: #123D32;
+  --sip-surface-muted: #16473A;
+  --sip-ink: #F8F5ED;
+  --sip-ink-muted: #C9C2B0;
+  --sip-border: rgba(198, 166, 107, 0.24);
+  --sip-border-gold: rgba(198, 166, 107, 0.45);
+  --sip-emerald: #123D32;
+  --sip-forest: #194B3C;
+  --sip-gold: #C6A66B;
+  --sip-burgundy: #A14A58;
 }
 
 @layer base {
@@ -17,32 +162,208 @@
     font-family: "Times New Roman", Times, serif;
   }
 
+  * {
+    border-color: var(--border);
+  }
+
   body {
-    font-family: "Times New Roman", Times, serif;
-    color: #0f172a;
-    background-color: #fafbf9;
+    color: var(--foreground);
+    background-color: var(--background);
     -webkit-font-smoothing: antialiased;
+    transition: background-color 220ms ease, color 220ms ease;
   }
 
-  button,
-  input,
-  select,
-  textarea,
-  code,
-  pre,
-  kbd,
-  samp,
-  svg text {
-    font-family: "Times New Roman", Times, serif;
-  }
-
-  html.dark body {
-    color: #f1f5f9;
-    background-color: #09110e;
-  }
-
-  h1, h2, h3 {
+  h1,
+  h2,
+  h3,
+  h4 {
     text-wrap: balance;
+  }
+}
+
+@layer components {
+  /* Lyra Hairline Architectural Ledger Grid (adapted from shadcndashboard) */
+  .bento-ledger {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 1px;
+    padding: 1px;
+    background-color: var(--border);
+    border: 1px solid var(--border);
+  }
+
+  .bento-cell {
+    background-color: var(--card);
+    color: var(--card-foreground);
+    min-width: 0;
+  }
+
+  .institutional-inset {
+    background-color: var(--background);
+    border: 1px solid var(--border);
+  }
+
+  .editorial-rule {
+    height: 1px;
+    width: 100%;
+    background-color: var(--border);
+  }
+
+  .luxury-card {
+    background-color: var(--card);
+    border: 1px solid var(--border);
+    box-shadow: 0 1px 4px -2px rgba(18, 61, 50, 0.06);
+  }
+
+  html.dark .luxury-card {
+    box-shadow: 0 2px 12px -4px rgba(0, 0, 0, 0.35);
+  }
+
+  .luxury-card-interactive {
+    background-color: var(--card);
+    border: 1px solid var(--border);
+    box-shadow: 0 1px 4px -2px rgba(18, 61, 50, 0.05);
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 180ms ease,
+      box-shadow 180ms ease;
+  }
+
+  .luxury-card-interactive:hover {
+    transform: translateY(-1px);
+    border-color: var(--sip-gold);
+    box-shadow: 0 8px 20px -10px rgba(18, 61, 50, 0.14);
+  }
+
+  html.dark .luxury-card-interactive:hover {
+    box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.45);
+  }
+
+  .luxury-surface-soft {
+    background-color: var(--secondary);
+    border: 1px solid var(--border);
+  }
+
+  .luxury-gold-rule {
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(198, 166, 107, 0.7) 20%,
+      #C6A66B 50%,
+      rgba(198, 166, 107, 0.7) 80%,
+      transparent 100%
+    );
+  }
+
+  .pondok-accent-line {
+    background: linear-gradient(
+      90deg,
+      #123D32 0%,
+      #194B3C 52%,
+      #C6A66B 78%,
+      #762F3B 100%
+    );
+  }
+
+  .luxury-input {
+    width: 100%;
+    border-radius: 0.5rem;
+    border: 1px solid var(--input);
+    background-color: var(--card);
+    color: var(--foreground);
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+  }
+
+  .luxury-input::placeholder {
+    color: var(--muted-foreground);
+    opacity: 0.72;
+  }
+
+  .luxury-input:focus {
+    outline: none;
+    border-color: #C6A66B;
+    box-shadow: 0 0 0 2px rgba(198, 166, 107, 0.22);
+  }
+
+  .luxury-btn-emerald {
+    background-color: #123D32;
+    color: #FFFDF8;
+    border: 1px solid #194B3C;
+    transition: background-color 150ms ease, transform 120ms ease, box-shadow 150ms ease;
+  }
+
+  .luxury-btn-emerald:hover:not(:disabled) {
+    background-color: #194B3C;
+    box-shadow: 0 3px 12px -4px rgba(18, 61, 50, 0.35);
+  }
+
+  .luxury-btn-emerald:active:not(:disabled) {
+    transform: scale(0.985);
+  }
+
+  .luxury-btn-burgundy {
+    background-color: #762F3B;
+    color: #FFFDF8;
+    border: 1px solid #8A3947;
+    transition: background-color 150ms ease, transform 120ms ease, box-shadow 150ms ease;
+  }
+
+  .luxury-btn-burgundy:hover:not(:disabled) {
+    background-color: #632530;
+    box-shadow: 0 3px 12px -4px rgba(118, 47, 59, 0.35);
+  }
+
+  .luxury-btn-burgundy:active:not(:disabled) {
+    transform: scale(0.985);
+  }
+
+  .luxury-btn-outline {
+    background-color: var(--card);
+    color: var(--foreground);
+    border: 1px solid var(--border);
+    transition: background-color 150ms ease, border-color 150ms ease, transform 120ms ease;
+  }
+
+  .luxury-btn-outline:hover:not(:disabled) {
+    background-color: var(--secondary);
+    border-color: #C6A66B;
+  }
+
+  .luxury-btn-outline:active:not(:disabled) {
+    transform: scale(0.985);
+  }
+
+  .luxury-skeleton {
+    position: relative;
+    overflow: hidden;
+    background-color: #EFE8D8;
+  }
+
+  html.dark .luxury-skeleton {
+    background-color: #194B3C;
+  }
+
+  .luxury-skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(255, 253, 248, 0.55) 50%,
+      transparent 100%
+    );
+    animation: luxuryShimmer 1.6s infinite;
+  }
+
+  html.dark .luxury-skeleton::after {
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(198, 166, 107, 0.16) 50%,
+      transparent 100%
+    );
   }
 }
 
@@ -51,21 +372,10 @@
   font-feature-settings: "tnum" 1;
 }
 
-/* Garis aksen identitas hijau-merah resmi pondok */
-.pondok-accent-line {
-  background: linear-gradient(90deg, #15803d 0%, #16a34a 68%, #c81e1e 100%);
-}
-
-/* Pola kisi geometris Islami halus (hanya untuk aksen permukaan dekoratif) */
-.islamic-lattice-bg {
-  background-color: #042b1d;
-  background-image: url("data:image/svg+xml,%3Csvg width='56' height='56' viewBox='0 0 56 56' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.065' stroke-width='1'%3E%3Cpath d='M28 4l6.5 17.5L52 28l-17.5 6.5L28 52l-6.5-17.5L4 28l17.5-6.5z'/%3E%3Ccircle cx='28' cy='28' r='8'/%3E%3C/g%3E%3C/svg%3E");
-  background-repeat: repeat;
-  background-position: 0 0;
-}
-
-.islamic-lattice-subtle {
-  background-image: linear-gradient(135deg, rgba(21, 128, 61, 0.05) 0%, rgba(200, 30, 30, 0.03) 100%);
+@keyframes luxuryShimmer {
+  100% {
+    transform: translateX(100%);
+  }
 }
 
 @keyframes fadeIn {
@@ -82,7 +392,7 @@
 @keyframes splashLogoReveal {
   0% {
     opacity: 0;
-    transform: scale(0.84) translateY(6px);
+    transform: scale(0.86) translateY(8px);
   }
   100% {
     opacity: 1;
@@ -91,13 +401,14 @@
 }
 
 @keyframes splashGlowPulse {
-  0%, 100% {
+  0%,
+  100% {
     opacity: 0.45;
-    transform: scale(0.96);
+    transform: scale(0.97);
   }
   50% {
     opacity: 0.85;
-    transform: scale(1.06);
+    transform: scale(1.04);
   }
 }
 
@@ -129,22 +440,22 @@
 }
 
 .splash-glow-ring {
-  animation: splashGlowPulse 2200ms ease-in-out infinite;
+  animation: splashGlowPulse 2400ms ease-in-out infinite;
 }
 
 .splash-title-enter {
   opacity: 0;
-  animation: splashTextRise 520ms cubic-bezier(0.16, 1, 0.3, 1) 240ms forwards;
+  animation: splashTextRise 520ms cubic-bezier(0.16, 1, 0.3, 1) 220ms forwards;
 }
 
 .splash-subtitle-enter {
   opacity: 0;
-  animation: splashTextRise 520ms cubic-bezier(0.16, 1, 0.3, 1) 380ms forwards;
+  animation: splashTextRise 520ms cubic-bezier(0.16, 1, 0.3, 1) 360ms forwards;
 }
 
 .splash-loader-enter {
   opacity: 0;
-  animation: splashTextRise 420ms ease-out 500ms forwards;
+  animation: splashTextRise 420ms ease-out 480ms forwards;
 }
 
 .splash-bar-sweep {
@@ -157,9 +468,14 @@
   .splash-title-enter,
   .splash-subtitle-enter,
   .splash-loader-enter,
-  .splash-bar-sweep {
+  .splash-bar-sweep,
+  .luxury-skeleton::after {
     animation: none !important;
     opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .luxury-card-interactive:hover {
     transform: none !important;
   }
 }
@@ -170,5 +486,10 @@
   nav,
   .no-print {
     display: none !important;
+  }
+
+  body {
+    background-color: #ffffff !important;
+    color: #000000 !important;
   }
 }

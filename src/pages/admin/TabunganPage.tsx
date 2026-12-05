@@ -179,11 +179,11 @@ export function TabunganPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-7xl min-w-0 space-y-6">
       {loadError && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300"
+          className="flex items-start gap-2.5 rounded-2xl border border-[#762F3B]/45 bg-[#FFFDF8] px-4 py-3 text-xs text-[#762F3B] dark:bg-[#2A1418] dark:text-[#E89AA6]"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{loadError}</span>
@@ -192,20 +192,23 @@ export function TabunganPage() {
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         {/* Panel Pencarian Cepat Saldo */}
-        <section className="xl:col-span-5 min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white self-start dark:border-slate-800 dark:bg-slate-900">
-          <div className="border-b border-slate-200 p-4 sm:p-5 space-y-3 dark:border-slate-800">
+        <section className="luxury-card xl:col-span-5 min-w-0 overflow-hidden rounded-2xl self-start">
+          <div className="border-b border-[#E5DCCB] p-4 sm:p-6 space-y-3 dark:border-[#C6A66B]/20">
             <div>
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#C6A66B]">
+                Rekening Uang Saku
+              </p>
+              <h2 className="mt-0.5 text-base font-bold text-[#123D32] dark:text-[#FFFDF8]">
                 Cari Saldo Tabungan Santri
               </h2>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
                 Saldo dihitung konsisten dari ledger mutasi setoran dan penarikan santri.
               </p>
             </div>
 
             <div className="relative">
               <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C6A66B]"
                 aria-hidden="true"
               />
               <label htmlFor="cari-tabungan" className="sr-only">
@@ -221,19 +224,16 @@ export function TabunganPage() {
                   void loadSummary(val);
                 }}
                 placeholder="Cari No. Induk atau Nama Santri..."
-                className="w-full rounded-lg border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-4 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="luxury-input py-2.5 pl-9 pr-4 text-sm"
               />
             </div>
           </div>
 
-          <div className="divide-y divide-slate-100 max-h-[540px] overflow-y-auto dark:divide-slate-800">
+          <div className="divide-y divide-[#E5DCCB]/70 max-h-[540px] overflow-y-auto dark:divide-[#C6A66B]/15">
             {loadingList ? (
-              <div className="p-5 space-y-3 animate-pulse">
+              <div className="p-5 space-y-3">
                 {[1, 2, 3, 4].map((i) => (
-                  <div
-                    key={i}
-                    className="h-12 rounded-lg bg-slate-100 dark:bg-slate-800"
-                  />
+                  <div key={i} className="luxury-skeleton h-14 rounded-xl" />
                 ))}
               </div>
             ) : daftarTabungan.length === 0 ? (
@@ -255,30 +255,30 @@ export function TabunganPage() {
                     }}
                     className={`flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors ${
                       active
-                        ? 'bg-emerald-50/90 dark:bg-emerald-950/40'
-                        : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                        ? 'border-l-2 border-l-[#C6A66B] bg-secondary'
+                        : 'hover:bg-secondary/50'
                     }`}
                   >
                     <div className="min-w-0">
                       <p
-                        className={`text-sm font-medium truncate ${
+                        className={`text-sm font-bold truncate ${
                           active
-                            ? 'text-emerald-950 dark:text-emerald-300'
-                            : 'text-slate-900 dark:text-slate-100'
+                            ? 'text-[#123D32] dark:text-[#FFFDF8]'
+                            : 'text-[#252822] dark:text-[#FFFDF8]'
                         }`}
                       >
                         {s.nama_santri}
                       </p>
-                      <p className="font-mono text-xs text-slate-500 tabular-nums dark:text-slate-400">
+                      <p className="text-xs text-[#5A5C52] tabular-nums dark:text-[#C9C2B0]">
                         {s.nomor_induk} · {s.kelas}
                       </p>
                     </div>
                     <div className="text-right shrink-0">
-                      <p className="font-mono text-sm font-semibold text-emerald-700 tabular-nums dark:text-emerald-400">
+                      <p className="text-sm font-bold text-[#123D32] tabular-nums dark:text-[#C6A66B]">
                         {formatRupiah(Number(s.saldo_ledger))}
                       </p>
                       {s.terakhir_transaksi && (
-                        <p className="text-xs text-slate-400 tabular-nums">
+                        <p className="text-[11px] text-[#5A5C52] tabular-nums dark:text-[#C9C2B0]">
                           {formatTanggalIndonesia(s.terakhir_transaksi)}
                         </p>
                       )}
@@ -293,7 +293,7 @@ export function TabunganPage() {
         {/* Panel Catat Transaksi & Riwayat */}
         <section className="xl:col-span-7 min-w-0 space-y-6">
           {!selectedRow ? (
-            <div className="rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+            <div className="luxury-card rounded-2xl">
               <EmptyState
                 icon={Wallet}
                 title="Pilih Rekening Tabungan Santri"
@@ -302,36 +302,36 @@ export function TabunganPage() {
             </div>
           ) : (
             <>
-              <div className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900">
-                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-4 border-b border-slate-200 pb-4 dark:border-slate-800">
+              <div className="luxury-card min-w-0 overflow-hidden rounded-2xl p-5 sm:p-6">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-4 border-b border-[#E5DCCB] pb-4 dark:border-[#C6A66B]/20">
                   <div className="min-w-0">
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Rekening Tabungan Santri Terpilih
+                    <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#C6A66B]">
+                      Rekening Tabungan Terpilih
                     </p>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-2">
-                      <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <h2 className="text-base font-bold text-[#123D32] dark:text-[#FFFDF8]">
                         {selectedRow.nama_santri} ·{' '}
-                        <span className="font-mono text-sm text-emerald-700 dark:text-emerald-400">
+                        <span className="text-sm tabular-nums text-[#8C6D32] dark:text-[#C6A66B]">
                           {selectedRow.nomor_induk}
                         </span>
                       </h2>
                       <button
                         type="button"
                         onClick={() => openSantriDetail(selectedRow.id)}
-                        className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                        className="luxury-btn-outline inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold"
                       >
-                        <Eye className="h-3 w-3" />
+                        <Eye className="h-3 w-3 text-[#C6A66B]" />
                         <span>Profil</span>
                       </button>
                     </div>
                   </div>
 
-                  <div className="w-full sm:w-auto rounded-lg border border-emerald-200 bg-emerald-50/70 px-4 py-2.5 text-left sm:text-right dark:border-emerald-800/60 dark:bg-emerald-950/40">
-                    <p className="flex items-center justify-start sm:justify-end gap-1.5 text-xs font-medium text-emerald-800 dark:text-emerald-300">
+                  <div className="w-full sm:w-auto rounded-xl border border-[#C6A66B]/55 bg-[#123D32] px-4 py-2.5 text-left sm:text-right text-[#FFFDF8]">
+                    <p className="flex items-center justify-start sm:justify-end gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#C6A66B]">
                       <Wallet className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       <span>Saldo Ledger Saat Ini</span>
                     </p>
-                    <p className="mt-0.5 font-mono text-xl font-semibold text-emerald-950 tabular-nums dark:text-emerald-200">
+                    <p className="mt-0.5 text-xl font-bold text-[#FFFDF8] tabular-nums">
                       {formatRupiah(saldoSaatIni)}
                     </p>
                   </div>
@@ -341,7 +341,7 @@ export function TabunganPage() {
                   {errorMsg && (
                     <div
                       role="alert"
-                      className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300"
+                      className="flex items-start gap-2 rounded-xl border border-[#762F3B]/45 bg-[#FFFDF8] px-3.5 py-2.5 text-xs text-[#762F3B] dark:bg-[#2A1418] dark:text-[#E89AA6]"
                     >
                       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                       <span>{errorMsg}</span>
@@ -350,10 +350,10 @@ export function TabunganPage() {
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
-                      <span className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300">
+                      <span className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]">
                         Jenis Transaksi
                       </span>
-                      <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
+                      <div className="grid grid-cols-2 gap-1 rounded-xl border border-[#E5DCCB] bg-[#F2ECE0] p-1 dark:border-[#C6A66B]/20 dark:bg-[#0B261F]">
                         {(
                           [
                             { id: 'setoran', label: 'Setoran' },
@@ -364,10 +364,10 @@ export function TabunganPage() {
                             key={jenis.id}
                             type="button"
                             onClick={() => setJenisTransaksi(jenis.id)}
-                            className={`rounded-md py-2 text-xs font-medium transition-colors ${
+                            className={`rounded-lg py-2 text-xs font-bold transition-colors ${
                               jenisTransaksi === jenis.id
-                                ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
-                                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                                ? 'bg-[#123D32] text-[#FFFDF8] shadow-xs dark:bg-[#194B3C] dark:text-[#C6A66B]'
+                                : 'text-[#5A5C52] hover:text-[#123D32] dark:text-[#C9C2B0] dark:hover:text-[#FFFDF8]'
                             }`}
                           >
                             {jenis.label}
@@ -379,7 +379,7 @@ export function TabunganPage() {
                     <div>
                       <label
                         htmlFor="tab-nominal"
-                        className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
+                        className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
                       >
                         Nominal (Rp)
                       </label>
@@ -390,7 +390,7 @@ export function TabunganPage() {
                         value={nominalInput}
                         onChange={(e) => setNominalInput(e.target.value)}
                         placeholder="Contoh: 50000"
-                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono tabular-nums text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        className="luxury-input px-3.5 py-2 text-sm tabular-nums font-bold"
                       />
                     </div>
                   </div>
@@ -398,7 +398,7 @@ export function TabunganPage() {
                   <div>
                     <label
                       htmlFor="tab-catatan"
-                      className="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300"
+                      className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
                     >
                       Keterangan Singkat (Opsional)
                     </label>
@@ -408,7 +408,7 @@ export function TabunganPage() {
                       value={keterangan}
                       onChange={(e) => setKeterangan(e.target.value)}
                       placeholder="Contoh: Uang jajan istirahat pagi"
-                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                      className="luxury-input px-3.5 py-2 text-sm"
                     />
                   </div>
 
@@ -416,7 +416,7 @@ export function TabunganPage() {
                     <button
                       type="submit"
                       disabled={submitting}
-                      className="inline-flex items-center justify-center rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-800 disabled:opacity-50 transition-colors"
+                      className="luxury-btn-emerald inline-flex items-center justify-center rounded-xl px-5 py-2.5 text-sm font-bold disabled:opacity-50"
                     >
                       {submitting
                         ? 'Menyimpan Transaksi...'
@@ -426,13 +426,13 @@ export function TabunganPage() {
                 </form>
               </div>
 
-              <div className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-                <div className="flex flex-col gap-3 border-b border-slate-200 px-4 sm:px-5 py-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
-                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              <div className="luxury-card min-w-0 overflow-hidden rounded-2xl">
+                <div className="flex flex-col gap-3 border-b border-[#E5DCCB] px-4 sm:px-6 py-4 sm:flex-row sm:items-center sm:justify-between dark:border-[#C6A66B]/20">
+                  <h3 className="text-base font-bold text-[#123D32] dark:text-[#FFFDF8]">
                     Riwayat Transaksi Tabungan
                   </h3>
 
-                  <div className="flex flex-wrap sm:inline-flex items-center gap-1 rounded-lg bg-slate-100 p-1 w-full sm:w-auto dark:bg-slate-800">
+                  <div className="flex flex-wrap sm:inline-flex items-center gap-1 rounded-xl border border-[#E5DCCB] bg-[#F2ECE0] p-1 w-full sm:w-auto dark:border-[#C6A66B]/20 dark:bg-[#0B261F]">
                     {(
                       [
                         { id: 'semua', label: 'Semua' },
@@ -447,10 +447,10 @@ export function TabunganPage() {
                           setJenisFilter(item.id);
                           setHistoryPage(1);
                         }}
-                        className={`flex-1 sm:flex-initial rounded-md px-3 py-1.5 text-center text-xs font-medium transition-colors ${
+                        className={`flex-1 sm:flex-initial rounded-lg px-3 py-1.5 text-center text-xs font-bold transition-colors ${
                           jenisFilter === item.id
-                            ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
-                            : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                            ? 'bg-[#123D32] text-[#FFFDF8] shadow-xs dark:bg-[#194B3C] dark:text-[#C6A66B]'
+                            : 'text-[#5A5C52] hover:text-[#123D32] dark:text-[#C9C2B0] dark:hover:text-[#FFFDF8]'
                         }`}
                       >
                         {item.label}
@@ -460,14 +460,11 @@ export function TabunganPage() {
                 </div>
 
                 {/* Mobile Card View (< md) */}
-                <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+                <div className="md:hidden divide-y divide-[#E5DCCB]/70 dark:divide-[#C6A66B]/15">
                   {loadingHistory ? (
-                    <div className="p-4 space-y-3 animate-pulse">
+                    <div className="p-4 space-y-3">
                       {[1, 2, 3].map((i) => (
-                        <div
-                          key={i}
-                          className="h-20 rounded-lg bg-slate-100 dark:bg-slate-800"
-                        />
+                        <div key={i} className="luxury-skeleton h-20 rounded-xl" />
                       ))}
                     </div>
                   ) : paginatedHistory.length === 0 ? (
@@ -486,10 +483,10 @@ export function TabunganPage() {
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <span
-                              className={`inline-flex items-center gap-1 text-xs font-semibold ${
+                              className={`inline-flex items-center gap-1 text-xs font-bold ${
                                 tx.jenis_transaksi === 'setoran'
-                                  ? 'text-emerald-700 dark:text-emerald-400'
-                                  : 'text-amber-700 dark:text-amber-400'
+                                  ? 'text-[#123D32] dark:text-[#C6A66B]'
+                                  : 'text-[#762F3B] dark:text-[#E89AA6]'
                               }`}
                             >
                               {tx.jenis_transaksi === 'setoran' ? (
@@ -501,32 +498,32 @@ export function TabunganPage() {
                                 ? 'Setoran'
                                 : 'Penarikan'}
                             </span>
-                            <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
+                            <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
                               {tx.keterangan || '-'}
                               {tx.nama_petugas ? ` · ${tx.nama_petugas}` : ''}
                             </p>
                           </div>
                           <div className="text-right shrink-0">
-                            <p className="font-mono text-sm font-bold tabular-nums text-slate-900 dark:text-white">
+                            <p className="text-sm font-bold tabular-nums text-[#252822] dark:text-[#FFFDF8]">
                               {tx.jenis_transaksi === 'setoran' ? '+' : '-'}
                               {formatRupiah(Number(tx.nominal))}
                             </p>
-                            <p className="font-mono text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+                            <p className="text-[11px] text-[#5A5C52] tabular-nums dark:text-[#C9C2B0]">
                               Saldo {formatRupiah(Number(tx.saldo_baru))}
                             </p>
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                        <div className="flex items-center justify-between gap-2 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
                           <span className="tabular-nums">
                             {formatTanggalIndonesia(tx.tanggal_transaksi)}
                           </span>
                           <button
                             type="button"
                             onClick={() => setSelectedTx(tx)}
-                            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                            className="luxury-btn-outline inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold"
                           >
-                            <Eye className="h-3.5 w-3.5" />
+                            <Eye className="h-3.5 w-3.5 text-[#C6A66B]" />
                             <span>Detail</span>
                           </button>
                         </div>
@@ -538,15 +535,15 @@ export function TabunganPage() {
                 <div className="hidden md:block overflow-x-auto">
                   <table className="w-full text-left text-sm">
                     <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-400">
-                        <th className="px-5 py-3">Tanggal</th>
-                        <th className="px-4 py-3">Jenis &amp; Keterangan</th>
-                        <th className="px-4 py-3 text-right">Nominal</th>
-                        <th className="px-4 py-3 text-right">Saldo Baru</th>
-                        <th className="px-5 py-3 text-right">Aksi</th>
+                      <tr className="border-b border-[#E5DCCB] bg-[#F2ECE0]/80 text-[11px] font-bold uppercase tracking-wider text-[#123D32] dark:border-[#C6A66B]/20 dark:bg-[#0B261F] dark:text-[#C6A66B]">
+                        <th className="px-5 py-3.5">Tanggal</th>
+                        <th className="px-4 py-3.5">Jenis &amp; Keterangan</th>
+                        <th className="px-4 py-3.5 text-right">Nominal</th>
+                        <th className="px-4 py-3.5 text-right">Saldo Baru</th>
+                        <th className="px-5 py-3.5 text-right">Aksi</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    <tbody className="divide-y divide-[#E5DCCB]/70 dark:divide-[#C6A66B]/15">
                       {loadingHistory ? (
                         <TableRowsSkeleton rows={4} columns={5} />
                       ) : paginatedHistory.length === 0 ? (
@@ -567,17 +564,17 @@ export function TabunganPage() {
                         paginatedHistory.map((tx) => (
                           <tr
                             key={tx.id}
-                            className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
+                            className="hover:bg-[#F2ECE0]/45 transition-colors dark:hover:bg-[#16473A]/35"
                           >
-                            <td className="px-5 py-3 text-xs text-slate-600 tabular-nums whitespace-nowrap dark:text-slate-400">
+                            <td className="px-5 py-3.5 text-xs text-[#5A5C52] tabular-nums whitespace-nowrap dark:text-[#C9C2B0]">
                               {formatTanggalIndonesia(tx.tanggal_transaksi)}
                             </td>
-                            <td className="px-4 py-3">
+                            <td className="px-4 py-3.5">
                               <span
-                                className={`inline-flex items-center gap-1 text-xs font-medium ${
+                                className={`inline-flex items-center gap-1 text-xs font-bold ${
                                   tx.jenis_transaksi === 'setoran'
-                                    ? 'text-emerald-700 dark:text-emerald-400'
-                                    : 'text-amber-700 dark:text-amber-400'
+                                    ? 'text-[#123D32] dark:text-[#C6A66B]'
+                                    : 'text-[#762F3B] dark:text-[#E89AA6]'
                                 }`}
                               >
                                 {tx.jenis_transaksi === 'setoran' ? (
@@ -589,25 +586,25 @@ export function TabunganPage() {
                                   ? 'Setoran'
                                   : 'Penarikan'}
                               </span>
-                              <p className="text-xs text-slate-500 dark:text-slate-400">
+                              <p className="text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
                                 {tx.keterangan || '-'}
                                 {tx.nama_petugas ? ` · ${tx.nama_petugas}` : ''}
                               </p>
                             </td>
-                            <td className="px-4 py-3 text-right font-mono font-medium tabular-nums text-slate-800 dark:text-slate-200">
+                            <td className="px-4 py-3.5 text-right font-bold tabular-nums text-[#252822] dark:text-[#FFFDF8]">
                               {tx.jenis_transaksi === 'setoran' ? '+' : '-'}
                               {formatRupiah(Number(tx.nominal))}
                             </td>
-                            <td className="px-4 py-3 text-right font-mono font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                            <td className="px-4 py-3.5 text-right font-bold text-[#123D32] tabular-nums dark:text-[#C6A66B]">
                               {formatRupiah(Number(tx.saldo_baru))}
                             </td>
-                            <td className="px-5 py-3 text-right">
+                            <td className="px-5 py-3.5 text-right">
                               <button
                                 type="button"
                                 onClick={() => setSelectedTx(tx)}
-                                className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap"
+                                className="luxury-btn-outline inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold whitespace-nowrap"
                               >
-                                <Eye className="h-3.5 w-3.5" />
+                                <Eye className="h-3.5 w-3.5 text-[#C6A66B]" />
                                 <span>Detail</span>
                               </button>
                             </td>
@@ -643,15 +640,9 @@ export function TabunganPage() {
       >
         {selectedTx && (
           <div className="space-y-4">
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/60">
+            <div className="rounded-xl border border-[#C6A66B]/55 bg-[#123D32] p-4 text-[#FFFDF8]">
               <div className="flex items-center justify-between">
-                <span
-                  className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
-                    selectedTx.jenis_transaksi === 'setoran'
-                      ? 'text-emerald-700 dark:text-emerald-400'
-                      : 'text-amber-700 dark:text-amber-400'
-                  }`}
-                >
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#C6A66B]">
                   {selectedTx.jenis_transaksi === 'setoran' ? (
                     <ArrowDownLeft className="h-4 w-4" />
                   ) : (
@@ -661,56 +652,56 @@ export function TabunganPage() {
                     ? 'Setoran Tabungan'
                     : 'Penarikan Tabungan'}
                 </span>
-                <span className="text-xs text-slate-500 tabular-nums dark:text-slate-400">
+                <span className="text-xs text-[#E5DCCB] tabular-nums">
                   {formatTanggalIndonesia(selectedTx.tanggal_transaksi)}
                 </span>
               </div>
-              <p className="mt-2 font-mono text-2xl font-bold text-slate-900 tabular-nums dark:text-white">
+              <p className="mt-2 text-2xl font-bold text-[#FFFDF8] tabular-nums">
                 {selectedTx.jenis_transaksi === 'setoran' ? '+' : '-'}
                 {formatRupiah(Number(selectedTx.nominal))}
               </p>
             </div>
 
-            <dl className="divide-y divide-slate-100 text-xs dark:divide-slate-800">
+            <dl className="divide-y divide-[#E5DCCB]/70 text-xs dark:divide-[#C6A66B]/15">
               <div className="flex justify-between gap-4 py-2.5">
-                <dt className="text-slate-500 dark:text-slate-400">
+                <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">
                   Saldo Sebelumnya
                 </dt>
-                <dd className="font-mono font-medium text-slate-800 tabular-nums dark:text-slate-200">
+                <dd className="font-semibold text-[#252822] tabular-nums dark:text-[#FFFDF8]">
                   {formatRupiah(Number(selectedTx.saldo_sebelumnya))}
                 </dd>
               </div>
               <div className="flex justify-between gap-4 py-2.5">
-                <dt className="text-slate-500 dark:text-slate-400">
+                <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">
                   Saldo Setelah Mutasi
                 </dt>
-                <dd className="font-mono font-semibold text-emerald-700 tabular-nums dark:text-emerald-400">
+                <dd className="font-bold text-[#123D32] tabular-nums dark:text-[#C6A66B]">
                   {formatRupiah(Number(selectedTx.saldo_baru))}
                 </dd>
               </div>
               <div className="flex justify-between gap-4 py-2.5">
-                <dt className="text-slate-500 dark:text-slate-400">
+                <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">
                   Keterangan
                 </dt>
-                <dd className="text-right font-medium text-slate-900 dark:text-slate-100">
+                <dd className="text-right font-semibold text-[#252822] dark:text-[#FFFDF8]">
                   {selectedTx.keterangan || '-'}
                 </dd>
               </div>
               <div className="flex justify-between gap-4 py-2.5">
-                <dt className="text-slate-500 dark:text-slate-400">
+                <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">
                   Petugas Pencatat
                 </dt>
-                <dd className="font-medium text-slate-900 dark:text-slate-100">
+                <dd className="font-semibold text-[#252822] dark:text-[#FFFDF8]">
                   {selectedTx.nama_petugas || 'Staf Administrasi'}
                 </dd>
               </div>
             </dl>
 
-            <div className="flex justify-end border-t border-slate-200 pt-4 dark:border-slate-800">
+            <div className="flex justify-end border-t border-[#E5DCCB] pt-4 dark:border-[#C6A66B]/20">
               <button
                 type="button"
                 onClick={() => setSelectedTx(null)}
-                className="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-800 transition-colors"
+                className="luxury-btn-emerald rounded-xl px-4 py-2 text-xs font-bold"
               >
                 Tutup
               </button>
