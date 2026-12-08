@@ -5,6 +5,10 @@ import {
   createSupabaseAdminRouter,
   getSupabaseConnectionStatus,
 } from './routes/supabaseAdminRoutes.ts';
+import {
+  createGoogleAuthApiRouter,
+  handleGoogleOAuthCallback,
+} from './routes/googleAuthRoutes.ts';
 
 export function createApiApp() {
   const app = express();
@@ -58,6 +62,10 @@ export function createApiApp() {
     res.setHeader('Cache-Control', 'no-store, max-age=0');
     res.send(`window.__SIPONDOK_PUBLIC_CONFIG__ = ${payload};`);
   });
+
+  // Google OAuth routes & popup callback handler
+  app.use('/api/auth/google', createGoogleAuthApiRouter());
+  app.get(['/auth/callback', '/auth/callback/'], handleGoogleOAuthCallback);
 
   // Supabase Server Admin & Status Routes
   app.use('/api/supabase', createSupabaseAdminRouter());

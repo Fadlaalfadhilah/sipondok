@@ -59,6 +59,7 @@ export interface PengumumanPondok {
   judul: string;
   isi: string;
   kategori: 'Informasi' | 'Pembayaran' | 'Kegiatan';
+  created_at?: string;
 }
 
 export interface SupabaseStatus {
@@ -192,6 +193,8 @@ export interface TunggakanRow {
   nama_wali?: string;
   no_wa_wali?: string;
   status_aktif?: StatusAktifSantri;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export type MetodePembayaran = 'Tunai' | 'Virtual Account BSI';
@@ -243,6 +246,7 @@ export interface TabunganTxRow {
   nomor_induk?: string;
   nama_santri?: string;
   kelas?: string;
+  created_at?: string;
 }
 
 export interface LogPengirimanRow {
@@ -319,3 +323,21 @@ export interface WaliLinkRequest {
     wali_user_id: string | null;
   } | null;
 }
+
+export interface WaliSantriOption {
+  id: number;
+  nomor_induk: string;
+  nama_santri: string;
+  kelas: string;
+  already_linked: boolean;
+}
+
+export interface GoogleAuthStatus {
+  googleEnabled: boolean;
+  serverGoogleEnabled: boolean;
+  supabaseGoogleEnabled: boolean;
+  supabaseHost: string;
+  supabaseCallbackUrl: string | null;
+  appCallbackUrl: string;
+}
+

@@ -88,7 +88,7 @@ async function verifySupabaseAccessToken(
   anonClient: NonNullable<ReturnType<typeof createServerAnonClient>>,
   env: ReturnType<typeof getServerSupabaseEnv>
 ): Promise<
-  | { ok: true; user: { id: string; email?: string } }
+  | { ok: true; user: { id: string; email?: string; user_metadata?: Record<string, unknown> } }
   | { ok: false; status: number; error: string; technicalDetails: string }
 > {
   const serverHost = extractSupabaseHost(env.url);
@@ -122,6 +122,7 @@ async function verifySupabaseAccessToken(
       user: {
         id: callerAuth.user.id,
         email: callerAuth.user.email ?? undefined,
+        user_metadata: (callerAuth.user.user_metadata ?? {}) as Record<string, unknown>,
       },
     };
   }
@@ -403,6 +404,99 @@ export async function getSupabaseConnectionStatus() {
   };
 }
 
+async function autoLinkSantriForWali(
+  adminClient: NonNullable<ReturnType<typeof createServerAdminClient>>,
+  waliUserId: string,
+  rawSantriId: unknown
+): Promise<{
+  linkedSantri: {
+    id: number;
+    nomor_induk: string;
+    nama_santri: string;
+    kelas: string;
+  } | null;
+  linkNotice?: string;
+}> {
+  const santriId = Number(rawSantriId);
+  if (!Number.isInteger(santriId) || santriId <= 0) {
+    return { linkedSantri: null };
+  }
+
+  const { data: santriRow, error: santriErr } = await adminClient
+    .from('santri')
+    .select('id, nomor_induk, nama_santri, kelas, wali_user_id')
+    .eq('id', santriId)
+    .maybeSingle();
+
+  if (santriErr || !santriRow) {
+    return {
+      linkedSantri: null,
+      linkNotice: 'Data santri pilihan tidak ditemukan di database.',
+    };
+  }
+
+  if (santriRow.wali_user_id === waliUserId) {
+    return {
+      linkedSantri: {
+        id: Number(santriRow.id),
+        nomor_induk: String(santriRow.nomor_induk),
+        nama_santri: String(santriRow.nama_santri),
+        kelas: String(santriRow.kelas),
+      },
+    };
+  }
+
+  if (santriRow.wali_user_id && santriRow.wali_user_id !== waliUserId) {
+    return {
+      linkedSantri: null,
+      linkNotice:
+        'Santri pilihan tersebut sudah terhubung ke akun wali lain. Anda dapat mengajukan penautan di beranda wali.',
+    };
+  }
+
+  const { data: claimed, error: claimErr } = await adminClient
+    .from('santri')
+    .update({ wali_user_id: waliUserId })
+    .eq('id', santriId)
+    .is('wali_user_id', null)
+    .select('id, nomor_induk, nama_santri, kelas')
+    .maybeSingle();
+
+  if (claimErr || !claimed) {
+    return {
+      linkedSantri: null,
+      linkNotice:
+        claimErr?.message ??
+        'Santri tidak dapat ditautkan otomatis saat ini.',
+    };
+  }
+
+  try {
+    await adminClient.from('pengajuan_wali_santri').insert({
+      wali_user_id: waliUserId,
+      santri_id: Number(claimed.id),
+      nomor_induk_input: String(claimed.nomor_induk),
+      metode_verifikasi: 'kode_verifikasi',
+      kode_terverifikasi: true,
+      status: 'disetujui',
+      catatan_wali: 'Dipilih langsung saat pendaftaran akun Wali Santri.',
+      catatan_admin: 'Terhubung otomatis saat pendaftaran akun Wali Santri.',
+      diproses_pada: new Date().toISOString(),
+    });
+  } catch {
+    // Abaikan jika log pengajuan duplikat atau belum tersedia
+  }
+
+  return {
+    linkedSantri: {
+      id: Number(claimed.id),
+      nomor_induk: String(claimed.nomor_induk),
+      nama_santri: String(claimed.nama_santri),
+      kelas: String(claimed.kelas),
+    },
+  };
+}
+
 export function createSupabaseAdminRouter(): Router {
   const router = Router();
 
@@ -542,6 +636,18 @@ export function createSupabaseAdminRouter(): Router {
         },
       });
       return;
+    }
+
+    if (
+      adminClient &&
+      profile.role === 'wali_santri' &&
+      authData.user.user_metadata?.santri_id
+    ) {
+      await autoLinkSantriForWali(
+        adminClient,
+        authData.user.id,
+        authData.user.user_metadata.santri_id
+      ).catch(() => undefined);
     }
 
     res.json({
@@ -1087,6 +1193,42 @@ export function createSupabaseAdminRouter(): Router {
     res.status(201).json({ user: newProfile });
   });
 
+  // Daftar pilihan kelas & santri aktif dari database untuk dropdown pendaftaran Wali Santri
+  router.get('/wali/santri-options', async (_req: Request, res: Response) => {
+    const env = getServerSupabaseEnv();
+    const adminClient = createServerAdminClient();
+    if (!adminClient || !env.serviceRoleMeta.validForServerBypass) {
+      res.status(503).json({
+        error: 'Konfigurasi server Supabase belum lengkap untuk memuat daftar santri.',
+      });
+      return;
+    }
+
+    const { data, error } = await adminClient
+      .from('santri')
+      .select('id, nomor_induk, nama_santri, kelas, wali_user_id, status_aktif')
+      .eq('status_aktif', 'aktif')
+      .order('kelas', { ascending: true })
+      .order('nama_santri', { ascending: true });
+
+    if (error) {
+      res.status(500).json({
+        error: `Gagal memuat daftar santri dari database: ${error.message}`,
+      });
+      return;
+    }
+
+    const options = (data ?? []).map((row) => ({
+      id: Number(row.id),
+      nomor_induk: String(row.nomor_induk),
+      nama_santri: String(row.nama_santri),
+      kelas: String(row.kelas),
+      already_linked: Boolean(row.wali_user_id),
+    }));
+
+    res.json({ options });
+  });
+
   // Cek ketersediaan username untuk pendaftaran mandiri Wali Santri (tanpa membocorkan data akun lain)
   router.post('/wali/validate-username', async (req: Request, res: Response) => {
     const username = String(req.body?.username ?? '').trim().toLowerCase();
@@ -1193,8 +1335,11 @@ export function createSupabaseAdminRouter(): Router {
     const namaInput = String(req.body?.nama_lengkap ?? '').trim();
     const usernameInput = String(req.body?.username ?? '').trim().toLowerCase();
     const noWaInput = req.body?.no_wa ? String(req.body.no_wa).trim() : null;
+    const requestedSantriId =
+      req.body?.santri_id ?? tokenCheck.user.user_metadata?.santri_id;
 
     if (existingProfile) {
+      let resolvedProfile = existingProfile;
       // Jika trigger auth.users baru saja membuat profil default wali_santri, lengkapi nama/no_wa bila perlu (tanpa pernah mengubah role)
       if (
         existingProfile.role === 'wali_santri' &&
@@ -1226,12 +1371,25 @@ export function createSupabaseAdminRouter(): Router {
             .select('*')
             .single();
           if (patched) {
-            res.json({ user: patched });
-            return;
+            resolvedProfile = patched;
           }
         }
       }
-      res.json({ user: existingProfile });
+
+      const linkOutcome =
+        resolvedProfile.role === 'wali_santri'
+          ? await autoLinkSantriForWali(
+              adminClient,
+              String(resolvedProfile.id),
+              requestedSantriId
+            )
+          : { linkedSantri: null, linkNotice: undefined };
+
+      res.json({
+        user: resolvedProfile,
+        linkedSantri: linkOutcome.linkedSantri,
+        linkNotice: linkOutcome.linkNotice,
+      });
       return;
     }
 
@@ -1286,7 +1444,17 @@ export function createSupabaseAdminRouter(): Router {
       return;
     }
 
-    res.status(201).json({ user: insertedProfile });
+    const linkOutcome = await autoLinkSantriForWali(
+      adminClient,
+      String(insertedProfile.id),
+      requestedSantriId
+    );
+
+    res.status(201).json({
+      user: insertedProfile,
+      linkedSantri: linkOutcome.linkedSantri,
+      linkNotice: linkOutcome.linkNotice,
+    });
   });
 
   // Daftar pengajuan penautan santri milik Wali Santri yang sedang login

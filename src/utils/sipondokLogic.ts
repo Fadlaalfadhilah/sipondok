@@ -1,9 +1,14 @@
 import type {
+  AdminRoute,
   JenisTransaksiTabungan,
   MonthlyChartPoint,
   PembayaranRow,
+  PengumumanPondok,
   SantriRow,
+  TabunganTxRow,
   TunggakanRow,
+  WaliLinkRequest,
+  WaliRoute,
 } from '../types/sipondok';
 
 export function formatRupiah(amount: number): string {
@@ -25,6 +30,32 @@ export function formatTanggalIndonesia(isoDate: string | null | undefined): stri
     month: 'short',
     year: 'numeric',
   }).format(parsed);
+}
+
+/**
+ * Memformat waktu (jam.menit WIB) hanya jika string timestamp memiliki informasi waktu.
+ * Mengembalikan string kosong bila tidak tersedia (tidak pernah mengembalikan tanda strip).
+ */
+export function formatWaktuIndonesia(isoTimestamp: string | null | undefined): string {
+  if (!isoTimestamp) return '';
+  const trimmed = isoTimestamp.trim();
+  // Date-only (YYYY-MM-DD) tidak memiliki waktu
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return '';
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) return '';
+  const timeStr = new Intl.DateTimeFormat('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(parsed);
+  return `${timeStr} WIB`;
+}
+
+export function truncateNotificationText(text: string | null | undefined, maxLen = 110): string {
+  const clean = (text ?? '').replace(/\s+/g, ' ').trim();
+  if (!clean) return '';
+  if (clean.length <= maxLen) return clean;
+  return `${clean.slice(0, maxLen - 3).trimEnd()}...`;
 }
 
 /**
@@ -476,4 +507,515 @@ export function calculateWaliPaymentProgress(params: {
     totalBillsCount: params.tunggakanAnak.length,
   };
 }
+
+export type AdminPriorityLevel = 1 | 2 | 3;
+
+export interface AdminPriorityNotification {
+  id: string;
+  priority: AdminPriorityLevel;
+  priorityLabel: 'Prioritas Utama' | 'Perlu Tindakan' | 'Informasi';
+  category:
+    | 'Lewat Batas Bayar'
+    | 'Pengajuan Wali'
+    | 'Kontak WA Tidak Valid'
+    | 'Pembayaran Ditolak'
+    | 'Tagihan Aktif'
+    | 'Pengumuman Pondok'
+    | 'Pembayaran Terverifikasi';
+  title: string;
+  description: string;
+  amountLabel?: string;
+  dateIso: string;
+  createdAt?: string;
+  sortTimestamp: string;
+  route: AdminRoute;
+  santriId?: number;
+}
+
+function normalizeSortTimestamp(
+  primaryTs?: string | null,
+  fallbackDate?: string | null
+): string {
+  const ts = (primaryTs ?? '').trim();
+  if (ts) {
+    const parsed = Date.parse(ts);
+    if (!Number.isNaN(parsed)) return new Date(parsed).toISOString();
+  }
+  const d = (fallbackDate ?? '').trim().slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(d)) {
+    return `${d}T00:00:00.000Z`;
+  }
+  return '';
+}
+
+/**
+ * Menyusun daftar notifikasi Admin saat login dari data Supabase,
+ * diurutkan berdasarkan tanggal terbaru dengan tetap menandai tingkat prioritasnya.
+ */
+export function buildAdminPriorityNotifications(params: {
+  tunggakan: Array<
+    Pick<
+      TunggakanRow,
+      | 'id'
+      | 'santri_id'
+      | 'nama_santri'
+      | 'kelas'
+      | 'jenis_tagihan'
+      | 'sisa_nominal'
+      | 'batas_pembayaran'
+      | 'status_lunas'
+      | 'no_wa_wali'
+      | 'created_at'
+      | 'updated_at'
+    >
+  >;
+  pembayaran: Array<
+    Pick<
+      PembayaranRow,
+      | 'id'
+      | 'santri_id'
+      | 'nama_santri'
+      | 'jenis_pembayaran'
+      | 'metode_pembayaran'
+      | 'nominal'
+      | 'tanggal_bayar'
+      | 'status_verifikasi'
+      | 'alasan_penolakan'
+      | 'created_at'
+    >
+  >;
+  pengumuman: Array<
+    Pick<PengumumanPondok, 'id' | 'judul' | 'isi' | 'kategori' | 'tanggal' | 'created_at'>
+  >;
+  waliRequests?: Array<
+    Pick<WaliLinkRequest, 'id' | 'status' | 'nomor_induk_input' | 'created_at' | 'wali' | 'santri'>
+  >;
+  referenceDate?: string;
+}): AdminPriorityNotification[] {
+  const refDate = params.referenceDate ?? new Date().toISOString().slice(0, 10);
+  const items: AdminPriorityNotification[] = [];
+
+  const unpaid = params.tunggakan.filter(
+    (t) => t.status_lunas !== 'lunas' && Number(t.sisa_nominal) > 0
+  );
+
+  // Prioritas 1A: Tagihan lewat batas pembayaran
+  const overdueBills = unpaid
+    .filter((t) => isPastDueDate(t, refDate))
+    .sort((a, b) =>
+      normalizeSortTimestamp(b.updated_at || b.created_at, b.batas_pembayaran).localeCompare(
+        normalizeSortTimestamp(a.updated_at || a.created_at, a.batas_pembayaran)
+      )
+    );
+
+  const overdueIds = new Set<number>();
+  for (const t of overdueBills) {
+    overdueIds.add(t.id);
+    const invalidWa = !isValidWhatsAppContact(t.no_wa_wali ?? '');
+    const ts = t.updated_at || t.created_at;
+    items.push({
+      id: `prio1-overdue-${t.id}`,
+      priority: 1,
+      priorityLabel: 'Prioritas Utama',
+      category: 'Lewat Batas Bayar',
+      title: `${t.nama_santri} (${t.kelas}) · ${t.jenis_tagihan}`,
+      description: `Melewati jatuh tempo ${formatTanggalIndonesia(t.batas_pembayaran)}${
+        invalidWa ? ' · Nomor WA wali perlu diperiksa' : ''
+      }.`,
+      amountLabel: formatRupiah(Number(t.sisa_nominal)),
+      dateIso: String(ts || t.batas_pembayaran || '').slice(0, 10),
+      createdAt: ts,
+      sortTimestamp: normalizeSortTimestamp(ts, t.batas_pembayaran),
+      route: 'tunggakan',
+      santriId: t.santri_id,
+    });
+  }
+
+  // Prioritas 1B: Permintaan verifikasi akun Wali Santri (KHUSUS ADMIN)
+  const pendingWali = [...(params.waliRequests ?? [])]
+    .filter((r) => r.status === 'menunggu')
+    .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+
+  for (const req of pendingWali) {
+    const waliName = req.wali?.nama_lengkap || req.wali?.username || 'Wali Santri';
+    const santriLabel = req.santri?.nama_santri
+      ? `${req.santri.nama_santri} (${req.nomor_induk_input})`
+      : `NIS ${req.nomor_induk_input}`;
+    items.push({
+      id: `prio1-wali-${req.id}`,
+      priority: 1,
+      priorityLabel: 'Prioritas Utama',
+      category: 'Pengajuan Wali',
+      title: `Verifikasi Akun Wali: ${waliName}`,
+      description: `Permintaan penautan ke santri ${santriLabel}. Tinjau di Data Wali Santri.`,
+      dateIso: String(req.created_at || '').slice(0, 10),
+      createdAt: req.created_at,
+      sortTimestamp: normalizeSortTimestamp(req.created_at),
+      route: 'wali-list',
+      santriId: req.santri?.id,
+    });
+  }
+
+  // Prioritas 2A: Tagihan aktif dengan kontak WhatsApp tidak valid
+  const invalidWaBills = unpaid
+    .filter((t) => !overdueIds.has(t.id) && !isValidWhatsAppContact(t.no_wa_wali ?? ''))
+    .sort((a, b) =>
+      normalizeSortTimestamp(b.updated_at || b.created_at, b.batas_pembayaran).localeCompare(
+        normalizeSortTimestamp(a.updated_at || a.created_at, a.batas_pembayaran)
+      )
+    );
+
+  const invalidWaIds = new Set<number>();
+  for (const t of invalidWaBills) {
+    invalidWaIds.add(t.id);
+    const waDisplay = (t.no_wa_wali ?? '').trim();
+    const ts = t.updated_at || t.created_at;
+    items.push({
+      id: `prio2-wa-${t.id}`,
+      priority: 2,
+      priorityLabel: 'Perlu Tindakan',
+      category: 'Kontak WA Tidak Valid',
+      title: `${t.nama_santri} (${t.kelas}) · Kontak WA Wali`,
+      description: waDisplay
+        ? `Nomor WhatsApp "${waDisplay}" belum valid untuk pengingat ${t.jenis_tagihan}.`
+        : `Nomor WhatsApp wali belum diisi untuk pengingat ${t.jenis_tagihan}.`,
+      amountLabel: formatRupiah(Number(t.sisa_nominal)),
+      dateIso: String(ts || t.batas_pembayaran || '').slice(0, 10),
+      createdAt: ts,
+      sortTimestamp: normalizeSortTimestamp(ts, t.batas_pembayaran),
+      route: 'santri',
+      santriId: t.santri_id,
+    });
+  }
+
+  // Prioritas 2B: Pembayaran berstatus ditolak terbaru
+  const rejectedPayments = [...params.pembayaran]
+    .filter((p) => p.status_verifikasi === 'ditolak')
+    .sort((a, b) =>
+      normalizeSortTimestamp(b.created_at, b.tanggal_bayar).localeCompare(
+        normalizeSortTimestamp(a.created_at, a.tanggal_bayar)
+      )
+    )
+    .slice(0, 5);
+
+  for (const p of rejectedPayments) {
+    items.push({
+      id: `prio2-rej-${p.id}`,
+      priority: 2,
+      priorityLabel: 'Perlu Tindakan',
+      category: 'Pembayaran Ditolak',
+      title: `${p.nama_santri} · ${p.jenis_pembayaran}`,
+      description: p.alasan_penolakan
+        ? `Verifikasi ditolak: ${truncateNotificationText(p.alasan_penolakan, 95)}`
+        : `Pembayaran ${p.metode_pembayaran} perlu peninjauan ulang.`,
+      amountLabel: formatRupiah(Number(p.nominal)),
+      dateIso: String(p.tanggal_bayar || p.created_at || '').slice(0, 10),
+      createdAt: p.created_at,
+      sortTimestamp: normalizeSortTimestamp(p.created_at, p.tanggal_bayar),
+      route: 'pembayaran',
+      santriId: p.santri_id,
+    });
+  }
+
+  // Prioritas 2C: Tagihan aktif mendekati batas pembayaran
+  const upcomingBills = unpaid
+    .filter((t) => !overdueIds.has(t.id) && !invalidWaIds.has(t.id))
+    .sort((a, b) =>
+      normalizeSortTimestamp(b.created_at || b.updated_at, b.batas_pembayaran).localeCompare(
+        normalizeSortTimestamp(a.created_at || a.updated_at, a.batas_pembayaran)
+      )
+    )
+    .slice(0, 5);
+
+  for (const t of upcomingBills) {
+    const ts = t.created_at || t.updated_at;
+    items.push({
+      id: `prio2-bill-${t.id}`,
+      priority: 2,
+      priorityLabel: 'Perlu Tindakan',
+      category: 'Tagihan Aktif',
+      title: `${t.nama_santri} (${t.kelas}) · ${t.jenis_tagihan}`,
+      description: `Batas pembayaran ${formatTanggalIndonesia(t.batas_pembayaran)}.`,
+      amountLabel: formatRupiah(Number(t.sisa_nominal)),
+      dateIso: String(ts || t.batas_pembayaran || '').slice(0, 10),
+      createdAt: ts,
+      sortTimestamp: normalizeSortTimestamp(ts, t.batas_pembayaran),
+      route: 'tunggakan',
+      santriId: t.santri_id,
+    });
+  }
+
+  // Prioritas 3A: Pengumuman Pondok terbaru
+  const latestAnnouncements = [...params.pengumuman]
+    .sort((a, b) =>
+      normalizeSortTimestamp(b.created_at, b.tanggal).localeCompare(
+        normalizeSortTimestamp(a.created_at, a.tanggal)
+      )
+    )
+    .slice(0, 5);
+
+  for (const ann of latestAnnouncements) {
+    items.push({
+      id: `prio3-ann-${ann.id}`,
+      priority: 3,
+      priorityLabel: 'Informasi',
+      category: 'Pengumuman Pondok',
+      title: ann.judul,
+      description: `${ann.kategori} · ${truncateNotificationText(ann.isi, 105)}`,
+      dateIso: String(ann.tanggal || ann.created_at || '').slice(0, 10),
+      createdAt: ann.created_at,
+      sortTimestamp: normalizeSortTimestamp(ann.created_at, ann.tanggal),
+      route: 'pengumuman',
+    });
+  }
+
+  // Prioritas 3B: Pembayaran terverifikasi sah terbaru
+  const recentValidPayments = [...params.pembayaran]
+    .filter((p) => p.status_verifikasi === 'sah')
+    .sort((a, b) =>
+      normalizeSortTimestamp(b.created_at, b.tanggal_bayar).localeCompare(
+        normalizeSortTimestamp(a.created_at, a.tanggal_bayar)
+      )
+    )
+    .slice(0, 5);
+
+  for (const p of recentValidPayments) {
+    items.push({
+      id: `prio3-pay-${p.id}`,
+      priority: 3,
+      priorityLabel: 'Informasi',
+      category: 'Pembayaran Terverifikasi',
+      title: `${p.nama_santri} · ${p.jenis_pembayaran}`,
+      description: `Pembayaran sah melalui ${p.metode_pembayaran}.`,
+      amountLabel: formatRupiah(Number(p.nominal)),
+      dateIso: String(p.tanggal_bayar || p.created_at || '').slice(0, 10),
+      createdAt: p.created_at,
+      sortTimestamp: normalizeSortTimestamp(p.created_at, p.tanggal_bayar),
+      route: 'riwayat',
+      santriId: p.santri_id,
+    });
+  }
+
+  return items.sort(
+    (a, b) =>
+      b.sortTimestamp.localeCompare(a.sortTimestamp) ||
+      a.priority - b.priority
+  );
+}
+
+export type WaliNotificationTier = 1 | 2 | 3;
+
+export interface WaliLoginNotification {
+  id: string;
+  tier: WaliNotificationTier;
+  badgeLabel: string;
+  category:
+    | 'Pengumuman Pondok'
+    | 'Informasi Tagihan'
+    | 'Pembayaran Terbaru'
+    | 'Mutasi Tabungan';
+  title: string;
+  description: string;
+  amountLabel?: string;
+  dateIso: string;
+  createdAt?: string;
+  sortTimestamp: string;
+  isUrgent?: boolean;
+  route: WaliRoute;
+}
+
+/**
+ * Menyusun daftar notifikasi terbaru dari Admin untuk Wali Santri (diurutkan tanggal terbaru).
+ * Privasi ketat: tidak pernah menyertakan data permintaan verifikasi akun wali (khusus Admin),
+ * dan data keuangan hanya berasal dari santri milik wali yang sedang login.
+ */
+export function buildWaliLoginNotifications(params: {
+  pengumuman: Array<
+    Pick<PengumumanPondok, 'id' | 'judul' | 'isi' | 'kategori' | 'tanggal' | 'created_at'>
+  >;
+  tunggakan?: Array<
+    Pick<
+      TunggakanRow,
+      | 'id'
+      | 'nama_santri'
+      | 'jenis_tagihan'
+      | 'keterangan'
+      | 'sisa_nominal'
+      | 'batas_pembayaran'
+      | 'status_lunas'
+      | 'status_pengiriman'
+      | 'terakhir_dikirim'
+      | 'created_at'
+      | 'updated_at'
+    >
+  >;
+  pembayaran?: Array<
+    Pick<
+      PembayaranRow,
+      | 'id'
+      | 'nama_santri'
+      | 'jenis_pembayaran'
+      | 'metode_pembayaran'
+      | 'nominal'
+      | 'tanggal_bayar'
+      | 'status_verifikasi'
+      | 'alasan_penolakan'
+      | 'created_at'
+    >
+  >;
+  tabungan?: Array<
+    Pick<
+      TabunganTxRow,
+      | 'id'
+      | 'nama_santri'
+      | 'jenis_transaksi'
+      | 'nominal'
+      | 'tanggal_transaksi'
+      | 'keterangan'
+      | 'created_at'
+    >
+  >;
+  referenceDate?: string;
+}): WaliLoginNotification[] {
+  const refDate = params.referenceDate ?? new Date().toISOString().slice(0, 10);
+  const items: WaliLoginNotification[] = [];
+
+  // 1. Pengumuman umum resmi dari Admin (dapat diterima seluruh Wali Santri)
+  const sortedAnnouncements = [...params.pengumuman]
+    .sort((a, b) =>
+      normalizeSortTimestamp(b.created_at, b.tanggal).localeCompare(
+        normalizeSortTimestamp(a.created_at, a.tanggal)
+      )
+    )
+    .slice(0, 8);
+
+  for (const ann of sortedAnnouncements) {
+    items.push({
+      id: `wali-ann-${ann.id}`,
+      tier: 1,
+      badgeLabel: `Pengumuman · ${ann.kategori}`,
+      category: 'Pengumuman Pondok',
+      title: ann.judul,
+      description: truncateNotificationText(ann.isi, 120) || 'Informasi resmi dari Pondok Pesantren.',
+      dateIso: String(ann.tanggal || ann.created_at || '').slice(0, 10),
+      createdAt: ann.created_at,
+      sortTimestamp: normalizeSortTimestamp(ann.created_at, ann.tanggal),
+      route: 'wali-dashboard',
+    });
+  }
+
+  // 2. Informasi tagihan pribadi santri milik wali terkait
+  const unpaid = [...(params.tunggakan ?? [])]
+    .filter((t) => t.status_lunas !== 'lunas' && Number(t.sisa_nominal) > 0)
+    .sort((a, b) =>
+      normalizeSortTimestamp(
+        b.updated_at || b.created_at,
+        b.terakhir_dikirim || b.batas_pembayaran
+      ).localeCompare(
+        normalizeSortTimestamp(
+          a.updated_at || a.created_at,
+          a.terakhir_dikirim || a.batas_pembayaran
+        )
+      )
+    )
+    .slice(0, 6);
+
+  for (const t of unpaid) {
+    const overdue = isPastDueDate(t, refDate);
+    const sentInfo =
+      t.status_pengiriman === 'terkirim' && t.terakhir_dikirim
+        ? ` · Pengingat dikirim ${formatTanggalIndonesia(t.terakhir_dikirim)}`
+        : '';
+    const dateBase = t.terakhir_dikirim || t.batas_pembayaran;
+    const ts = t.updated_at || t.created_at;
+    items.push({
+      id: `wali-tag-${t.id}`,
+      tier: 2,
+      badgeLabel: overdue
+        ? 'Lewat Batas Bayar'
+        : t.status_pengiriman === 'terkirim'
+          ? 'Pengingat Admin'
+          : 'Tagihan Aktif',
+      category: 'Informasi Tagihan',
+      title: `${t.nama_santri} · ${t.jenis_tagihan}`,
+      description: `${t.keterangan ? `${truncateNotificationText(t.keterangan, 70)}. ` : ''}Batas bayar ${formatTanggalIndonesia(
+        t.batas_pembayaran
+      )}${sentInfo}.`,
+      amountLabel: formatRupiah(Number(t.sisa_nominal)),
+      dateIso: String(dateBase || ts || '').slice(0, 10),
+      createdAt: ts,
+      sortTimestamp: normalizeSortTimestamp(ts, dateBase),
+      isUrgent: overdue,
+      route: 'wali-tunggakan',
+    });
+  }
+
+  // 3. Pembaruan pembayaran pribadi santri milik wali terkait
+  const recentPayments = [...(params.pembayaran ?? [])]
+    .sort((a, b) =>
+      normalizeSortTimestamp(b.created_at, b.tanggal_bayar).localeCompare(
+        normalizeSortTimestamp(a.created_at, a.tanggal_bayar)
+      )
+    )
+    .slice(0, 6);
+
+  for (const p of recentPayments) {
+    items.push({
+      id: `wali-pay-${p.id}`,
+      tier: 3,
+      badgeLabel:
+        p.status_verifikasi === 'sah' ? 'Pembayaran Sah' : 'Perlu Konfirmasi',
+      category: 'Pembayaran Terbaru',
+      title: `${p.nama_santri} · ${p.jenis_pembayaran}`,
+      description:
+        p.status_verifikasi === 'sah'
+          ? `Dicatat sah oleh Admin melalui ${p.metode_pembayaran}.`
+          : `Status ditolak: ${truncateNotificationText(p.alasan_penolakan || 'Hubungi Admin pondok.', 85)}`,
+      amountLabel: formatRupiah(Number(p.nominal)),
+      dateIso: String(p.tanggal_bayar || p.created_at || '').slice(0, 10),
+      createdAt: p.created_at,
+      sortTimestamp: normalizeSortTimestamp(p.created_at, p.tanggal_bayar),
+      isUrgent: p.status_verifikasi === 'ditolak',
+      route: 'wali-dashboard',
+    });
+  }
+
+  // 4. Mutasi tabungan pribadi santri milik wali terkait
+  const recentSavings = [...(params.tabungan ?? [])]
+    .sort((a, b) =>
+      normalizeSortTimestamp(b.created_at, b.tanggal_transaksi).localeCompare(
+        normalizeSortTimestamp(a.created_at, a.tanggal_transaksi)
+      )
+    )
+    .slice(0, 4);
+
+  for (const tx of recentSavings) {
+    const isDeposit = tx.jenis_transaksi === 'setoran';
+    items.push({
+      id: `wali-tab-${tx.id}`,
+      tier: 3,
+      badgeLabel: isDeposit ? 'Setoran Tabungan' : 'Penarikan Uang Saku',
+      category: 'Mutasi Tabungan',
+      title: `${tx.nama_santri ?? 'Santri'} · ${
+        isDeposit ? 'Setoran Masuk' : 'Penarikan Saldo'
+      }`,
+      description:
+        truncateNotificationText(tx.keterangan, 100) ||
+        'Mutasi tabungan uang saku dicatat oleh Staf Administrasi.',
+      amountLabel: `${isDeposit ? '+' : '-'}${formatRupiah(Number(tx.nominal))}`,
+      dateIso: String(tx.tanggal_transaksi || tx.created_at || '').slice(0, 10),
+      createdAt: tx.created_at,
+      sortTimestamp: normalizeSortTimestamp(tx.created_at, tx.tanggal_transaksi),
+      route: 'wali-tabungan',
+    });
+  }
+
+  return items.sort(
+    (a, b) =>
+      b.sortTimestamp.localeCompare(a.sortTimestamp) ||
+      a.tier - b.tier
+  );
+}
+
+
 

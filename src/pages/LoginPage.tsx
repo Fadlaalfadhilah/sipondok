@@ -1,8 +1,11 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
   BookOpen,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Copy,
   Database,
   Eye,
   EyeOff,
@@ -30,17 +33,53 @@ import {
   supabaseConfigError,
   supabaseHost,
 } from '../lib/supabase';
-import { supabaseServerApi } from '../services/supabaseApi';
+import { googleAuthApi, supabaseServerApi } from '../services/supabaseApi';
 import { runFrontendSupabaseDiagnostics } from '../services/supabaseDiagnostics';
 import type {
   ClientSupabaseDiagnostics,
+  GoogleAuthStatus,
   SupabaseStatus,
+  WaliSantriOption,
 } from '../types/sipondok';
 import { PanduanXamppPage } from './admin/PanduanXamppPage';
 import { PengaturanDatabasePage } from './admin/PengaturanDatabasePage';
 
 type SetupView = 'login' | 'supabase-status' | 'supabase-guide';
 type AuthTab = 'login' | 'register-wali' | 'setup-admin';
+
+interface PendingGoogleWaliContext {
+  santriId?: number;
+  noWa?: string;
+  namaSantri?: string;
+  nomorInduk?: string;
+}
+
+function GoogleIconSvg() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="h-4 w-4 shrink-0"
+      aria-hidden="true"
+    >
+      <path
+        fill="#4285F4"
+        d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+      />
+    </svg>
+  );
+}
 
 export function LoginPage() {
   const {
@@ -72,6 +111,11 @@ export function LoginPage() {
   const [waliWa, setWaliWa] = useState('');
   const [waliPassword, setWaliPassword] = useState('');
   const [showWaliPassword, setShowWaliPassword] = useState(false);
+  const [santriOptions, setSantriOptions] = useState<WaliSantriOption[]>([]);
+  const [loadingSantriOptions, setLoadingSantriOptions] = useState(false);
+  const [santriOptionsError, setSantriOptionsError] = useState('');
+  const [selectedRegKelas, setSelectedRegKelas] = useState('');
+  const [selectedRegSantriId, setSelectedRegSantriId] = useState('');
 
   // First-run Admin Setup form
   const [adminNama, setAdminNama] = useState('');
@@ -89,21 +133,39 @@ export function LoginPage() {
   );
 
   const [submitting, setSubmitting] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [googleStatus, setGoogleStatus] = useState<GoogleAuthStatus | null>(null);
+  const [showGoogleSetupGuide, setShowGoogleSetupGuide] = useState(false);
+  const [showManualEmailRegister, setShowManualEmailRegister] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [infoMsg, setInfoMsg] = useState('');
+  const pendingGoogleWaliRef = useRef<PendingGoogleWaliContext | null>(null);
+  const googlePopupRef = useRef<Window | null>(null);
+  const oauthCompletedRef = useRef(false);
+  const finalizeGoogleTokensRef = useRef<
+    | ((
+        accessToken: string,
+        refreshToken: string,
+        googleProfileHint?: { email?: string; name?: string }
+      ) => Promise<void>)
+    | null
+  >(null);
 
   async function refreshStatus() {
     setLoadingStatus(true);
     try {
-      const [clientResult, srvResult] = await Promise.all([
+      const [clientResult, srvResult, gStatus] = await Promise.all([
         runFrontendSupabaseDiagnostics(),
         supabaseServerApi.getStatus().catch(() => null),
+        googleAuthApi.getStatus(window.location.origin).catch(() => null),
       ]);
       setDiag(clientResult);
       setStatus(srvResult);
+      setGoogleStatus(gStatus);
     } catch {
       setDiag(null);
       setStatus(null);
+      setGoogleStatus(null);
     } finally {
       setLoadingStatus(false);
     }
@@ -134,6 +196,51 @@ export function LoginPage() {
 
   const showSetupAdminTab =
     supabaseReady && serverMatchesFrontend && Boolean(status?.needsAdminSetup);
+
+  async function fetchWaliSantriOptions() {
+    setLoadingSantriOptions(true);
+    setSantriOptionsError('');
+    try {
+      const res = await supabaseServerApi.getWaliSantriOptions();
+      setSantriOptions(res.options);
+    } catch (err) {
+      setSantriOptionsError(
+        err instanceof Error
+          ? err.message
+          : 'Gagal memuat daftar kelas dan santri dari database.'
+      );
+    } finally {
+      setLoadingSantriOptions(false);
+    }
+  }
+
+  useEffect(() => {
+    if (supabaseReady && authTab === 'register-wali') {
+      void fetchWaliSantriOptions();
+    }
+  }, [supabaseReady, authTab]);
+
+  const kelasOptions = useMemo(() => {
+    const unique = Array.from(
+      new Set(santriOptions.map((s) => s.kelas.trim()).filter(Boolean))
+    );
+    return unique.sort((a, b) =>
+      a.localeCompare(b, 'id', { numeric: true, sensitivity: 'base' })
+    );
+  }, [santriOptions]);
+
+  const santriInSelectedKelas = useMemo(() => {
+    if (!selectedRegKelas) return [];
+    return santriOptions
+      .filter((s) => s.kelas.trim() === selectedRegKelas)
+      .sort((a, b) => a.nama_santri.localeCompare(b.nama_santri, 'id'));
+  }, [santriOptions, selectedRegKelas]);
+
+  const selectedSantriOption = useMemo(
+    () =>
+      santriOptions.find((s) => String(s.id) === selectedRegSantriId) ?? null,
+    [santriOptions, selectedRegSantriId]
+  );
 
   async function handleLogin(e: FormEvent) {
     e.preventDefault();
@@ -206,12 +313,20 @@ export function LoginPage() {
           const metaWa = typeof meta.no_wa === 'string' ? meta.no_wa : null;
 
           if (!adminSetupNeeded) {
+            const metaSantriId =
+              meta.santri_id !== undefined && meta.santri_id !== null
+                ? Number(meta.santri_id)
+                : undefined;
             const ensured = await supabaseServerApi.ensureWaliProfile(
               accessToken,
               {
                 nama_lengkap: metaNama,
                 username: metaUsername,
                 no_wa: metaWa ?? undefined,
+                santri_id:
+                  metaSantriId && Number.isInteger(metaSantriId)
+                    ? metaSantriId
+                    : undefined,
               }
             );
             await hydrateSupabaseSession({
@@ -222,8 +337,9 @@ export function LoginPage() {
             showToast({
               variant: 'success',
               title: `Assalamu'alaikum, ${ensured.user.nama_lengkap}`,
-              message:
-                'Profil Wali Santri Anda siap. Silakan hubungkan data santri.',
+              message: ensured.linkedSantri
+                ? `Data santri ${ensured.linkedSantri.nama_santri} (${ensured.linkedSantri.nomor_induk}) berhasil terhubung.`
+                : 'Profil Wali Santri Anda siap. Silakan hubungkan data santri.',
             });
             return;
           }
@@ -244,6 +360,18 @@ export function LoginPage() {
               'Lengkapi profil admin pertama untuk membuka Dashboard Admin.',
           });
           return;
+        }
+
+        const authMeta = (authData.user.user_metadata ?? {}) as Record<
+          string,
+          unknown
+        >;
+        if (profile.role === 'wali_santri' && authMeta.santri_id) {
+          await supabaseServerApi
+            .ensureWaliProfile(accessToken, {
+              santri_id: Number(authMeta.santri_id),
+            })
+            .catch(() => undefined);
         }
 
         await hydrateSupabaseSession({
@@ -283,6 +411,10 @@ export function LoginPage() {
             string,
             unknown
           >;
+          const metaSantriId =
+            meta.santri_id !== undefined && meta.santri_id !== null
+              ? Number(meta.santri_id)
+              : undefined;
           const ensured = await supabaseServerApi.ensureWaliProfile(
             res.session.access_token,
             {
@@ -292,6 +424,10 @@ export function LoginPage() {
                   : trimmedId,
               username: trimmedId.toLowerCase(),
               no_wa: typeof meta.no_wa === 'string' ? meta.no_wa : undefined,
+              santri_id:
+                metaSantriId && Number.isInteger(metaSantriId)
+                  ? metaSantriId
+                  : undefined,
             }
           );
           await hydrateSupabaseSession({
@@ -302,7 +438,9 @@ export function LoginPage() {
           showToast({
             variant: 'success',
             title: `Assalamu'alaikum, ${ensured.user.nama_lengkap}`,
-            message: 'Berhasil masuk ke portal Wali Santri SIPONDOK.',
+            message: ensured.linkedSantri
+              ? `Terhubung ke data santri ${ensured.linkedSantri.nama_santri} (${ensured.linkedSantri.nomor_induk}).`
+              : 'Berhasil masuk ke portal Wali Santri SIPONDOK.',
           });
           return;
         }
@@ -523,6 +661,18 @@ export function LoginPage() {
       setErrorMsg('Password minimal 6 karakter.');
       return;
     }
+    if (!selectedRegKelas || !selectedSantriOption) {
+      setErrorMsg(
+        'Silakan pilih kelas dan nama putra Anda (Nama - NIS) sesuai database pondok.'
+      );
+      return;
+    }
+    if (selectedSantriOption.already_linked) {
+      setErrorMsg(
+        `Santri ${selectedSantriOption.nama_santri} - ${selectedSantriOption.nomor_induk} sudah terhubung ke akun wali lain.`
+      );
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -545,6 +695,7 @@ export function LoginPage() {
               nama_lengkap: cleanNama,
               username: cleanUsername,
               no_wa: cleanWa,
+              santri_id: selectedSantriOption.id,
             },
           },
         });
@@ -582,6 +733,7 @@ export function LoginPage() {
             nama_lengkap: cleanNama,
             username: cleanUsername,
             no_wa: cleanWa,
+            santri_id: selectedSantriOption.id,
           }
         );
 
@@ -592,10 +744,14 @@ export function LoginPage() {
         });
 
         showToast({
-          variant: 'success',
-          title: 'Akun Wali Santri Berhasil Dibuat',
-          message:
-            'Langkah selanjutnya: verifikasi & hubungkan akun Anda dengan data santri.',
+          variant: ensured.linkNotice ? 'info' : 'success',
+          title: ensured.linkedSantri
+            ? 'Akun Wali & Santri Terhubung'
+            : 'Akun Wali Santri Berhasil Dibuat',
+          message: ensured.linkedSantri
+            ? `Selamat datang! Akun Anda langsung terhubung ke ${ensured.linkedSantri.nama_santri} (${ensured.linkedSantri.nomor_induk}).`
+            : ensured.linkNotice ??
+              'Akun wali siap digunakan. Silakan periksa penautan santri di beranda.',
         });
         return;
       }
@@ -604,7 +760,7 @@ export function LoginPage() {
       setIdentifier(cleanEmail);
       setAuthTab('login');
       setInfoMsg(
-        `Akun Wali Santri untuk ${cleanEmail} berhasil dibuat! Silakan buka email Anda untuk menyelesaikan verifikasi email dari Supabase, lalu masuk lewat form Login di bawah ini untuk menghubungkan data santri.`
+        `Akun Wali Santri untuk ${cleanEmail} berhasil dibuat dengan pilihan putra ${selectedSantriOption.nama_santri} - ${selectedSantriOption.nomor_induk}. Selesaikan verifikasi email dari Supabase, lalu masuk lewat form Login untuk langsung mengakses data putra Anda.`
       );
       showToast({
         variant: 'info',
@@ -620,6 +776,344 @@ export function LoginPage() {
     } finally {
       setSubmitting(false);
     }
+  }
+
+  async function finalizeGoogleTokens(
+    accessToken: string,
+    refreshToken: string,
+    googleProfileHint?: { email?: string; name?: string }
+  ) {
+    if (!supabase) {
+      throw new Error('Klien Supabase belum siap.');
+    }
+
+    const pendingWali = pendingGoogleWaliRef.current;
+    pendingGoogleWaliRef.current = null;
+
+    const { data: userRes, error: userErr } =
+      await supabase.auth.getUser(accessToken);
+
+    if (userErr || !userRes.user) {
+      throw new Error(
+        userErr?.message || 'Gagal membaca data akun Google dari Supabase.'
+      );
+    }
+
+    const authUser = userRes.user;
+    const meta = (authUser.user_metadata ?? {}) as Record<string, unknown>;
+    const rawName =
+      googleProfileHint?.name ||
+      (typeof meta.full_name === 'string' && meta.full_name.trim()) ||
+      (typeof meta.name === 'string' && meta.name.trim()) ||
+      (typeof meta.nama_lengkap === 'string' && meta.nama_lengkap.trim()) ||
+      authUser.email?.split('@')[0] ||
+      'Wali Santri';
+
+    const latestStatus =
+      status ?? (await supabaseServerApi.getStatus().catch(() => null));
+
+    try {
+      const ensured = await supabaseServerApi.ensureWaliProfile(accessToken, {
+        nama_lengkap: String(rawName),
+        no_wa: pendingWali?.noWa || undefined,
+        santri_id: pendingWali?.santriId,
+      });
+
+      await hydrateSupabaseSession({
+        accessToken,
+        refreshToken,
+        profile: ensured.user,
+      });
+
+      showToast({
+        variant: ensured.linkNotice ? 'info' : 'success',
+        title: `Assalamu'alaikum, ${ensured.user.nama_lengkap}`,
+        message: ensured.linkedSantri
+          ? `Login Google berhasil & terhubung ke ${ensured.linkedSantri.nama_santri} (${ensured.linkedSantri.nomor_induk}).`
+          : ensured.linkNotice ||
+            (ensured.user.role === 'admin'
+              ? 'Berhasil masuk ke Dashboard Admin SIPONDOK via Google.'
+              : 'Berhasil masuk ke portal Wali Santri via Google.'),
+      });
+    } catch (ensureErr) {
+      const msg =
+        ensureErr instanceof Error ? ensureErr.message : String(ensureErr);
+      if (latestStatus?.needsAdminSetup || /belum ada akun admin/i.test(msg)) {
+        const email = authUser.email ?? googleProfileHint?.email ?? null;
+        const prefix = email ? email.split('@')[0] : 'admin';
+        setPendingAdminSetup({
+          userId: authUser.id,
+          email,
+          accessToken,
+          refreshToken,
+          suggestedName: String(rawName) || prefix,
+          suggestedUsername:
+            prefix.toLowerCase().replace(/[^a-z0-9._-]/g, '') || 'admin',
+          existingNoWa: null,
+        });
+        showToast({
+          variant: 'info',
+          title: 'Login Google Berhasil',
+          message:
+            'Lengkapi profil admin pertama untuk membuka Dashboard Admin.',
+        });
+        return;
+      }
+      throw ensureErr;
+    }
+  }
+
+  finalizeGoogleTokensRef.current = finalizeGoogleTokens;
+
+  useEffect(() => {
+    const handleOAuthMessage = (event: MessageEvent) => {
+      const origin = event.origin;
+      const isTrustedOrigin =
+        origin === window.location.origin ||
+        origin.endsWith('.run.app') ||
+        origin.endsWith('.vercel.app') ||
+        origin.includes('localhost');
+      if (!isTrustedOrigin) return;
+
+      const data = event.data as
+        | {
+            type?: string;
+            error?: string;
+            hash?: string;
+            search?: string;
+            session?: { access_token?: string; refresh_token?: string };
+            googleProfile?: { email?: string; name?: string };
+          }
+        | undefined;
+
+      if (!data || data.type !== 'SIPONDOK_GOOGLE_AUTH') return;
+
+      oauthCompletedRef.current = true;
+
+      if (googlePopupRef.current && !googlePopupRef.current.closed) {
+        try {
+          googlePopupRef.current.close();
+        } catch {
+          // Abaikan
+        }
+      }
+      googlePopupRef.current = null;
+
+      void (async () => {
+        try {
+          if (data.error) {
+            throw new Error(data.error);
+          }
+
+          const finalize = finalizeGoogleTokensRef.current;
+          if (!finalize) {
+            throw new Error('Handler autentikasi Google belum siap.');
+          }
+
+          if (data.session?.access_token && data.session?.refresh_token) {
+            await finalize(
+              data.session.access_token,
+              data.session.refresh_token,
+              data.googleProfile
+            );
+            return;
+          }
+
+          const hashParams = new URLSearchParams(
+            (data.hash || '').replace(/^#/, '')
+          );
+          const searchParams = new URLSearchParams(
+            (data.search || '').replace(/^\?/, '')
+          );
+
+          const oauthErr =
+            hashParams.get('error_description') ||
+            searchParams.get('error_description') ||
+            hashParams.get('error') ||
+            searchParams.get('error');
+          if (oauthErr) {
+            throw new Error(oauthErr);
+          }
+
+          const accessToken = hashParams.get('access_token');
+          const refreshToken = hashParams.get('refresh_token');
+          if (accessToken && refreshToken) {
+            await finalize(accessToken, refreshToken);
+            return;
+          }
+
+          const code = searchParams.get('code');
+          if (code && supabase) {
+            const { data: exchanged, error: exErr } =
+              await supabase.auth.exchangeCodeForSession(code);
+            if (exErr || !exchanged.session) {
+              throw new Error(
+                exErr?.message ||
+                  'Gagal menukar kode autentikasi Google dengan Supabase.'
+              );
+            }
+            await finalize(
+              exchanged.session.access_token,
+              exchanged.session.refresh_token
+            );
+            return;
+          }
+
+          throw new Error(
+            'Callback Google tidak membawa token sesi yang valid.'
+          );
+        } catch (err) {
+          setErrorMsg(
+            err instanceof Error
+              ? err.message
+              : 'Gagal menyelesaikan login menggunakan Google.'
+          );
+        } finally {
+          setGoogleLoading(false);
+        }
+      })();
+    };
+
+    window.addEventListener('message', handleOAuthMessage);
+    return () => window.removeEventListener('message', handleOAuthMessage);
+  }, []);
+
+  async function handleGoogleAuth(mode: 'login' | 'register-wali') {
+    setErrorMsg('');
+    setInfoMsg('');
+
+    if (!isSupabaseConfigured || !supabase) {
+      setErrorMsg(
+        supabaseConfigError ??
+          'Konfigurasi Supabase belum terpasang di Secrets / .env.'
+      );
+      return;
+    }
+
+    if (mode === 'register-wali') {
+      if (!selectedRegKelas || !selectedSantriOption) {
+        setErrorMsg(
+          'Silakan pilih kelas dan nama putra Anda (Nama - NIS) terlebih dahulu sebelum melanjutkan dengan Google.'
+        );
+        return;
+      }
+      if (selectedSantriOption.already_linked) {
+        setErrorMsg(
+          `Santri ${selectedSantriOption.nama_santri} - ${selectedSantriOption.nomor_induk} sudah terhubung ke akun wali lain.`
+        );
+        return;
+      }
+      pendingGoogleWaliRef.current = {
+        santriId: selectedSantriOption.id,
+        noWa: waliWa.trim() || undefined,
+        namaSantri: selectedSantriOption.nama_santri,
+        nomorInduk: selectedSantriOption.nomor_induk,
+      };
+    } else {
+      pendingGoogleWaliRef.current = null;
+    }
+
+    oauthCompletedRef.current = false;
+    setGoogleLoading(true);
+
+    // Buka popup secara sinkron saat klik agar tidak diblokir browser
+    const popup = window.open(
+      'about:blank',
+      'sipondok_google_oauth',
+      'width=520,height=660,menubar=no,toolbar=no,status=no'
+    );
+
+    if (!popup) {
+      setGoogleLoading(false);
+      setErrorMsg(
+        'Pop-up diblokir oleh browser. Izinkan pop-up untuk situs ini lalu klik tombol Google lagi.'
+      );
+      return;
+    }
+    googlePopupRef.current = popup;
+
+    try {
+      const latestGoogleStatus = await googleAuthApi
+        .getStatus(window.location.origin)
+        .catch(() => googleStatus);
+      if (latestGoogleStatus) {
+        setGoogleStatus(latestGoogleStatus);
+      }
+
+      if (!latestGoogleStatus?.googleEnabled) {
+        popup.close();
+        googlePopupRef.current = null;
+        setGoogleLoading(false);
+        setShowGoogleSetupGuide(true);
+        setErrorMsg(
+          'Login Google belum diaktifkan pada project Supabase / Secrets server. Ikuti panduan singkat di bawah tombol Google.'
+        );
+        return;
+      }
+
+      let providerUrl = '';
+      if (latestGoogleStatus.serverGoogleEnabled) {
+        const res = await googleAuthApi.getAuthUrl(window.location.origin);
+        providerUrl = res.url;
+      } else {
+        const redirectTo = `${window.location.origin}/auth/callback`;
+        const { data, error } = await supabase.auth.signInWithOAuth({
+          provider: 'google',
+          options: {
+            redirectTo,
+            skipBrowserRedirect: true,
+            queryParams: {
+              prompt: 'select_account',
+            },
+          },
+        });
+        if (error || !data?.url) {
+          throw new Error(
+            error?.message ||
+              'Gagal membuat tautan Google OAuth dari Supabase Auth.'
+          );
+        }
+        providerUrl = data.url;
+      }
+
+      popup.location.href = providerUrl;
+
+      const pollTimer = window.setInterval(() => {
+        if (popup.closed) {
+          window.clearInterval(pollTimer);
+          googlePopupRef.current = null;
+          if (!oauthCompletedRef.current) {
+            setGoogleLoading(false);
+          }
+        }
+      }, 500);
+    } catch (err) {
+      try {
+        popup.close();
+      } catch {
+        // Abaikan
+      }
+      googlePopupRef.current = null;
+      setGoogleLoading(false);
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : 'Gagal memulai autentikasi Google.'
+      );
+    }
+  }
+
+  function copyCallbackText(text: string, label: string) {
+    void navigator.clipboard
+      ?.writeText(text)
+      .then(() => {
+        showToast({
+          variant: 'success',
+          title: 'Disalin',
+          message: `${label} berhasil disalin ke clipboard.`,
+        });
+      })
+      .catch(() => undefined);
   }
 
   /* Subviews: Status Supabase & Panduan Setup */
@@ -1084,18 +1578,15 @@ export function LoginPage() {
                   <>
                     <div className="border-b border-border pb-4">
                       <h2 className="text-xl font-bold text-foreground">
-                        Daftar Akun Wali Santri
+                        Daftar Wali Santri dengan Google
                       </h2>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        Buat akun mandiri untuk memantau tagihan, kuitansi
-                        pembayaran, dan tabungan putra Anda.
+                        Pilih data putra Anda, lalu daftar instan dengan akun
+                        Google tanpa perlu verifikasi link email.
                       </p>
                     </div>
 
-                    <form
-                      onSubmit={handleRegisterWali}
-                      className="mt-5 space-y-4"
-                    >
+                    <div className="mt-5 space-y-4">
                       {errorMsg && (
                         <div
                           role="alert"
@@ -1106,121 +1597,368 @@ export function LoginPage() {
                         </div>
                       )}
 
-                      <div>
-                        <Label htmlFor="reg-wali-nama" className="mb-1.5 block">
-                          Nama Lengkap Wali Santri
-                        </Label>
-                        <Input
-                          id="reg-wali-nama"
-                          type="text"
-                          required
-                          value={waliNama}
-                          onChange={(e) => setWaliNama(e.target.value)}
-                          placeholder="Contoh: Bpk. Hendra Wijaya"
-                        />
-                      </div>
+                      <div className="space-y-3 border border-border bg-background/70 p-3.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-[#C6A66B]">
+                            Pilih Data Putra Anda
+                          </p>
+                          {santriOptionsError && (
+                            <button
+                              type="button"
+                              onClick={() => void fetchWaliSantriOptions()}
+                              className="text-[11px] font-bold text-primary hover:underline"
+                            >
+                              Muat Ulang Daftar
+                            </button>
+                          )}
+                        </div>
 
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        {santriOptionsError && (
+                          <p className="text-[11px] text-[#762F3B] dark:text-[#E89AA6]">
+                            {santriOptionsError}
+                          </p>
+                        )}
+
                         <div>
                           <Label
-                            htmlFor="reg-wali-username"
+                            htmlFor="reg-wali-kelas"
                             className="mb-1.5 block"
                           >
-                            Username
+                            1. Pilih Kelas Santri
                           </Label>
-                          <Input
-                            id="reg-wali-username"
-                            type="text"
+                          <select
+                            id="reg-wali-kelas"
                             required
-                            value={waliUsername}
-                            onChange={(e) => setWaliUsername(e.target.value)}
-                            placeholder="wali.hendra"
-                          />
+                            disabled={loadingSantriOptions}
+                            value={selectedRegKelas}
+                            onChange={(e) => {
+                              setSelectedRegKelas(e.target.value);
+                              setSelectedRegSantriId('');
+                            }}
+                            className="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground transition-colors focus-visible:border-[#C6A66B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A66B]/40 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            <option value="">
+                              {loadingSantriOptions
+                                ? 'Memuat daftar kelas dari database...'
+                                : kelasOptions.length === 0
+                                  ? 'Belum ada data santri aktif di database'
+                                  : '-- Pilih Kelas Terlebih Dahulu --'}
+                            </option>
+                            {kelasOptions.map((kelas) => (
+                              <option key={kelas} value={kelas}>
+                                {kelas}
+                              </option>
+                            ))}
+                          </select>
                         </div>
+
                         <div>
-                          <Label htmlFor="reg-wali-wa" className="mb-1.5 block">
-                            Nomor WhatsApp
+                          <Label
+                            htmlFor="reg-wali-santri"
+                            className="mb-1.5 block"
+                          >
+                            2. Pilih Nama Anak (Nama - NIS)
                           </Label>
-                          <Input
-                            id="reg-wali-wa"
-                            type="tel"
+                          <select
+                            id="reg-wali-santri"
                             required
-                            value={waliWa}
-                            onChange={(e) => setWaliWa(e.target.value)}
-                            placeholder="081234567890"
-                            className="tabular-nums"
-                          />
+                            disabled={
+                              !selectedRegKelas || loadingSantriOptions
+                            }
+                            value={selectedRegSantriId}
+                            onChange={(e) =>
+                              setSelectedRegSantriId(e.target.value)
+                            }
+                            className="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground transition-colors focus-visible:border-[#C6A66B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A66B]/40 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            <option value="">
+                              {!selectedRegKelas
+                                ? '-- Pilih Kelas Terlebih Dahulu --'
+                                : santriInSelectedKelas.length === 0
+                                  ? 'Tidak ada santri aktif di kelas ini'
+                                  : '-- Pilih Nama Anak --'}
+                            </option>
+                            {santriInSelectedKelas.map((s) => (
+                              <option
+                                key={s.id}
+                                value={String(s.id)}
+                                disabled={s.already_linked}
+                              >
+                                {s.nama_santri} - {s.nomor_induk}
+                                {s.already_linked
+                                  ? ' (Sudah Terhubung Wali)'
+                                  : ''}
+                              </option>
+                            ))}
+                          </select>
                         </div>
                       </div>
 
                       <div>
-                        <Label htmlFor="reg-wali-email" className="mb-1.5 block">
-                          Alamat Email Aktif
+                        <Label htmlFor="reg-wali-wa-google" className="mb-1.5 block">
+                          Nomor WhatsApp Aktif (Opsional)
                         </Label>
                         <Input
-                          id="reg-wali-email"
-                          type="email"
-                          required
-                          value={waliEmail}
-                          onChange={(e) => setWaliEmail(e.target.value)}
-                          placeholder="nama@email.com"
+                          id="reg-wali-wa-google"
+                          type="tel"
+                          value={waliWa}
+                          onChange={(e) => setWaliWa(e.target.value)}
+                          placeholder="081234567890"
+                          className="tabular-nums"
                         />
-                      </div>
-
-                      <div>
-                        <Label htmlFor="reg-wali-pass" className="mb-1.5 block">
-                          Password (minimal 6 karakter)
-                        </Label>
-                        <div className="relative">
-                          <Input
-                            id="reg-wali-pass"
-                            type={showWaliPassword ? 'text' : 'password'}
-                            required
-                            value={waliPassword}
-                            onChange={(e) => setWaliPassword(e.target.value)}
-                            placeholder="Buat password akun Anda"
-                            className="pr-10"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowWaliPassword((v) => !v)}
-                            aria-label={
-                              showWaliPassword
-                                ? 'Sembunyikan password'
-                                : 'Lihat password'
-                            }
-                            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
-                          >
-                            {showWaliPassword ? (
-                              <EyeOff className="h-4 w-4" />
-                            ) : (
-                              <Eye className="h-4 w-4" />
-                            )}
-                          </button>
-                        </div>
                       </div>
 
                       <p className="border border-border bg-background px-3.5 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
-                        Akun ini terdaftar sebagai <strong>Wali Santri</strong>.
-                        Setelah masuk, Anda akan diminta memverifikasi NIS atau
-                        Kode Verifikasi Pondok.
+                        Akun <strong>Google</strong> Anda akan langsung aktif
+                        sebagai <strong>Wali Santri</strong> tanpa verifikasi
+                        email dan terhubung ke{' '}
+                        {selectedSantriOption ? (
+                          <strong className="text-primary">
+                            {selectedSantriOption.nama_santri} -{' '}
+                            {selectedSantriOption.nomor_induk}
+                          </strong>
+                        ) : (
+                          'data santri yang Anda pilih di atas'
+                        )}
+                        .
                       </p>
 
                       <Button
-                        type="submit"
-                        variant="burgundy"
+                        type="button"
                         size="lg"
-                        disabled={submitting}
-                        className="w-full"
+                        variant="outline"
+                        disabled={googleLoading || submitting}
+                        onClick={() => void handleGoogleAuth('register-wali')}
+                        className="w-full border-[#C6A66B]/60 bg-background font-bold text-foreground hover:bg-muted"
                       >
-                        <UserPlus className="h-4 w-4" />
+                        <GoogleIconSvg />
                         <span>
-                          {submitting
-                            ? 'Mendaftarkan Akun...'
-                            : 'Daftar Akun Wali Santri'}
+                          {googleLoading
+                            ? 'Menghubungkan Google...'
+                            : 'Daftar & Masuk dengan Google'}
                         </span>
                       </Button>
-                    </form>
+
+                      {showGoogleSetupGuide && (
+                        <div className="space-y-2 border border-[#C6A66B]/50 bg-background p-3.5 text-[11px] leading-relaxed text-muted-foreground">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="font-bold text-primary">
+                              Cara Aktifkan Login Google (1 Menit)
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => setShowGoogleSetupGuide(false)}
+                              className="text-[11px] font-semibold hover:underline"
+                            >
+                              Tutup
+                            </button>
+                          </div>
+                          <p>
+                            Aktifkan provider <strong>Google</strong> di{' '}
+                            <strong>
+                              Supabase → Authentication → Providers → Google
+                            </strong>{' '}
+                            (atau isi Secrets{' '}
+                            <code>GOOGLE_CLIENT_ID</code> &amp;{' '}
+                            <code>GOOGLE_CLIENT_SECRET</code>), lalu tambahkan
+                            Redirect URI:
+                          </p>
+                          <div className="space-y-1.5">
+                            {googleStatus?.supabaseCallbackUrl && (
+                              <div className="flex items-center justify-between gap-2 border border-border bg-card px-2.5 py-1.5">
+                                <span className="truncate font-mono text-[10px] text-foreground">
+                                  {googleStatus.supabaseCallbackUrl}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    copyCallbackText(
+                                      googleStatus.supabaseCallbackUrl!,
+                                      'Supabase Callback URI'
+                                    )
+                                  }
+                                  className="inline-flex shrink-0 items-center gap-1 font-bold text-primary hover:underline"
+                                >
+                                  <Copy className="h-3 w-3" />
+                                  <span>Salin</span>
+                                </button>
+                              </div>
+                            )}
+                            <div className="flex items-center justify-between gap-2 border border-border bg-card px-2.5 py-1.5">
+                              <span className="truncate font-mono text-[10px] text-foreground">
+                                {`${window.location.origin}/auth/callback`}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  copyCallbackText(
+                                    `${window.location.origin}/auth/callback`,
+                                    'App Callback URI'
+                                  )
+                                }
+                                className="inline-flex shrink-0 items-center gap-1 font-bold text-primary hover:underline"
+                              >
+                                <Copy className="h-3 w-3" />
+                                <span>Salin</span>
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="border-t border-border pt-3">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setShowManualEmailRegister((prev) => !prev)
+                          }
+                          className="flex w-full items-center justify-between text-xs font-semibold text-muted-foreground hover:text-primary"
+                        >
+                          <span>
+                            Atau daftar manual menggunakan email &amp; password
+                          </span>
+                          {showManualEmailRegister ? (
+                            <ChevronUp className="h-4 w-4" />
+                          ) : (
+                            <ChevronDown className="h-4 w-4" />
+                          )}
+                        </button>
+
+                        {showManualEmailRegister && (
+                          <form
+                            onSubmit={handleRegisterWali}
+                            className="mt-4 space-y-3 border-t border-border/60 pt-4"
+                          >
+                            <div>
+                              <Label
+                                htmlFor="reg-wali-nama"
+                                className="mb-1.5 block"
+                              >
+                                Nama Lengkap Wali Santri
+                              </Label>
+                              <Input
+                                id="reg-wali-nama"
+                                type="text"
+                                required
+                                value={waliNama}
+                                onChange={(e) => setWaliNama(e.target.value)}
+                                placeholder="Contoh: Bpk. Hendra Wijaya"
+                              />
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                              <div>
+                                <Label
+                                  htmlFor="reg-wali-username"
+                                  className="mb-1.5 block"
+                                >
+                                  Username
+                                </Label>
+                                <Input
+                                  id="reg-wali-username"
+                                  type="text"
+                                  required
+                                  value={waliUsername}
+                                  onChange={(e) =>
+                                    setWaliUsername(e.target.value)
+                                  }
+                                  placeholder="wali.hendra"
+                                />
+                              </div>
+                              <div>
+                                <Label
+                                  htmlFor="reg-wali-wa"
+                                  className="mb-1.5 block"
+                                >
+                                  Nomor WhatsApp
+                                </Label>
+                                <Input
+                                  id="reg-wali-wa"
+                                  type="tel"
+                                  required
+                                  value={waliWa}
+                                  onChange={(e) => setWaliWa(e.target.value)}
+                                  placeholder="081234567890"
+                                  className="tabular-nums"
+                                />
+                              </div>
+                            </div>
+
+                            <div>
+                              <Label
+                                htmlFor="reg-wali-email"
+                                className="mb-1.5 block"
+                              >
+                                Alamat Email Aktif
+                              </Label>
+                              <Input
+                                id="reg-wali-email"
+                                type="email"
+                                required
+                                value={waliEmail}
+                                onChange={(e) => setWaliEmail(e.target.value)}
+                                placeholder="nama@email.com"
+                              />
+                            </div>
+
+                            <div>
+                              <Label
+                                htmlFor="reg-wali-pass"
+                                className="mb-1.5 block"
+                              >
+                                Password (minimal 6 karakter)
+                              </Label>
+                              <div className="relative">
+                                <Input
+                                  id="reg-wali-pass"
+                                  type={showWaliPassword ? 'text' : 'password'}
+                                  required
+                                  value={waliPassword}
+                                  onChange={(e) =>
+                                    setWaliPassword(e.target.value)
+                                  }
+                                  placeholder="Buat password akun Anda"
+                                  className="pr-10"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setShowWaliPassword((v) => !v)
+                                  }
+                                  aria-label={
+                                    showWaliPassword
+                                      ? 'Sembunyikan password'
+                                      : 'Lihat password'
+                                  }
+                                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
+                                >
+                                  {showWaliPassword ? (
+                                    <EyeOff className="h-4 w-4" />
+                                  ) : (
+                                    <Eye className="h-4 w-4" />
+                                  )}
+                                </button>
+                              </div>
+                            </div>
+
+                            <Button
+                              type="submit"
+                              variant="burgundy"
+                              size="lg"
+                              disabled={submitting || googleLoading}
+                              className="w-full"
+                            >
+                              <UserPlus className="h-4 w-4" />
+                              <span>
+                                {submitting
+                                  ? 'Mendaftarkan Akun...'
+                                  : 'Daftar Manual dengan Email'}
+                              </span>
+                            </Button>
+                          </form>
+                        )}
+                      </div>
+                    </div>
                   </>
                 ) : authTab === 'setup-admin' && showSetupAdminTab ? (
                   <>
@@ -1337,12 +2075,12 @@ export function LoginPage() {
                         Login Akun SIPONDOK
                       </h2>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        Masuk sebagai Staf Administrasi atau Wali Santri
-                        menggunakan akun Supabase Auth Anda.
+                        Masuk cepat menggunakan akun Google (tanpa verifikasi
+                        email) atau akun username/password SIPONDOK Anda.
                       </p>
                     </div>
 
-                    <form onSubmit={handleLogin} className="mt-5 space-y-4">
+                    <div className="mt-5 space-y-4">
                       {infoMsg && (
                         <div className="flex items-start gap-2 border border-primary/40 bg-background px-3 py-2.5 text-xs text-primary">
                           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
@@ -1360,90 +2098,204 @@ export function LoginPage() {
                         </div>
                       )}
 
-                      <div>
-                        <Label
-                          htmlFor="login-username"
-                          className="mb-1.5 block"
-                        >
-                          Email atau Username
-                        </Label>
-                        <Input
-                          id="login-username"
-                          type="text"
-                          value={identifier}
-                          onChange={(e) => setIdentifier(e.target.value)}
-                          placeholder="admin@ulumulquran.sch.id atau username"
-                        />
-                      </div>
-
-                      <div>
-                        <Label
-                          htmlFor="login-password"
-                          className="mb-1.5 block"
-                        >
-                          Password
-                        </Label>
-                        <div className="relative">
-                          <Input
-                            id="login-password"
-                            type={showPassword ? 'text' : 'password'}
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            placeholder="Masukkan password"
-                            className="pr-10"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowPassword((v) => !v)}
-                            aria-label={
-                              showPassword
-                                ? 'Sembunyikan password'
-                                : 'Lihat password'
-                            }
-                            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
-                          >
-                            {showPassword ? (
-                              <EyeOff className="h-4 w-4" />
-                            ) : (
-                              <Eye className="h-4 w-4" />
-                            )}
-                          </button>
-                        </div>
-                      </div>
-
-                      <Button
-                        type="submit"
-                        size="lg"
-                        disabled={submitting || !supabaseReady}
-                        className="w-full"
-                      >
-                        {submitting ? 'Memeriksa Akun...' : 'Masuk ke SIPONDOK'}
-                      </Button>
-
                       {supabaseReady && (
-                        <p className="text-center text-xs text-muted-foreground">
-                          Wali santri belum memiliki akun?{' '}
-                          <button
+                        <div className="space-y-2.5">
+                          <Button
                             type="button"
-                            onClick={() => {
-                              setAuthTab('register-wali');
-                              setErrorMsg('');
-                              setInfoMsg('');
-                            }}
-                            className="font-bold text-[#762F3B] hover:underline dark:text-[#C6A66B]"
+                            size="lg"
+                            variant="outline"
+                            disabled={googleLoading || submitting}
+                            onClick={() => void handleGoogleAuth('login')}
+                            className="w-full border-[#C6A66B]/60 bg-background font-bold text-foreground hover:bg-muted"
                           >
-                            Daftar Akun Wali Santri
-                          </button>
-                        </p>
+                            <GoogleIconSvg />
+                            <span>
+                              {googleLoading
+                                ? 'Menghubungkan ke Google...'
+                                : 'Masuk dengan Google'}
+                            </span>
+                          </Button>
+
+                          <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                            <span>
+                              {googleStatus?.googleEnabled
+                                ? 'Login instan tanpa verifikasi link email'
+                                : 'Google OAuth perlu diaktifkan sekali di Supabase / Secrets'}
+                            </span>
+                            {!googleStatus?.googleEnabled && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setShowGoogleSetupGuide((prev) => !prev)
+                                }
+                                className="shrink-0 font-bold text-primary hover:underline"
+                              >
+                                {showGoogleSetupGuide ? 'Tutup Panduan' : 'Panduan'}
+                              </button>
+                            )}
+                          </div>
+
+                          {showGoogleSetupGuide && (
+                            <div className="space-y-2 border border-[#C6A66B]/50 bg-background p-3.5 text-[11px] leading-relaxed text-muted-foreground">
+                              <p className="font-bold text-primary">
+                                Aktivasi Login Google SIPONDOK
+                              </p>
+                              <p>
+                                1. Aktifkan <strong>Google</strong> di{' '}
+                                <strong>
+                                  Supabase → Authentication → Providers
+                                </strong>{' '}
+                                (atau isi Secrets{' '}
+                                <code>GOOGLE_CLIENT_ID</code> &amp;{' '}
+                                <code>GOOGLE_CLIENT_SECRET</code>).
+                              </p>
+                              <p>
+                                2. Tambahkan Redirect URI berikut di Google Cloud
+                                Console &amp; Supabase URL Configuration:
+                              </p>
+                              <div className="space-y-1.5">
+                                {googleStatus?.supabaseCallbackUrl && (
+                                  <div className="flex items-center justify-between gap-2 border border-border bg-card px-2.5 py-1.5">
+                                    <span className="truncate font-mono text-[10px] text-foreground">
+                                      {googleStatus.supabaseCallbackUrl}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        copyCallbackText(
+                                          googleStatus.supabaseCallbackUrl!,
+                                          'Supabase Callback URI'
+                                        )
+                                      }
+                                      className="inline-flex shrink-0 items-center gap-1 font-bold text-primary hover:underline"
+                                    >
+                                      <Copy className="h-3 w-3" />
+                                      <span>Salin</span>
+                                    </button>
+                                  </div>
+                                )}
+                                <div className="flex items-center justify-between gap-2 border border-border bg-card px-2.5 py-1.5">
+                                  <span className="truncate font-mono text-[10px] text-foreground">
+                                    {`${window.location.origin}/auth/callback`}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      copyCallbackText(
+                                        `${window.location.origin}/auth/callback`,
+                                        'App Callback URI'
+                                      )
+                                    }
+                                    className="inline-flex shrink-0 items-center gap-1 font-bold text-primary hover:underline"
+                                  >
+                                    <Copy className="h-3 w-3" />
+                                    <span>Salin</span>
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          <div className="relative flex items-center py-1">
+                            <div className="flex-grow border-t border-border" />
+                            <span className="mx-3 shrink-0 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+                              atau masuk dengan username / email
+                            </span>
+                            <div className="flex-grow border-t border-border" />
+                          </div>
+                        </div>
                       )}
 
-                      {!supabaseReady && !loadingStatus && (
-                        <p className="text-center text-xs text-muted-foreground">
-                          Tombol login aktif setelah konfigurasi Secrets dan 7
-                          tabel Supabase selesai.
-                        </p>
-                      )}
-                    </form>
+                      <form onSubmit={handleLogin} className="space-y-4">
+                        <div>
+                          <Label
+                            htmlFor="login-username"
+                            className="mb-1.5 block"
+                          >
+                            Email atau Username
+                          </Label>
+                          <Input
+                            id="login-username"
+                            type="text"
+                            value={identifier}
+                            onChange={(e) => setIdentifier(e.target.value)}
+                            placeholder="admin@ulumulquran.sch.id atau username"
+                          />
+                        </div>
+
+                        <div>
+                          <Label
+                            htmlFor="login-password"
+                            className="mb-1.5 block"
+                          >
+                            Password
+                          </Label>
+                          <div className="relative">
+                            <Input
+                              id="login-password"
+                              type={showPassword ? 'text' : 'password'}
+                              value={password}
+                              onChange={(e) => setPassword(e.target.value)}
+                              placeholder="Masukkan password"
+                              className="pr-10"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowPassword((v) => !v)}
+                              aria-label={
+                                showPassword
+                                  ? 'Sembunyikan password'
+                                  : 'Lihat password'
+                              }
+                              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
+                            >
+                              {showPassword ? (
+                                <EyeOff className="h-4 w-4" />
+                              ) : (
+                                <Eye className="h-4 w-4" />
+                              )}
+                            </button>
+                          </div>
+                        </div>
+
+                        <Button
+                          type="submit"
+                          size="lg"
+                          disabled={
+                            submitting || googleLoading || !supabaseReady
+                          }
+                          className="w-full"
+                        >
+                          {submitting
+                            ? 'Memeriksa Akun...'
+                            : 'Masuk dengan Username / Password'}
+                        </Button>
+
+                        {supabaseReady && (
+                          <p className="text-center text-xs text-muted-foreground">
+                            Wali santri baru?{' '}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAuthTab('register-wali');
+                                setErrorMsg('');
+                                setInfoMsg('');
+                              }}
+                              className="font-bold text-[#762F3B] hover:underline dark:text-[#C6A66B]"
+                            >
+                              Daftar dengan Google &amp; Pilih Anak
+                            </button>
+                          </p>
+                        )}
+
+                        {!supabaseReady && !loadingStatus && (
+                          <p className="text-center text-xs text-muted-foreground">
+                            Tombol login aktif setelah konfigurasi Secrets dan 7
+                            tabel Supabase selesai.
+                          </p>
+                        )}
+                      </form>
+                    </div>
                   </>
                 )}
               </div>

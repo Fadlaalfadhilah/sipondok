@@ -8,6 +8,7 @@ interface ModalDrawerProps {
   title: string;
   subtitle?: string;
   variant?: 'drawer' | 'modal';
+  size?: 'sm' | 'md' | 'lg';
   children: ReactNode;
 }
 
@@ -17,6 +18,7 @@ export function ModalDrawer({
   title,
   subtitle,
   variant = 'drawer',
+  size = 'lg',
   children,
 }: ModalDrawerProps) {
   const shouldReduceMotion = useReducedMotion();
@@ -96,12 +98,28 @@ export function ModalDrawer({
                 duration: shouldReduceMotion ? 0 : 0.2,
                 ease: [0.22, 1, 0.36, 1],
               }}
-              className="relative z-10 my-auto w-full max-w-lg overflow-hidden rounded-xl border border-[#C6A66B]/45 bg-card text-card-foreground shadow-2xl"
+              className={`relative z-10 my-auto w-full overflow-hidden rounded-xl border border-[#C6A66B]/45 bg-card text-card-foreground shadow-2xl ${
+                size === 'sm'
+                  ? 'max-w-sm'
+                  : size === 'md'
+                    ? 'max-w-md'
+                    : 'max-w-lg'
+              }`}
             >
               <div aria-hidden="true" className="pondok-accent-line h-[2px] w-full" />
-              <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4 sm:px-6">
+              <div
+                className={`flex items-start justify-between gap-3 border-b border-border ${
+                  size === 'md' || size === 'sm'
+                    ? 'px-4 py-3 sm:px-5'
+                    : 'px-5 py-4 sm:px-6'
+                }`}
+              >
                 <div className="min-w-0 flex-1">
-                  <h2 className="text-lg font-bold leading-snug text-foreground">
+                  <h2
+                    className={`font-bold leading-snug text-foreground ${
+                      size === 'md' || size === 'sm' ? 'text-base' : 'text-lg'
+                    }`}
+                  >
                     {title}
                   </h2>
                   {subtitle && (
@@ -119,7 +137,13 @@ export function ModalDrawer({
                   <X className="h-5 w-5" />
                 </button>
               </div>
-              <div className="max-h-[80vh] overflow-y-auto p-5 sm:p-6">
+              <div
+                className={`overflow-y-auto ${
+                  size === 'md' || size === 'sm'
+                    ? 'max-h-[72vh] p-4'
+                    : 'max-h-[80vh] p-5 sm:p-6'
+                }`}
+              >
                 {children}
               </div>
             </motion.div>

@@ -1,8 +1,10 @@
 import type {
   AuthUser,
   DbUserRole,
+  GoogleAuthStatus,
   SupabaseStatus,
   WaliLinkRequest,
+  WaliSantriOption,
 } from '../types/sipondok';
 
 async function requestJson<T>(
@@ -41,6 +43,35 @@ async function requestJson<T>(
   }
   return data;
 }
+
+export const googleAuthApi = {
+  getStatus: async (origin?: string): Promise<GoogleAuthStatus> => {
+    const qs = origin ? `?origin=${encodeURIComponent(origin)}` : '';
+    const res = await fetch(`/api/auth/google/status${qs}`);
+    if (!res.ok) {
+      throw new Error('Gagal memeriksa status Login Google.');
+    }
+    return res.json() as Promise<GoogleAuthStatus>;
+  },
+
+  getAuthUrl: async (
+    origin?: string
+  ): Promise<{ url: string; redirectUri: string }> => {
+    const qs = origin ? `?origin=${encodeURIComponent(origin)}` : '';
+    const res = await fetch(`/api/auth/google/url${qs}`);
+    const data = (await res.json().catch(() => ({}))) as {
+      url?: string;
+      redirectUri?: string;
+      error?: string;
+    };
+    if (!res.ok || !data.url) {
+      throw new Error(
+        data.error || 'Gagal menyiapkan tautan autentikasi Google.'
+      );
+    }
+    return { url: data.url, redirectUri: data.redirectUri || '' };
+  },
+};
 
 export const supabaseServerApi = {
   getStatus: () => requestJson<SupabaseStatus>('/status'),
@@ -141,15 +172,28 @@ export const supabaseServerApi = {
       }
     ),
 
+  getWaliSantriOptions: () =>
+    requestJson<{ options: WaliSantriOption[] }>('/wali/santri-options'),
+
   ensureWaliProfile: (
     accessToken: string,
     payload: {
       nama_lengkap?: string;
       username?: string;
       no_wa?: string;
+      santri_id?: number;
     }
   ) =>
-    requestJson<{ user: AuthUser }>('/wali/ensure-profile', {
+    requestJson<{
+      user: AuthUser;
+      linkedSantri?: {
+        id: number;
+        nomor_induk: string;
+        nama_santri: string;
+        kelas: string;
+      } | null;
+      linkNotice?: string;
+    }>('/wali/ensure-profile', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${accessToken}`,

@@ -2,11 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildAdminActivityTimeline,
+  buildAdminPriorityNotifications,
   buildMonthlyPaymentArrearsSeries,
   buildMonthlySavingsSeries,
   buildSantriDistribution,
+  buildWaliLoginNotifications,
   calculateNewSavingsBalance,
   calculateWaliPaymentProgress,
+  formatWaktuIndonesia,
   isNomorIndukUnique,
   isPastDueDate,
   isValidWhatsAppContact,
@@ -505,5 +508,203 @@ test('progres pelunasan wali menghitung persentase lunas dan ringkasan tagihan a
   assert.equal(progress.settledCount, 1);
   assert.equal(progress.totalBillsCount, 2);
 });
+
+test('notifikasi terbaru admin mengurutkan berdasarkan tanggal terbaru dengan label prioritas', () => {
+  const notifs = buildAdminPriorityNotifications({
+    referenceDate: '2026-12-01',
+    tunggakan: [
+      {
+        id: 1,
+        santri_id: 10,
+        nama_santri: 'Salman Al-Farisi',
+        kelas: 'VIII A',
+        jenis_tagihan: 'Pembayaran 4 Bulanan',
+        sisa_nominal: 400000,
+        batas_pembayaran: '2026-12-20',
+        status_lunas: 'belum_lunas',
+        no_wa_wali: '081234567890',
+        created_at: '2026-11-26T08:00:00Z',
+      },
+      {
+        id: 2,
+        santri_id: 11,
+        nama_santri: 'Zaid Bin Tsabit',
+        kelas: 'VII A',
+        jenis_tagihan: 'Daftar Ulang Tahunan',
+        sisa_nominal: 900000,
+        batas_pembayaran: '2026-11-10',
+        status_lunas: 'sebagian',
+        no_wa_wali: '081234567899',
+        created_at: '2026-11-25T08:00:00Z',
+      },
+      {
+        id: 3,
+        santri_id: 12,
+        nama_santri: 'Bilal Bin Rabah',
+        kelas: 'IX A',
+        jenis_tagihan: 'Ujian',
+        sisa_nominal: 250000,
+        batas_pembayaran: '2026-12-15',
+        status_lunas: 'belum_lunas',
+        no_wa_wali: '1234',
+        created_at: '2026-11-24T08:00:00Z',
+      },
+    ],
+    pembayaran: [
+      {
+        id: 101,
+        santri_id: 10,
+        nama_santri: 'Salman Al-Farisi',
+        jenis_pembayaran: 'Tabungan & SPP',
+        metode_pembayaran: 'Tunai',
+        nominal: 500000,
+        tanggal_bayar: '2026-11-30',
+        status_verifikasi: 'sah',
+        alasan_penolakan: null,
+        created_at: '2026-11-30T09:00:00Z',
+      },
+      {
+        id: 102,
+        santri_id: 13,
+        nama_santri: 'Hamzah',
+        jenis_pembayaran: 'Kegiatan Panggung',
+        metode_pembayaran: 'Virtual Account BSI',
+        nominal: 300000,
+        tanggal_bayar: '2026-11-29',
+        status_verifikasi: 'ditolak',
+        alasan_penolakan: 'Nominal transfer tidak sesuai',
+        created_at: '2026-11-29T09:00:00Z',
+      },
+    ],
+    pengumuman: [
+      {
+        id: 'ann-1',
+        judul: 'Libur Awal Ramadhan',
+        isi: 'Jadwal kepulangan santri dimulai pekan depan.',
+        kategori: 'Informasi',
+        tanggal: '2026-11-28',
+        created_at: '2026-11-28T07:30:00Z',
+      },
+    ],
+    waliRequests: [
+      {
+        id: 50,
+        status: 'menunggu',
+        nomor_induk_input: '20261005',
+        created_at: '2026-11-30T10:00:00Z',
+        wali: {
+          id: 'w-1',
+          nama_lengkap: 'Bpk. Hasan',
+          username: 'wali.hasan',
+          email: null,
+          no_wa: null,
+        },
+        santri: {
+          id: 10,
+          nomor_induk: '20261005',
+          nama_santri: 'Salman Al-Farisi',
+          kelas: 'VIII A',
+          nama_wali: 'Bpk. Hasan',
+          no_wa_wali: '081234567890',
+          wali_user_id: null,
+        },
+      },
+    ],
+  });
+
+  assert.equal(notifs[0]?.category, 'Pengajuan Wali');
+  assert.equal(notifs[0]?.priority, 1);
+
+  const sortTimestamps = notifs.map((n) => n.sortTimestamp);
+  assert.deepEqual(
+    sortTimestamps,
+    [...sortTimestamps].sort((a, b) => b.localeCompare(a))
+  );
+  assert.equal(
+    notifs.some((n) => n.category === 'Lewat Batas Bayar' && n.priority === 1),
+    true
+  );
+});
+
+test('notifikasi login wali menampilkan data terbaru terurut tanggal menurun dan bebas tanda strip', () => {
+  const waliNotifs = buildWaliLoginNotifications({
+    referenceDate: '2026-12-01',
+    pengumuman: [
+      {
+        id: '1',
+        judul: 'Jadwal Pengambilan Rapor Semester Ganjil',
+        isi: 'Wali santri dimohon hadir pada hari Ahad pukul 08.00 WIB.',
+        kategori: 'Informasi',
+        tanggal: '2026-11-30',
+        created_at: '2026-11-30T08:15:00Z',
+      },
+      {
+        id: '2',
+        judul: 'Edaran Pembayaran 4 Bulanan',
+        isi: 'Mohon melunasi kewajiban sebelum pertengahan bulan.',
+        kategori: 'Pembayaran',
+        tanggal: '2026-11-25',
+        created_at: '2026-11-25T07:00:00Z',
+      },
+    ],
+    tunggakan: [
+      {
+        id: 10,
+        nama_santri: 'Salman Al-Farisi',
+        jenis_tagihan: 'Pembayaran 4 Bulanan',
+        keterangan: 'Periode Des 2026',
+        sisa_nominal: 600000,
+        batas_pembayaran: '2026-11-20',
+        status_lunas: 'belum_lunas',
+        status_pengiriman: 'terkirim',
+        terakhir_dikirim: '2026-11-28',
+        created_at: '2026-11-28T06:00:00Z',
+      },
+    ],
+    pembayaran: [
+      {
+        id: 21,
+        nama_santri: 'Salman Al-Farisi',
+        jenis_pembayaran: 'Ujian',
+        metode_pembayaran: 'Virtual Account BSI',
+        nominal: 250000,
+        tanggal_bayar: '2026-11-29',
+        status_verifikasi: 'sah',
+        alasan_penolakan: null,
+        created_at: '2026-11-29T10:30:00Z',
+      },
+    ],
+    tabungan: [
+      {
+        id: 31,
+        nama_santri: 'Salman Al-Farisi',
+        jenis_transaksi: 'setoran',
+        nominal: 150000,
+        tanggal_transaksi: '2026-11-27',
+        keterangan: 'Titipan uang saku bulanan',
+        created_at: '2026-11-27T09:00:00Z',
+      },
+    ],
+  });
+
+  assert.equal(waliNotifs.length, 5);
+  assert.equal(waliNotifs[0]?.category, 'Pengumuman Pondok');
+  assert.equal(waliNotifs[1]?.category, 'Pembayaran Terbaru');
+  assert.equal(waliNotifs[2]?.category, 'Informasi Tagihan');
+  assert.equal(waliNotifs[2]?.isUrgent, true);
+  assert.equal(waliNotifs[3]?.category, 'Mutasi Tabungan');
+  assert.equal(waliNotifs[4]?.title, 'Edaran Pembayaran 4 Bulanan');
+
+  const sortTimestamps = waliNotifs.map((n) => n.sortTimestamp);
+  assert.deepEqual(
+    sortTimestamps,
+    [...sortTimestamps].sort((a, b) => b.localeCompare(a))
+  );
+
+  assert.equal(formatWaktuIndonesia('2026-11-30'), '');
+  assert.match(formatWaktuIndonesia('2026-11-30T08:15:00Z'), /WIB$/);
+});
+
+
 
 

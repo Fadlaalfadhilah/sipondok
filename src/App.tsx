@@ -8,6 +8,8 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { MobileBottomNav } from './components/layout/MobileBottomNav';
 import { Sidebar } from './components/layout/Sidebar';
 import { Topbar } from './components/layout/Topbar';
+import { AdminLoginNotificationsModal } from './components/admin/AdminLoginNotificationsModal';
+import { WaliLoginNotificationsModal } from './components/wali/WaliLoginNotificationsModal';
 import { SantriDetailDrawer } from './components/ui/SantriDetailDrawer';
 import { SidebarInset, SidebarProvider } from './components/ui/sidebar';
 import { SplashScreen } from './components/ui/SplashScreen';
@@ -174,6 +176,8 @@ function SipondokShell() {
       />
 
       {user.role === 'admin' && <SantriDetailDrawer />}
+      {user.role === 'admin' && <AdminLoginNotificationsModal />}
+      {user.role === 'wali_santri' && <WaliLoginNotificationsModal />}
     </SidebarProvider>
   );
 

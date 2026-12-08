@@ -91,7 +91,9 @@ export function WaliDashboardPage({
     getWaliPembayaran,
     selectedWaliSantriId,
     setSelectedWaliSantriId,
+    routeIntent,
     navigateWithIntent,
+    clearRouteIntent,
     pengumumanList,
   } = useSipondokData();
   const { showToast } = useToast();
@@ -182,6 +184,14 @@ export function WaliDashboardPage({
   useEffect(() => {
     void loadData();
   }, []);
+
+  useEffect(() => {
+    if (!loading && routeIntent?.openPengumumanModal) {
+      setSelectedPengumuman(null);
+      setPengumumanModalOpen(true);
+      clearRouteIntent();
+    }
+  }, [loading, routeIntent, clearRouteIntent]);
 
   async function handleSubmitLinkSantri(e: FormEvent) {
     e.preventDefault();
@@ -290,6 +300,113 @@ export function WaliDashboardPage({
 
   const pendingRequests = linkRequests.filter((r) => r.status === 'menunggu');
   const rejectedRequests = linkRequests.filter((r) => r.status === 'ditolak');
+
+  const pengumumanModalNode = (
+    <ModalDrawer
+      open={pengumumanModalOpen}
+      onClose={() => {
+        setPengumumanModalOpen(false);
+        setSelectedPengumuman(null);
+      }}
+      title={
+        selectedPengumuman
+          ? selectedPengumuman.judul
+          : 'Pengumuman Pondok Pesantren'
+      }
+      subtitle={
+        selectedPengumuman
+          ? `${selectedPengumuman.kategori} · ${formatTanggalIndonesia(selectedPengumuman.tanggal)}`
+          : `${pengumumanList.length} informasi aktif`
+      }
+      variant="modal"
+    >
+      {selectedPengumuman ? (
+        <div className="space-y-4">
+          <p className="text-sm leading-relaxed text-foreground">
+            {selectedPengumuman.isi}
+          </p>
+          <div className="flex items-center justify-between gap-2 border-t border-border pt-4">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setSelectedPengumuman(null)}
+            >
+              Kembali ke Daftar
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => {
+                setPengumumanModalOpen(false);
+                setSelectedPengumuman(null);
+              }}
+            >
+              Tutup
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 overflow-hidden border border-[#C6A66B]/35 bg-[#123D32] text-[#FFFDF8] sm:grid-cols-12">
+            <div className="flex flex-col justify-center p-4 sm:col-span-7">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#C6A66B]">
+                Warta Resmi Pesantren
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-[#E5DCCB]">
+                Agenda keagamaan, kalender akademik KMI, dan pemberitahuan
+                administrasi pondok.
+              </p>
+            </div>
+            <div className="h-24 sm:col-span-5 sm:h-auto">
+              <PondokPhoto
+                src={PONDOK_MEDIA.kegiatanPanggung.src}
+                alt={PONDOK_MEDIA.kegiatanPanggung.alt}
+                className="h-full w-full"
+                imgClassName="h-full w-full object-cover object-[78%_22%]"
+              />
+            </div>
+          </div>
+
+          {pengumumanList.length === 0 ? (
+            <p className="py-6 text-center text-xs text-muted-foreground">
+              Belum ada pengumuman pesantren saat ini.
+            </p>
+          ) : (
+            <div className="space-y-2.5">
+              {pengumumanList.map((ann) => (
+                <button
+                  key={ann.id}
+                  type="button"
+                  onClick={() => setSelectedPengumuman(ann)}
+                  className="w-full border border-border bg-background p-4 text-left transition-colors hover:border-[#C6A66B]"
+                >
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="font-bold uppercase tracking-wider text-[#762F3B] dark:text-[#C6A66B]">
+                      {ann.kategori}
+                    </span>
+                    <span className="tabular-nums text-muted-foreground">
+                      {formatTanggalIndonesia(ann.tanggal)}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-sm font-bold text-foreground">
+                    {ann.judul}
+                  </p>
+                  <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                    {ann.isi}
+                  </p>
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="flex justify-end border-t border-border pt-4">
+            <Button size="sm" onClick={() => setPengumumanModalOpen(false)}>
+              Tutup
+            </Button>
+          </div>
+        </div>
+      )}
+    </ModalDrawer>
+  );
 
   if (anakList.length === 0) {
     return (
@@ -509,6 +626,7 @@ export function WaliDashboardPage({
             </form>
           </CardContent>
         </Card>
+        {pengumumanModalNode}
       </div>
     );
   }
@@ -1367,110 +1485,7 @@ export function WaliDashboardPage({
       </ModalDrawer>
 
       {/* Modal Daftar & Detail Pengumuman Pesantren */}
-      <ModalDrawer
-        open={pengumumanModalOpen}
-        onClose={() => {
-          setPengumumanModalOpen(false);
-          setSelectedPengumuman(null);
-        }}
-        title={
-          selectedPengumuman
-            ? selectedPengumuman.judul
-            : 'Pengumuman Pondok Pesantren'
-        }
-        subtitle={
-          selectedPengumuman
-            ? `${selectedPengumuman.kategori} · ${formatTanggalIndonesia(selectedPengumuman.tanggal)}`
-            : `${pengumumanList.length} informasi aktif`
-        }
-        variant="modal"
-      >
-        {selectedPengumuman ? (
-          <div className="space-y-4">
-            <p className="text-sm leading-relaxed text-foreground">
-              {selectedPengumuman.isi}
-            </p>
-            <div className="flex items-center justify-between gap-2 border-t border-border pt-4">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setSelectedPengumuman(null)}
-              >
-                Kembali ke Daftar
-              </Button>
-              <Button
-                size="sm"
-                onClick={() => {
-                  setPengumumanModalOpen(false);
-                  setSelectedPengumuman(null);
-                }}
-              >
-                Tutup
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            <div className="grid grid-cols-1 overflow-hidden border border-[#C6A66B]/35 bg-[#123D32] text-[#FFFDF8] sm:grid-cols-12">
-              <div className="flex flex-col justify-center p-4 sm:col-span-7">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-[#C6A66B]">
-                  Warta Resmi Pesantren
-                </p>
-                <p className="mt-1 text-xs leading-relaxed text-[#E5DCCB]">
-                  Agenda keagamaan, kalender akademik KMI, dan pemberitahuan
-                  administrasi pondok.
-                </p>
-              </div>
-              <div className="h-24 sm:col-span-5 sm:h-auto">
-                <PondokPhoto
-                  src={PONDOK_MEDIA.kegiatanPanggung.src}
-                  alt={PONDOK_MEDIA.kegiatanPanggung.alt}
-                  className="h-full w-full"
-                  imgClassName="h-full w-full object-cover object-[78%_22%]"
-                />
-              </div>
-            </div>
-
-            {pengumumanList.length === 0 ? (
-              <p className="py-6 text-center text-xs text-muted-foreground">
-                Belum ada pengumuman pesantren saat ini.
-              </p>
-            ) : (
-              <div className="space-y-2.5">
-                {pengumumanList.map((ann) => (
-                  <button
-                    key={ann.id}
-                    type="button"
-                    onClick={() => setSelectedPengumuman(ann)}
-                    className="w-full border border-border bg-background p-4 text-left transition-colors hover:border-[#C6A66B]"
-                  >
-                    <div className="flex items-center justify-between gap-2 text-[11px]">
-                      <span className="font-bold uppercase tracking-wider text-[#762F3B] dark:text-[#C6A66B]">
-                        {ann.kategori}
-                      </span>
-                      <span className="tabular-nums text-muted-foreground">
-                        {formatTanggalIndonesia(ann.tanggal)}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-sm font-bold text-foreground">
-                      {ann.judul}
-                    </p>
-                    <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
-                      {ann.isi}
-                    </p>
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <div className="flex justify-end border-t border-border pt-4">
-              <Button size="sm" onClick={() => setPengumumanModalOpen(false)}>
-                Tutup
-              </Button>
-            </div>
-          </div>
-        )}
-      </ModalDrawer>
+      {pengumumanModalNode}
 
       {/* Modal Informasi Pesantren */}
       <ModalDrawer

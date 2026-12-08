@@ -40,6 +40,7 @@ export interface RouteIntent {
   tunggakanId?: number;
   editSantriId?: number;
   waliTabunganFocus?: boolean;
+  openPengumumanModal?: boolean;
   profileTab?: 'pribadi' | 'akun';
 }
 
@@ -97,6 +98,7 @@ export interface PendingAdminProfileSetup {
 
 interface SipondokDataContextValue {
   user: AuthUser | null;
+  accessToken: string | null;
   authReady: boolean;
   pendingAdminSetup: PendingAdminProfileSetup | null;
   setPendingAdminSetup: (value: PendingAdminProfileSetup | null) => void;
@@ -112,6 +114,10 @@ interface SipondokDataContextValue {
   detailSantriId: number | null;
   openSantriDetail: (santriId: number) => void;
   closeSantriDetail: () => void;
+  showAdminLoginNotif: boolean;
+  dismissAdminLoginNotif: () => void;
+  showWaliLoginNotif: boolean;
+  dismissWaliLoginNotif: () => void;
 
   hydrateSupabaseSession: (params: {
     accessToken?: string | null;
@@ -230,6 +236,7 @@ const SipondokDataContext = createContext<SipondokDataContextValue | null>(null)
 
 export function SipondokDataProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [accessToken, setAccessToken] = useState<string | null>(null);
   const [authReady, setAuthReady] = useState(!isSupabaseConfigured);
   const [pendingAdminSetup, setPendingAdminSetup] =
     useState<PendingAdminProfileSetup | null>(null);
@@ -240,6 +247,8 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
   );
   const [darkMode, setDarkMode] = useState(false);
   const [detailSantriId, setDetailSantriId] = useState<number | null>(null);
+  const [showAdminLoginNotif, setShowAdminLoginNotif] = useState(false);
+  const [showWaliLoginNotif, setShowWaliLoginNotif] = useState(false);
   const [pengumumanList, setPengumumanList] = useState<PengumumanPondok[]>([]);
 
   useEffect(() => {
@@ -250,7 +259,7 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
     if (!supabase) return [];
     const { data, error } = await supabase
       .from('pengumuman')
-      .select('id, tanggal, judul, isi, kategori')
+      .select('id, tanggal, judul, isi, kategori, created_at')
       .order('tanggal', { ascending: false })
       .order('id', { ascending: false });
 
@@ -264,6 +273,8 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
       judul: String(row.judul),
       isi: String(row.isi),
       kategori: row.kategori as PengumumanPondok['kategori'],
+      created_at:
+        typeof row.created_at === 'string' ? row.created_at : undefined,
     }));
     setPengumumanList(mapped);
     return mapped;
@@ -283,6 +294,7 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
       setDefaultRouteIfUnauthed: boolean
     ) => {
       if (!supabase) return;
+      setAccessToken(session.access_token || null);
       const { data: profileRow, error } = await supabase
         .from('profiles')
         .select('*')
@@ -310,6 +322,10 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
                     : undefined,
                 no_wa:
                   typeof meta.no_wa === 'string' ? meta.no_wa : undefined,
+                santri_id:
+                  meta.santri_id !== undefined && meta.santri_id !== null
+                    ? Number(meta.santri_id)
+                    : undefined,
               }
             );
             setPendingAdminSetup(null);
@@ -374,6 +390,13 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
       }
 
       setPendingAdminSetup(null);
+      if (raw.role === 'wali_santri' && meta.santri_id) {
+        await supabaseServerApi
+          .ensureWaliProfile(session.access_token, {
+            santri_id: Number(meta.santri_id),
+          })
+          .catch(() => undefined);
+      }
       const mapped = await mapProfileToAuthUser(raw);
       setUser((prev) => {
         if (setDefaultRouteIfUnauthed && !prev) {
@@ -461,10 +484,13 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
         if (!active) return;
         if (event === 'SIGNED_OUT' || !session?.user) {
           setUser(null);
+          setAccessToken(null);
           setPendingAdminSetup(null);
           setPengumumanList([]);
           setSelectedWaliSantriId(null);
           setDetailSantriId(null);
+          setShowAdminLoginNotif(false);
+          setShowWaliLoginNotif(false);
           setRouteIntent(null);
           return;
         }
@@ -496,6 +522,14 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
     setDetailSantriId(null);
   }, []);
 
+  const dismissAdminLoginNotif = useCallback(() => {
+    setShowAdminLoginNotif(false);
+  }, []);
+
+  const dismissWaliLoginNotif = useCallback(() => {
+    setShowWaliLoginNotif(false);
+  }, []);
+
   const navigateWithIntent = useCallback(
     (route: AppRoute, intent?: RouteIntent) => {
       setRouteIntent(intent ?? null);
@@ -510,7 +544,7 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
 
   const hydrateSupabaseSession = useCallback(
     async ({
-      accessToken,
+      accessToken: nextAccessToken,
       refreshToken,
       profile,
     }: {
@@ -518,9 +552,13 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
       refreshToken?: string | null;
       profile: RawProfileRow | AuthUser;
     }) => {
-      if (supabase && accessToken && refreshToken) {
+      if (nextAccessToken) {
+        setAccessToken(nextAccessToken);
+      }
+
+      if (supabase && nextAccessToken && refreshToken) {
         await supabase.auth.setSession({
-          access_token: accessToken,
+          access_token: nextAccessToken,
           refresh_token: refreshToken,
         });
       }
@@ -549,6 +587,8 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
       setRouteIntent(null);
       setSelectedWaliSantriId(null);
       setDetailSantriId(null);
+      setShowAdminLoginNotif(resolvedUser.role === 'admin');
+      setShowWaliLoginNotif(resolvedUser.role === 'wali_santri');
       setActiveRoute(
         resolvedUser.role === 'admin' ? 'dashboard' : 'wali-dashboard'
       );
@@ -563,11 +603,14 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
     }
     setPendingAdminSetup(null);
     setUser(null);
+    setAccessToken(null);
     setPengumumanList([]);
     setRouteIntent(null);
     setSelectedWaliSantriId(null);
     setActiveRoute('dashboard');
     setDetailSantriId(null);
+    setShowAdminLoginNotif(false);
+    setShowWaliLoginNotif(false);
   }, []);
 
   const value = useMemo<SipondokDataContextValue>(() => {
@@ -745,6 +788,7 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
 
     return {
       user,
+      accessToken,
       authReady,
       pendingAdminSetup,
       setPendingAdminSetup,
@@ -760,6 +804,10 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
       detailSantriId,
       openSantriDetail,
       closeSantriDetail,
+      showAdminLoginNotif,
+      dismissAdminLoginNotif,
+      showWaliLoginNotif,
+      dismissWaliLoginNotif,
       hydrateSupabaseSession,
       logout,
 
@@ -1612,7 +1660,7 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
             kategori: payload.kategori,
             created_by: user?.id ?? null,
           })
-          .select('id, tanggal, judul, isi, kategori')
+          .select('id, tanggal, judul, isi, kategori, created_at')
           .single();
 
         if (error || !data) {
@@ -1627,6 +1675,8 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
           judul: String(data.judul),
           isi: String(data.isi),
           kategori: data.kategori as PengumumanPondok['kategori'],
+          created_at:
+            typeof data.created_at === 'string' ? data.created_at : undefined,
         };
         setPengumumanList((prev) => [created, ...prev]);
         return created;
@@ -1644,7 +1694,7 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
             kategori: payload.kategori,
           })
           .eq('id', numericId)
-          .select('id, tanggal, judul, isi, kategori')
+          .select('id, tanggal, judul, isi, kategori, created_at')
           .single();
 
         if (error || !data) {
@@ -1657,6 +1707,8 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
           judul: String(data.judul),
           isi: String(data.isi),
           kategori: data.kategori as PengumumanPondok['kategori'],
+          created_at:
+            typeof data.created_at === 'string' ? data.created_at : undefined,
         };
         setPengumumanList((prev) =>
           prev.map((item) => (item.id === id ? updated : item))
@@ -1679,6 +1731,7 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
     };
   }, [
     user,
+    accessToken,
     authReady,
     pendingAdminSetup,
     activeRoute,
@@ -1686,9 +1739,13 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
     selectedWaliSantriId,
     darkMode,
     detailSantriId,
+    showAdminLoginNotif,
+    showWaliLoginNotif,
     toggleDarkMode,
     openSantriDetail,
     closeSantriDetail,
+    dismissAdminLoginNotif,
+    dismissWaliLoginNotif,
     navigateWithIntent,
     clearRouteIntent,
     hydrateSupabaseSession,
