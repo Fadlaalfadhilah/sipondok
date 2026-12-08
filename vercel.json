@@ -9,7 +9,11 @@
       "destination": "/api/index?__path=/supabase-runtime-config.js"
     },
     {
-      "source": "/auth/callback/?",
+      "source": "/auth/callback",
+      "destination": "/api/index?__path=/auth/callback"
+    },
+    {
+      "source": "/auth/callback/",
       "destination": "/api/index?__path=/auth/callback"
     },
     {
