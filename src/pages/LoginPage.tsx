@@ -2122,17 +2122,17 @@ export function LoginPage() {
                                 ? 'Login instan tanpa verifikasi link email'
                                 : 'Google OAuth perlu diaktifkan sekali di Supabase / Secrets'}
                             </span>
-                            {!googleStatus?.googleEnabled && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setShowGoogleSetupGuide((prev) => !prev)
-                                }
-                                className="shrink-0 font-bold text-primary hover:underline"
-                              >
-                                {showGoogleSetupGuide ? 'Tutup Panduan' : 'Panduan'}
-                              </button>
-                            )}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setShowGoogleSetupGuide((prev) => !prev)
+                              }
+                              className="shrink-0 font-bold text-primary hover:underline"
+                            >
+                              {showGoogleSetupGuide
+                                ? 'Tutup URI'
+                                : 'URI Redirect'}
+                            </button>
                           </div>
 
                           {showGoogleSetupGuide && (
