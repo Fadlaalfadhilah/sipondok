@@ -263,22 +263,31 @@ function renderPopupCallbackHtml(payload: Record<string, unknown>, statusMessage
           hash: window.location.hash || '',
           search: window.location.search || ''
         });
+        var delivered = false;
+        try {
+          if (typeof BroadcastChannel !== 'undefined') {
+            var ch = new BroadcastChannel('sipondok_google_auth');
+            ch.postMessage(payload);
+            ch.close();
+            delivered = true;
+          }
+        } catch (err) {}
         try {
           if (window.opener && !window.opener.closed) {
             window.opener.postMessage(payload, window.location.origin);
-            setTimeout(function () {
-              window.close();
-            }, 120);
-          } else {
-            document.getElementById('status').textContent =
-              'Autentikasi selesai. Anda dapat menutup jendela ini atau kembali ke SIPONDOK.';
-            setTimeout(function () {
-              window.location.href = '/';
-            }, 900);
+            delivered = true;
           }
-        } catch (err) {
+        } catch (err) {}
+        if (delivered) {
+          setTimeout(function () {
+            window.close();
+          }, 140);
+        } else {
           document.getElementById('status').textContent =
-            'Gagal mengirim sesi kembali ke SIPONDOK. Silakan tutup jendela ini dan coba lagi.';
+            'Autentikasi selesai. Anda dapat menutup jendela ini atau kembali ke SIPONDOK.';
+          setTimeout(function () {
+            window.location.href = '/';
+          }, 900);
         }
       })();
     </script>

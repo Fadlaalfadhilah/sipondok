@@ -1017,5 +1017,96 @@ export function buildWaliLoginNotifications(params: {
   );
 }
 
+/**
+ * Mengambil daftar kelas unik yang sudah dirapikan dan diurutkan secara natural
+ * (mis. "Kelas 7A", "Kelas 7B", "Kelas 10A").
+ */
+export function extractSortedKelasOptions(
+  rows: ReadonlyArray<{ kelas?: string | null }>
+): string[] {
+  const seen = new Map<string, string>();
+  for (const row of rows) {
+    const clean = String(row.kelas ?? '').trim();
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (!seen.has(key)) {
+      seen.set(key, clean);
+    }
+  }
+  return Array.from(seen.values()).sort((a, b) =>
+    a.localeCompare(b, 'id', { numeric: true, sensitivity: 'base' })
+  );
+}
 
+/**
+ * Mengelompokkan daftar santri berdasarkan kelas terlebih dahulu,
+ * lalu mengurutkan nama santri secara alfabetis di tiap kelas.
+ */
+export function groupSantriByKelas<
+  T extends { kelas?: string | null; nama_santri: string },
+>(rows: ReadonlyArray<T>): Array<{ kelas: string; items: T[] }> {
+  const buckets = new Map<string, { kelas: string; items: T[] }>();
+  for (const row of rows) {
+    const label = String(row.kelas ?? '').trim() || 'Tanpa Kelas';
+    const key = label.toLowerCase();
+    let bucket = buckets.get(key);
+    if (!bucket) {
+      bucket = { kelas: label, items: [] };
+      buckets.set(key, bucket);
+    }
+    bucket.items.push(row);
+  }
 
+  return Array.from(buckets.values())
+    .sort((a, b) => {
+      if (a.kelas === 'Tanpa Kelas') return 1;
+      if (b.kelas === 'Tanpa Kelas') return -1;
+      return a.kelas.localeCompare(b.kelas, 'id', {
+        numeric: true,
+        sensitivity: 'base',
+      });
+    })
+    .map((group) => ({
+      kelas: group.kelas,
+      items: [...group.items].sort((a, b) =>
+        a.nama_santri.localeCompare(b.nama_santri, 'id', {
+          sensitivity: 'base',
+        })
+      ),
+    }));
+}
+
+/**
+ * Menyaring daftar santri berdasarkan filter kelas (opsional) dan kata kunci pencarian.
+ */
+export function filterSantriByKelasAndQuery<
+  T extends {
+    nomor_induk?: string | null;
+    nama_santri: string;
+    nama_wali?: string | null;
+    kelas?: string | null;
+  },
+>(rows: ReadonlyArray<T>, kelasFilter: string, query: string): T[] {
+  const targetKelas = kelasFilter.trim().toLowerCase();
+  const term = query.trim().toLowerCase();
+
+  return rows.filter((s) => {
+    const rowKelas = String(s.kelas ?? '').trim().toLowerCase();
+    const matchKelas = !targetKelas || rowKelas === targetKelas;
+    if (!matchKelas) return false;
+    if (!term) return true;
+    return (
+      s.nama_santri.toLowerCase().includes(term) ||
+      String(s.nomor_induk ?? '').toLowerCase().includes(term) ||
+      String(s.nama_wali ?? '').toLowerCase().includes(term) ||
+      rowKelas.includes(term)
+    );
+  });
+}
+
+/**
+ * Validasi format PIN Login Wali Santri (tepat 6 digit angka).
+ */
+export function isValidSixDigitPin(pin: string): boolean {
+  return /^\d{6}$/.test(pin);
+}

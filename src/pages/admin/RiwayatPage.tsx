@@ -23,6 +23,7 @@ import type {
   TabunganTxRow,
 } from '../../types/sipondok';
 import {
+  extractSortedKelasOptions,
   formatRupiah,
   formatTanggalIndonesia,
 } from '../../utils/sipondokLogic';
@@ -43,10 +44,15 @@ export function RiwayatPage() {
   const [pembayaran, setPembayaran] = useState<PembayaranRow[]>([]);
   const [tabunganTx, setTabunganTx] = useState<TabunganTxRow[]>([]);
   const [logs, setLogs] = useState<LogPengirimanRow[]>([]);
+  const [kelasOptions, setKelasOptions] = useState<string[]>([]);
+  const [santriKelasMap, setSantriKelasMap] = useState<Record<number, string>>(
+    {}
+  );
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
 
   const [query, setQuery] = useState('');
+  const [kelasFilter, setKelasFilter] = useState('');
   const [subFilter, setSubFilter] = useState('semua');
   const [page, setPage] = useState(1);
 
@@ -74,6 +80,12 @@ export function RiwayatPage() {
         const flatTx = txBatches.flat().sort((a, b) => b.id - a.id);
 
         if (!active) return;
+        const kMap: Record<number, string> = {};
+        for (const s of sRows) {
+          kMap[s.id] = s.kelas;
+        }
+        setKelasOptions(extractSortedKelasOptions(sRows));
+        setSantriKelasMap(kMap);
         setPembayaran(pRows);
         setLogs(lRows);
         setTabunganTx(flatTx);
@@ -96,8 +108,14 @@ export function RiwayatPage() {
   }, [listPembayaran, listTunggakanLogs, listSantri, getTabunganRiwayat]);
 
   const term = query.trim().toLowerCase();
+  const normalizedKelasFilter = kelasFilter.trim().toLowerCase();
 
   const filteredPembayaran = pembayaran.filter((p) => {
+    const rowKelas = String(p.kelas ?? santriKelasMap[p.santri_id] ?? '')
+      .trim()
+      .toLowerCase();
+    const matchKelas =
+      !normalizedKelasFilter || rowKelas === normalizedKelasFilter;
     const matchQ =
       !term ||
       p.nama_santri.toLowerCase().includes(term) ||
@@ -106,10 +124,15 @@ export function RiwayatPage() {
       p.jenis_pembayaran.toLowerCase().includes(term);
     const matchF =
       subFilter === 'semua' || p.metode_pembayaran === subFilter;
-    return matchQ && matchF;
+    return matchKelas && matchQ && matchF;
   });
 
   const filteredTabungan = tabunganTx.filter((tx) => {
+    const rowKelas = String(tx.kelas ?? santriKelasMap[tx.santri_id] ?? '')
+      .trim()
+      .toLowerCase();
+    const matchKelas =
+      !normalizedKelasFilter || rowKelas === normalizedKelasFilter;
     const matchQ =
       !term ||
       (tx.nama_santri ?? '').toLowerCase().includes(term) ||
@@ -117,17 +140,22 @@ export function RiwayatPage() {
       (tx.keterangan ?? '').toLowerCase().includes(term);
     const matchF =
       subFilter === 'semua' || tx.jenis_transaksi === subFilter;
-    return matchQ && matchF;
+    return matchKelas && matchQ && matchF;
   });
 
   const filteredLogs = logs.filter((l) => {
+    const rowKelas = String(santriKelasMap[l.santri_id] ?? '')
+      .trim()
+      .toLowerCase();
+    const matchKelas =
+      !normalizedKelasFilter || rowKelas === normalizedKelasFilter;
     const matchQ =
       !term ||
       l.nama_santri.toLowerCase().includes(term) ||
       l.nomor_induk.toLowerCase().includes(term) ||
       l.no_wa_tujuan.toLowerCase().includes(term);
     const matchF = subFilter === 'semua' || l.status_kirim === subFilter;
-    return matchQ && matchF;
+    return matchKelas && matchQ && matchF;
   });
 
   const totalCount =
@@ -206,7 +234,24 @@ export function RiwayatPage() {
             </div>
           </div>
 
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+            <select
+              aria-label="Filter kelas riwayat"
+              value={kelasFilter}
+              onChange={(e) => {
+                setKelasFilter(e.target.value);
+                setPage(1);
+              }}
+              className="luxury-input w-full sm:w-44 px-3.5 py-2.5 text-xs font-semibold"
+            >
+              <option value="">Semua Kelas</option>
+              {kelasOptions.map((kls) => (
+                <option key={kls} value={kls}>
+                  {kls}
+                </option>
+              ))}
+            </select>
+
             <div className="relative flex-1 min-w-0">
               <Search
                 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C6A66B]"
@@ -223,7 +268,11 @@ export function RiwayatPage() {
                   setQuery(e.target.value);
                   setPage(1);
                 }}
-                placeholder="Cari NIS, nama santri, nomor kuitansi, atau keterangan..."
+                placeholder={
+                  kelasFilter
+                    ? `Cari santri / kuitansi di ${kelasFilter}...`
+                    : 'Pilih kelas dahulu atau cari NIS, nama santri, kuitansi...'
+                }
                 className="luxury-input py-2.5 pl-9 pr-4 text-sm"
               />
             </div>

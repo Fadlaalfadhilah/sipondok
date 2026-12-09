@@ -3,6 +3,7 @@ import {
   AlertCircle,
   CheckCircle2,
   Clock,
+  KeyRound,
   Phone,
   Search,
   ShieldCheck,
@@ -15,6 +16,7 @@ import { DataPagination } from '../../components/ui/DataPagination';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { TableRowsSkeleton } from '../../components/ui/LoadingSkeleton';
 import { ModalDrawer } from '../../components/ui/ModalDrawer';
+import { SantriClassSelector } from '../../components/ui/SantriClassSelector';
 import { useToast } from '../../components/ui/ToastProvider';
 import { useSipondokData } from '../../context/SipondokDataContext';
 import { supabase } from '../../lib/supabase';
@@ -25,6 +27,7 @@ import type {
   WaliLinkRequest,
 } from '../../types/sipondok';
 import {
+  extractSortedKelasOptions,
   formatTanggalIndonesia,
   isValidWhatsAppContact,
 } from '../../utils/sipondokLogic';
@@ -50,6 +53,7 @@ export function WaliListPage() {
   const [loadError, setLoadError] = useState('');
 
   const [query, setQuery] = useState('');
+  const [kelasFilter, setKelasFilter] = useState('');
   const [linkFilter, setLinkFilter] = useState<'semua' | 'terhubung' | 'belum'>(
     'semua'
   );
@@ -64,6 +68,7 @@ export function WaliListPage() {
   const [santriId, setSantriId] = useState('');
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
+  const [resettingPinId, setResettingPinId] = useState<string | null>(null);
 
   async function loadAll() {
     setLoading(true);
@@ -158,9 +163,53 @@ export function WaliListPage() {
     }
   }
 
+  async function handleResetWaliPin(targetWali: AuthUser & { created_at: string }) {
+    if (!supabase) return;
+    setResettingPinId(targetWali.id);
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session?.access_token) {
+        throw new Error('Sesi Admin tidak valid. Silakan login ulang.');
+      }
+
+      const res = await supabaseServerApi.adminResetWaliPin(
+        session.access_token,
+        targetWali.id
+      );
+      showToast({
+        variant: 'success',
+        title: 'PIN Wali Direset',
+        message:
+          res.message ||
+          `PIN akun ${targetWali.nama_lengkap} direset. Wali wajib membuat PIN baru saat login berikutnya.`,
+      });
+    } catch (err) {
+      showToast({
+        variant: 'error',
+        title: 'Gagal Reset PIN',
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Tidak dapat mereset PIN akun wali santri.',
+      });
+    } finally {
+      setResettingPinId(null);
+    }
+  }
+
+  const kelasOptions = extractSortedKelasOptions(santriList);
+  const normalizedKelasFilter = kelasFilter.trim().toLowerCase();
+
   const filtered = waliUsers.filter((w) => {
     const linked = santriList.filter((s) => s.wali_user_id === w.id);
     const term = query.trim().toLowerCase();
+    const matchKelas =
+      !normalizedKelasFilter ||
+      linked.some(
+        (s) => String(s.kelas ?? '').trim().toLowerCase() === normalizedKelasFilter
+      );
     const matchQuery =
       !term ||
       w.nama_lengkap.toLowerCase().includes(term) ||
@@ -177,7 +226,7 @@ export function WaliListPage() {
         : linkFilter === 'terhubung'
           ? linked.length > 0
           : linked.length === 0;
-    return matchQuery && matchFilter;
+    return matchKelas && matchQuery && matchFilter;
   });
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -458,7 +507,24 @@ export function WaliListPage() {
             </button>
           </div>
 
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+            <select
+              aria-label="Filter kelas santri wali"
+              value={kelasFilter}
+              onChange={(e) => {
+                setKelasFilter(e.target.value);
+                setPage(1);
+              }}
+              className="luxury-input w-full sm:w-44 px-3.5 py-2.5 text-xs font-semibold"
+            >
+              <option value="">Semua Kelas Anak</option>
+              {kelasOptions.map((kls) => (
+                <option key={kls} value={kls}>
+                  {kls}
+                </option>
+              ))}
+            </select>
+
             <div className="relative flex-1 min-w-0">
               <Search
                 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C6A66B]"
@@ -475,7 +541,11 @@ export function WaliListPage() {
                   setQuery(e.target.value);
                   setPage(1);
                 }}
-                placeholder="Cari nama wali, @username, nomor WA, atau nama santri..."
+                placeholder={
+                  kelasFilter
+                    ? `Cari wali / santri di ${kelasFilter}...`
+                    : 'Cari nama wali, @username, nomor WA, atau nama santri...'
+                }
                 className="luxury-input py-2.5 pl-9 pr-4 text-sm"
               />
             </div>
@@ -579,6 +649,22 @@ export function WaliListPage() {
                       </div>
                     )}
                   </div>
+
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      disabled={resettingPinId === w.id}
+                      onClick={() => void handleResetWaliPin(w)}
+                      className="luxury-btn-outline inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold disabled:opacity-50"
+                    >
+                      <KeyRound className="h-3.5 w-3.5 text-[#C6A66B]" />
+                      <span>
+                        {resettingPinId === w.id
+                          ? 'Mereset PIN...'
+                          : 'Reset PIN Wali'}
+                      </span>
+                    </button>
+                  </div>
                 </div>
               );
             })
@@ -592,14 +678,15 @@ export function WaliListPage() {
                 <th className="px-5 py-3.5">Wali Santri</th>
                 <th className="px-4 py-3.5">Kontak WhatsApp</th>
                 <th className="px-5 py-3.5">Santri Terhubung</th>
+                <th className="px-4 py-3.5 text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E5DCCB]/70 dark:divide-[#C6A66B]/15">
               {loading ? (
-                <TableRowsSkeleton rows={4} columns={3} />
+                <TableRowsSkeleton rows={4} columns={4} />
               ) : paginated.length === 0 ? (
                 <tr>
-                  <td colSpan={3}>
+                  <td colSpan={4}>
                     <EmptyState
                       icon={UserCheck}
                       title="Belum ada akun wali yang sesuai"
@@ -666,6 +753,19 @@ export function WaliListPage() {
                             ))}
                           </div>
                         )}
+                      </td>
+                      <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          disabled={resettingPinId === w.id}
+                          onClick={() => void handleResetWaliPin(w)}
+                          className="luxury-btn-outline inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold disabled:opacity-50"
+                        >
+                          <KeyRound className="h-3 w-3 text-[#C6A66B]" />
+                          <span>
+                            {resettingPinId === w.id ? 'Mereset...' : 'Reset PIN'}
+                          </span>
+                        </button>
                       </td>
                     </tr>
                   );
@@ -771,25 +871,20 @@ export function WaliListPage() {
           </div>
 
           <div>
-            <label
-              htmlFor="wl-santri"
-              className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
-            >
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#C6A66B] mb-2">
               Tautkan Langsung ke Santri (Opsional)
-            </label>
-            <select
-              id="wl-santri"
+            </p>
+            <SantriClassSelector
+              idPrefix="wl"
+              santriList={santriList}
               value={santriId}
-              onChange={(e) => setSantriId(e.target.value)}
-              className="luxury-input px-3 py-2 text-xs font-medium"
-            >
-              <option value="">— Pilih santri —</option>
-              {santriList.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.nomor_induk} — {s.nama_santri} ({s.kelas})
-                </option>
-              ))}
-            </select>
+              onChange={setSantriId}
+              layout="stack"
+              optionalEmptyLabel="— Belum ditautkan —"
+              inputClassName="luxury-input px-3 py-2 text-xs font-medium"
+              kelasLabel="1. Pilih Kelas Santri (Opsional)"
+              santriLabel="2. Pilih Santri"
+            />
           </div>
 
           <div className="flex justify-end gap-2 border-t border-[#E5DCCB] pt-3 dark:border-[#C6A66B]/20">

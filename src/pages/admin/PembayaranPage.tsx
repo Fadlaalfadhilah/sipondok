@@ -12,6 +12,7 @@ import { DataPagination } from '../../components/ui/DataPagination';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { TableRowsSkeleton } from '../../components/ui/LoadingSkeleton';
 import { ModalDrawer } from '../../components/ui/ModalDrawer';
+import { SantriClassSelector } from '../../components/ui/SantriClassSelector';
 import { useToast } from '../../components/ui/ToastProvider';
 import { useSipondokData } from '../../context/SipondokDataContext';
 import type {
@@ -20,7 +21,11 @@ import type {
   SantriRow,
   TunggakanRow,
 } from '../../types/sipondok';
-import { formatRupiah, formatTanggalIndonesia } from '../../utils/sipondokLogic';
+import {
+  extractSortedKelasOptions,
+  formatRupiah,
+  formatTanggalIndonesia,
+} from '../../utils/sipondokLogic';
 
 const JENIS_LIST = [
   'Pembayaran 4 Bulanan',
@@ -60,6 +65,7 @@ export function PembayaranPage() {
     new Date().toISOString().slice(0, 10)
   );
   const [historyQuery, setHistoryQuery] = useState('');
+  const [kelasFilter, setKelasFilter] = useState('');
   const [methodFilter, setMethodFilter] = useState<'semua' | MetodePembayaran>(
     'semua'
   );
@@ -82,9 +88,6 @@ export function PembayaranPage() {
       setDaftarSantri(sRows);
       setDaftarPembayaran(pRows);
       setDaftarTunggakan(tRows);
-      if (!selectedSantriId && sRows.length > 0 && !routeIntent?.santriId) {
-        setSelectedSantriId(String(sRows[0].id));
-      }
     } catch (err) {
       setLoadError(
         err instanceof Error
@@ -123,9 +126,19 @@ export function PembayaranPage() {
     (t) => t.santri_id === parsedSantriId && t.status_lunas !== 'lunas'
   );
 
-  const filteredHistory = daftarPembayaran.filter(
-    (p) => methodFilter === 'semua' || p.metode_pembayaran === methodFilter
-  );
+  const kelasOptions = extractSortedKelasOptions([
+    ...daftarSantri,
+    ...daftarPembayaran,
+  ]);
+  const normalizedKelasFilter = kelasFilter.trim().toLowerCase();
+  const filteredHistory = daftarPembayaran.filter((p) => {
+    const matchKelas =
+      !normalizedKelasFilter ||
+      String(p.kelas ?? '').trim().toLowerCase() === normalizedKelasFilter;
+    const matchMethod =
+      methodFilter === 'semua' || p.metode_pembayaran === methodFilter;
+    return matchKelas && matchMethod;
+  });
   const totalPages = Math.max(1, Math.ceil(filteredHistory.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
   const paginatedHistory = filteredHistory.slice(
@@ -219,32 +232,20 @@ export function PembayaranPage() {
                 </div>
               )}
 
-              <div>
-                <label
-                  htmlFor="pay-santri"
-                  className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
-                >
-                  Pilih Santri (Nomor Induk · Nama)
-                </label>
-                <select
-                  id="pay-santri"
-                  value={selectedSantriId}
-                  onChange={(e) => {
-                    setSelectedSantriId(e.target.value);
-                    setSelectedTunggakanId('');
-                  }}
-                  className="luxury-input px-3.5 py-2.5 text-sm"
-                >
-                  {daftarSantri.length === 0 && (
-                    <option value="">— Belum ada data santri —</option>
-                  )}
-                  {daftarSantri.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.nomor_induk} — {s.nama_santri} ({s.kelas})
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <SantriClassSelector
+                idPrefix="pay"
+                santriList={daftarSantri}
+                value={selectedSantriId}
+                onChange={(val) => {
+                  setSelectedSantriId(val);
+                  setSelectedTunggakanId('');
+                }}
+                required
+                layout="stack"
+                inputClassName="luxury-input px-3.5 py-2.5 text-sm"
+                kelasLabel="1. Pilih Kelas Santri"
+                santriLabel="2. Pilih Santri (Nama · Nomor Induk)"
+              />
 
               {selectedSantri && (
                 <div>
@@ -444,7 +445,24 @@ export function PembayaranPage() {
               </p>
             </div>
 
-            <div className="flex flex-col gap-2.5 sm:flex-row">
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
+              <select
+                aria-label="Filter kelas pembayaran"
+                value={kelasFilter}
+                onChange={(e) => {
+                  setKelasFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="luxury-input w-full sm:w-44 px-3.5 py-2.5 text-xs font-semibold"
+              >
+                <option value="">Semua Kelas</option>
+                {kelasOptions.map((kls) => (
+                  <option key={kls} value={kls}>
+                    {kls}
+                  </option>
+                ))}
+              </select>
+
               <div className="relative flex-1 min-w-0">
                 <Search
                   className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C6A66B]"
@@ -463,7 +481,11 @@ export function PembayaranPage() {
                     setPage(1);
                     void loadAll(val);
                   }}
-                  placeholder="Cari nomor induk, nama santri, atau nomor kuitansi..."
+                  placeholder={
+                    kelasFilter
+                      ? `Cari santri / kuitansi di ${kelasFilter}...`
+                      : 'Pilih kelas dahulu atau cari NIS, nama, kuitansi...'
+                  }
                   className="luxury-input py-2.5 pl-9 pr-4 text-sm"
                 />
               </div>
@@ -513,7 +535,7 @@ export function PembayaranPage() {
                         {p.nama_santri}
                       </p>
                       <p className="text-xs text-[#5A5C52] tabular-nums dark:text-[#C9C2B0]">
-                        {p.nomor_induk} · {p.nomor_kuitansi}
+                        {p.nomor_induk} · {p.kelas} · {p.nomor_kuitansi}
                       </p>
                     </div>
                     <p className="shrink-0 text-sm font-bold text-[#123D32] tabular-nums dark:text-[#C6A66B]">

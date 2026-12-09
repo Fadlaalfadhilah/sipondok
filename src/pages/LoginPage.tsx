@@ -9,6 +9,7 @@ import {
   Database,
   Eye,
   EyeOff,
+  KeyRound,
   Lock,
   LogIn,
   Moon,
@@ -16,6 +17,7 @@ import {
   Sun,
   UserCheck,
   UserPlus,
+  X,
 } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useSipondokData } from '../context/SipondokDataContext';
@@ -41,6 +43,7 @@ import type {
   SupabaseStatus,
   WaliSantriOption,
 } from '../types/sipondok';
+import { isValidSixDigitPin } from '../utils/sipondokLogic';
 import { PanduanXamppPage } from './admin/PanduanXamppPage';
 import { PengaturanDatabasePage } from './admin/PengaturanDatabasePage';
 
@@ -100,9 +103,37 @@ export function LoginPage() {
   const [loadingStatus, setLoadingStatus] = useState(true);
 
   // Login form
+  const [loginMethod, setLoginMethod] = useState<'pin' | 'password'>(() => {
+    try {
+      return window.localStorage.getItem('sipondok_login_method') === 'pin'
+        ? 'pin'
+        : 'password';
+    } catch {
+      return 'password';
+    }
+  });
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [pinInput, setPinInput] = useState('');
+  const [showPinInput, setShowPinInput] = useState(false);
+
+  // Lupa PIN flow
+  const [forgotPinOpen, setForgotPinOpen] = useState(false);
+  const [forgotPinMethod, setForgotPinMethod] = useState<'google' | 'password'>(
+    'google'
+  );
+  const [resetIdentifier, setResetIdentifier] = useState('');
+  const [resetAccountPassword, setResetAccountPassword] = useState('');
+  const [resetNewPin, setResetNewPin] = useState('');
+  const [resetConfirmPin, setResetConfirmPin] = useState('');
+  const [showResetPin, setShowResetPin] = useState(false);
+  const [verifiedGoogleReset, setVerifiedGoogleReset] = useState<{
+    accessToken: string;
+    refreshToken: string;
+    profile: Awaited<ReturnType<typeof supabaseServerApi.ensureWaliProfile>>['user'];
+    email: string | null;
+  } | null>(null);
 
   // Self-Registration Wali Santri form
   const [waliNama, setWaliNama] = useState('');
@@ -140,7 +171,10 @@ export function LoginPage() {
   const [errorMsg, setErrorMsg] = useState('');
   const [infoMsg, setInfoMsg] = useState('');
   const pendingGoogleWaliRef = useRef<PendingGoogleWaliContext | null>(null);
+  const googlePurposeRef = useRef<'login' | 'register-wali' | 'reset-pin'>('login');
   const googlePopupRef = useRef<Window | null>(null);
+  const googlePollTimerRef = useRef<number | null>(null);
+  const googleFocusTimerRef = useRef<number | null>(null);
   const oauthCompletedRef = useRef(false);
   const finalizeGoogleTokensRef = useRef<
     | ((
@@ -241,6 +275,161 @@ export function LoginPage() {
       santriOptions.find((s) => String(s.id) === selectedRegSantriId) ?? null,
     [santriOptions, selectedRegSantriId]
   );
+
+  function switchLoginMethod(next: 'pin' | 'password') {
+    setLoginMethod(next);
+    setForgotPinOpen(false);
+    setVerifiedGoogleReset(null);
+    setErrorMsg('');
+    setInfoMsg('');
+    try {
+      window.localStorage.setItem('sipondok_login_method', next);
+    } catch {
+      // Abaikan
+    }
+  }
+
+  async function handlePinLogin(e: FormEvent) {
+    e.preventDefault();
+    setErrorMsg('');
+    setInfoMsg('');
+
+    const cleanId = identifier.trim();
+    const cleanPin = pinInput.replace(/\D/g, '').slice(0, 6);
+
+    if (!cleanId) {
+      setErrorMsg('Masukkan Email, Username, atau NIS Anak Anda terlebih dahulu.');
+      return;
+    }
+    if (!isValidSixDigitPin(cleanPin)) {
+      setErrorMsg('Masukkan PIN Login berupa tepat 6 digit angka.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await supabaseServerApi.loginWithWaliPin({
+        identifier: cleanId,
+        pin: cleanPin,
+      });
+
+      try {
+        window.localStorage.setItem('sipondok_login_method', 'pin');
+      } catch {
+        // Abaikan
+      }
+
+      await hydrateSupabaseSession({
+        accessToken: res.session.access_token,
+        refreshToken: res.session.refresh_token,
+        profile: res.user,
+        hasPin: true,
+      });
+
+      showToast({
+        variant: 'success',
+        title: `Assalamu'alaikum, ${res.user.nama_lengkap}`,
+        message: 'Login PIN Wali Santri berhasil.',
+      });
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : 'Login PIN gagal. Periksa kembali identitas akun dan PIN 6 angka Anda.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleSubmitResetPin(e: FormEvent) {
+    e.preventDefault();
+    setErrorMsg('');
+    setInfoMsg('');
+
+    const cleanPin = resetNewPin.replace(/\D/g, '').slice(0, 6);
+    const cleanConfirm = resetConfirmPin.replace(/\D/g, '').slice(0, 6);
+
+    if (!isValidSixDigitPin(cleanPin)) {
+      setErrorMsg('PIN baru harus terdiri dari tepat 6 digit angka.');
+      return;
+    }
+    if (cleanPin !== cleanConfirm) {
+      setErrorMsg('Konfirmasi PIN baru tidak cocok.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      if (verifiedGoogleReset) {
+        await supabaseServerApi.setWaliPin(verifiedGoogleReset.accessToken, {
+          pin: cleanPin,
+          confirmPin: cleanConfirm,
+          mode: 'reset_verified',
+        });
+
+        try {
+          window.localStorage.setItem('sipondok_login_method', 'pin');
+        } catch {
+          // Abaikan
+        }
+
+        await hydrateSupabaseSession({
+          accessToken: verifiedGoogleReset.accessToken,
+          refreshToken: verifiedGoogleReset.refreshToken,
+          profile: verifiedGoogleReset.profile,
+          hasPin: true,
+        });
+
+        showToast({
+          variant: 'success',
+          title: 'PIN Baru Aktif',
+          message: 'PIN login berhasil diperbarui melalui verifikasi Google.',
+        });
+        return;
+      }
+
+      const cleanId = resetIdentifier.trim();
+      if (!cleanId || !resetAccountPassword) {
+        setErrorMsg(
+          'Masukkan Email / Username / NIS Anak dan password akun Anda untuk verifikasi.'
+        );
+        return;
+      }
+
+      const res = await supabaseServerApi.resetWaliPinWithPassword({
+        identifier: cleanId,
+        password: resetAccountPassword,
+        pin: cleanPin,
+        confirmPin: cleanConfirm,
+      });
+
+      try {
+        window.localStorage.setItem('sipondok_login_method', 'pin');
+      } catch {
+        // Abaikan
+      }
+
+      await hydrateSupabaseSession({
+        accessToken: res.session.access_token,
+        refreshToken: res.session.refresh_token,
+        profile: res.user,
+        hasPin: true,
+      });
+
+      showToast({
+        variant: 'success',
+        title: 'PIN Baru Tersimpan',
+        message: 'PIN baru aktif dan Anda langsung masuk ke portal Wali Santri.',
+      });
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Gagal mengatur ulang PIN login.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   async function handleLogin(e: FormEvent) {
     e.preventDefault();
@@ -469,6 +658,7 @@ export function LoginPage() {
         accessToken: res.session.access_token,
         refreshToken: res.session.refresh_token,
         profile: res.user,
+        hasPin: res.hasPin,
       });
       showToast({
         variant: 'success',
@@ -819,10 +1009,33 @@ export function LoginPage() {
         santri_id: pendingWali?.santriId,
       });
 
+      if (googlePurposeRef.current === 'reset-pin') {
+        if (ensured.user.role !== 'wali_santri') {
+          throw new Error(
+            'Reset PIN hanya berlaku untuk akun Wali Santri. Admin silakan login menggunakan Google atau Password.'
+          );
+        }
+        setVerifiedGoogleReset({
+          accessToken,
+          refreshToken,
+          profile: ensured.user,
+          email: authUser.email ?? googleProfileHint?.email ?? null,
+        });
+        setForgotPinOpen(true);
+        setForgotPinMethod('google');
+        setResetNewPin('');
+        setResetConfirmPin('');
+        setInfoMsg(
+          `Akun Google (${authUser.email ?? ensured.user.username}) terverifikasi. Silakan buat PIN baru 6 angka di bawah ini.`
+        );
+        return;
+      }
+
       await hydrateSupabaseSession({
         accessToken,
         refreshToken,
         profile: ensured.user,
+        hasPin: ensured.hasPin,
       });
 
       showToast({
@@ -865,17 +1078,41 @@ export function LoginPage() {
 
   finalizeGoogleTokensRef.current = finalizeGoogleTokens;
 
-  useEffect(() => {
-    const handleOAuthMessage = (event: MessageEvent) => {
-      const origin = event.origin;
-      const isTrustedOrigin =
-        origin === window.location.origin ||
-        origin.endsWith('.run.app') ||
-        origin.endsWith('.vercel.app') ||
-        origin.includes('localhost');
-      if (!isTrustedOrigin) return;
+  function clearGoogleWaitTimers() {
+    if (googlePollTimerRef.current !== null) {
+      window.clearInterval(googlePollTimerRef.current);
+      googlePollTimerRef.current = null;
+    }
+    if (googleFocusTimerRef.current !== null) {
+      window.clearTimeout(googleFocusTimerRef.current);
+      googleFocusTimerRef.current = null;
+    }
+  }
 
-      const data = event.data as
+  function cancelGoogleAuth(showCancelMessage = false) {
+    clearGoogleWaitTimers();
+    if (googlePopupRef.current) {
+      try {
+        if (!googlePopupRef.current.closed) {
+          googlePopupRef.current.close();
+        }
+      } catch {
+        // Abaikan jika browser membatasi akses popup
+      }
+    }
+    googlePopupRef.current = null;
+    pendingGoogleWaliRef.current = null;
+    setGoogleLoading(false);
+    if (showCancelMessage) {
+      setInfoMsg(
+        'Proses Google dibatalkan. Anda dapat mencoba lagi atau login dengan PIN / Password.'
+      );
+    }
+  }
+
+  useEffect(() => {
+    const processOAuthPayload = (data: unknown) => {
+      const payload = data as
         | {
             type?: string;
             error?: string;
@@ -886,9 +1123,11 @@ export function LoginPage() {
           }
         | undefined;
 
-      if (!data || data.type !== 'SIPONDOK_GOOGLE_AUTH') return;
+      if (!payload || payload.type !== 'SIPONDOK_GOOGLE_AUTH') return;
+      if (oauthCompletedRef.current) return;
 
       oauthCompletedRef.current = true;
+      clearGoogleWaitTimers();
 
       if (googlePopupRef.current && !googlePopupRef.current.closed) {
         try {
@@ -901,8 +1140,8 @@ export function LoginPage() {
 
       void (async () => {
         try {
-          if (data.error) {
-            throw new Error(data.error);
+          if (payload.error) {
+            throw new Error(payload.error);
           }
 
           const finalize = finalizeGoogleTokensRef.current;
@@ -910,20 +1149,23 @@ export function LoginPage() {
             throw new Error('Handler autentikasi Google belum siap.');
           }
 
-          if (data.session?.access_token && data.session?.refresh_token) {
+          if (
+            payload.session?.access_token &&
+            payload.session?.refresh_token
+          ) {
             await finalize(
-              data.session.access_token,
-              data.session.refresh_token,
-              data.googleProfile
+              payload.session.access_token,
+              payload.session.refresh_token,
+              payload.googleProfile
             );
             return;
           }
 
           const hashParams = new URLSearchParams(
-            (data.hash || '').replace(/^#/, '')
+            (payload.hash || '').replace(/^#/, '')
           );
           const searchParams = new URLSearchParams(
-            (data.search || '').replace(/^\?/, '')
+            (payload.search || '').replace(/^\?/, '')
           );
 
           const oauthErr =
@@ -974,11 +1216,85 @@ export function LoginPage() {
       })();
     };
 
+    const handleOAuthMessage = (event: MessageEvent) => {
+      const origin = event.origin;
+      const isTrustedOrigin =
+        origin === window.location.origin ||
+        origin.endsWith('.run.app') ||
+        origin.endsWith('.vercel.app') ||
+        origin.includes('localhost');
+      if (!isTrustedOrigin) return;
+      processOAuthPayload(event.data);
+    };
+
     window.addEventListener('message', handleOAuthMessage);
-    return () => window.removeEventListener('message', handleOAuthMessage);
+
+    let channel: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        channel = new BroadcastChannel('sipondok_google_auth');
+        channel.onmessage = (ev) => {
+          processOAuthPayload(ev.data);
+        };
+      } catch {
+        channel = null;
+      }
+    }
+
+    return () => {
+      window.removeEventListener('message', handleOAuthMessage);
+      if (channel) {
+        channel.close();
+      }
+      clearGoogleWaitTimers();
+    };
   }, []);
 
-  async function handleGoogleAuth(mode: 'login' | 'register-wali') {
+  // Pastikan tombol Google otomatis pulih ketika pengguna menutup pop-up atau membatalkannya
+  useEffect(() => {
+    if (!googleLoading) return;
+
+    const scheduleClosedCheck = () => {
+      if (googleFocusTimerRef.current !== null) {
+        window.clearTimeout(googleFocusTimerRef.current);
+      }
+      googleFocusTimerRef.current = window.setTimeout(() => {
+        if (oauthCompletedRef.current) return;
+        const popup = googlePopupRef.current;
+        let isClosed = !popup;
+        if (popup) {
+          try {
+            isClosed = Boolean(popup.closed);
+          } catch {
+            isClosed = true;
+          }
+        }
+        if (isClosed) {
+          clearGoogleWaitTimers();
+          googlePopupRef.current = null;
+          pendingGoogleWaliRef.current = null;
+          setGoogleLoading(false);
+        }
+      }, 450);
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        scheduleClosedCheck();
+      }
+    };
+
+    window.addEventListener('focus', scheduleClosedCheck);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('focus', scheduleClosedCheck);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [googleLoading]);
+
+  async function handleGoogleAuth(
+    mode: 'login' | 'register-wali' | 'reset-pin'
+  ) {
     setErrorMsg('');
     setInfoMsg('');
 
@@ -1013,7 +1329,9 @@ export function LoginPage() {
       pendingGoogleWaliRef.current = null;
     }
 
+    googlePurposeRef.current = mode;
     oauthCompletedRef.current = false;
+    clearGoogleWaitTimers();
     setGoogleLoading(true);
 
     // Buka popup secara sinkron saat klik agar tidak diblokir browser
@@ -1078,22 +1396,31 @@ export function LoginPage() {
 
       popup.location.href = providerUrl;
 
-      const pollTimer = window.setInterval(() => {
-        if (popup.closed) {
-          window.clearInterval(pollTimer);
+      googlePollTimerRef.current = window.setInterval(() => {
+        let isClosed = false;
+        try {
+          isClosed = Boolean(popup.closed);
+        } catch {
+          isClosed = true;
+        }
+        if (isClosed) {
+          clearGoogleWaitTimers();
           googlePopupRef.current = null;
           if (!oauthCompletedRef.current) {
+            pendingGoogleWaliRef.current = null;
             setGoogleLoading(false);
           }
         }
-      }, 500);
+      }, 350);
     } catch (err) {
+      clearGoogleWaitTimers();
       try {
         popup.close();
       } catch {
         // Abaikan
       }
       googlePopupRef.current = null;
+      pendingGoogleWaliRef.current = null;
       setGoogleLoading(false);
       setErrorMsg(
         err instanceof Error
@@ -1723,21 +2050,36 @@ export function LoginPage() {
                         .
                       </p>
 
-                      <Button
-                        type="button"
-                        size="lg"
-                        variant="outline"
-                        disabled={googleLoading || submitting}
-                        onClick={() => void handleGoogleAuth('register-wali')}
-                        className="w-full border-[#C6A66B]/60 bg-background font-bold text-foreground hover:bg-muted"
-                      >
-                        <GoogleIconSvg />
-                        <span>
-                          {googleLoading
-                            ? 'Menghubungkan Google...'
-                            : 'Daftar & Masuk dengan Google'}
-                        </span>
-                      </Button>
+                      <div className="flex gap-2">
+                        <Button
+                          type="button"
+                          size="lg"
+                          variant="outline"
+                          disabled={googleLoading || submitting}
+                          onClick={() => void handleGoogleAuth('register-wali')}
+                          className="flex-1 border-[#C6A66B]/60 bg-background font-bold text-foreground hover:bg-muted"
+                        >
+                          <GoogleIconSvg />
+                          <span>
+                            {googleLoading
+                              ? 'Menghubungkan Google...'
+                              : 'Daftar & Masuk dengan Google'}
+                          </span>
+                        </Button>
+                        {googleLoading && (
+                          <Button
+                            type="button"
+                            size="lg"
+                            variant="outline"
+                            onClick={() => cancelGoogleAuth(true)}
+                            aria-label="Batalkan autentikasi Google"
+                            className="shrink-0 border-[#762F3B]/50 text-[#762F3B] hover:bg-[#762F3B]/10 dark:text-[#E89AA6]"
+                          >
+                            <X className="h-4 w-4" />
+                            <span>Batal</span>
+                          </Button>
+                        )}
+                      </div>
 
                       {showGoogleSetupGuide && (
                         <div className="space-y-2 border border-[#C6A66B]/50 bg-background p-3.5 text-[11px] leading-relaxed text-muted-foreground">
@@ -2100,21 +2442,36 @@ export function LoginPage() {
 
                       {supabaseReady && (
                         <div className="space-y-2.5">
-                          <Button
-                            type="button"
-                            size="lg"
-                            variant="outline"
-                            disabled={googleLoading || submitting}
-                            onClick={() => void handleGoogleAuth('login')}
-                            className="w-full border-[#C6A66B]/60 bg-background font-bold text-foreground hover:bg-muted"
-                          >
-                            <GoogleIconSvg />
-                            <span>
-                              {googleLoading
-                                ? 'Menghubungkan ke Google...'
-                                : 'Masuk dengan Google'}
-                            </span>
-                          </Button>
+                          <div className="flex gap-2">
+                            <Button
+                              type="button"
+                              size="lg"
+                              variant="outline"
+                              disabled={googleLoading || submitting}
+                              onClick={() => void handleGoogleAuth('login')}
+                              className="flex-1 border-[#C6A66B]/60 bg-background font-bold text-foreground hover:bg-muted"
+                            >
+                              <GoogleIconSvg />
+                              <span>
+                                {googleLoading
+                                  ? 'Menghubungkan ke Google...'
+                                  : 'Masuk dengan Google'}
+                              </span>
+                            </Button>
+                            {googleLoading && (
+                              <Button
+                                type="button"
+                                size="lg"
+                                variant="outline"
+                                onClick={() => cancelGoogleAuth(true)}
+                                aria-label="Batalkan autentikasi Google"
+                                className="shrink-0 border-[#762F3B]/50 text-[#762F3B] hover:bg-[#762F3B]/10 dark:text-[#E89AA6]"
+                              >
+                                <X className="h-4 w-4" />
+                                <span>Batal</span>
+                              </Button>
+                            )}
+                          </div>
 
                           <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
                             <span>
@@ -2199,79 +2556,346 @@ export function LoginPage() {
                           <div className="relative flex items-center py-1">
                             <div className="flex-grow border-t border-border" />
                             <span className="mx-3 shrink-0 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-                              atau masuk dengan username / email
+                              atau masuk dengan PIN / Password
                             </span>
                             <div className="flex-grow border-t border-border" />
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-background p-1">
+                            <button
+                              type="button"
+                              onClick={() => switchLoginMethod('pin')}
+                              className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors ${
+                                loginMethod === 'pin'
+                                  ? 'bg-[#123D32] text-[#FFFDF8] dark:bg-[#194B3C] dark:text-[#C6A66B]'
+                                  : 'text-muted-foreground hover:text-foreground'
+                              }`}
+                            >
+                              <KeyRound className="h-3.5 w-3.5" />
+                              <span>PIN Wali (6 Angka)</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => switchLoginMethod('password')}
+                              className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors ${
+                                loginMethod === 'password'
+                                  ? 'bg-[#123D32] text-[#FFFDF8] dark:bg-[#194B3C] dark:text-[#C6A66B]'
+                                  : 'text-muted-foreground hover:text-foreground'
+                              }`}
+                            >
+                              <Lock className="h-3.5 w-3.5" />
+                              <span>Password (Admin/Wali)</span>
+                            </button>
                           </div>
                         </div>
                       )}
 
-                      <form onSubmit={handleLogin} className="space-y-4">
-                        <div>
-                          <Label
-                            htmlFor="login-username"
-                            className="mb-1.5 block"
-                          >
-                            Email atau Username
-                          </Label>
-                          <Input
-                            id="login-username"
-                            type="text"
-                            value={identifier}
-                            onChange={(e) => setIdentifier(e.target.value)}
-                            placeholder="admin@ulumulquran.sch.id atau username"
-                          />
-                        </div>
-
-                        <div>
-                          <Label
-                            htmlFor="login-password"
-                            className="mb-1.5 block"
-                          >
-                            Password
-                          </Label>
-                          <div className="relative">
-                            <Input
-                              id="login-password"
-                              type={showPassword ? 'text' : 'password'}
-                              value={password}
-                              onChange={(e) => setPassword(e.target.value)}
-                              placeholder="Masukkan password"
-                              className="pr-10"
-                            />
+                      {forgotPinOpen && supabaseReady ? (
+                        <div className="space-y-4 rounded-xl border border-[#C6A66B]/45 bg-background/80 p-4">
+                          <div className="flex items-start justify-between gap-2 border-b border-border pb-3">
+                            <div>
+                              <p className="text-[11px] font-bold uppercase tracking-wider text-[#C6A66B]">
+                                Pemulihan Keamanan Wali
+                              </p>
+                              <h3 className="text-sm font-bold text-foreground">
+                                Lupa PIN Login Wali Santri
+                              </h3>
+                            </div>
                             <button
                               type="button"
-                              onClick={() => setShowPassword((v) => !v)}
-                              aria-label={
-                                showPassword
-                                  ? 'Sembunyikan password'
-                                  : 'Lihat password'
-                              }
-                              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
+                              onClick={() => {
+                                setForgotPinOpen(false);
+                                setVerifiedGoogleReset(null);
+                                setErrorMsg('');
+                                setInfoMsg('');
+                              }}
+                              className="text-xs font-bold text-primary hover:underline"
                             >
-                              {showPassword ? (
-                                <EyeOff className="h-4 w-4" />
-                              ) : (
-                                <Eye className="h-4 w-4" />
-                              )}
+                              Kembali
                             </button>
                           </div>
+
+                          {!verifiedGoogleReset && (
+                            <div className="grid grid-cols-2 gap-1 rounded-lg border border-border bg-card p-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setForgotPinMethod('google');
+                                  setErrorMsg('');
+                                }}
+                                className={`rounded-md px-2 py-1.5 text-[11px] font-bold transition-colors ${
+                                  forgotPinMethod === 'google'
+                                    ? 'bg-[#123D32] text-[#FFFDF8] dark:bg-[#194B3C] dark:text-[#C6A66B]'
+                                    : 'text-muted-foreground hover:text-foreground'
+                                }`}
+                              >
+                                Via Akun Google
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setForgotPinMethod('password');
+                                  setErrorMsg('');
+                                }}
+                                className={`rounded-md px-2 py-1.5 text-[11px] font-bold transition-colors ${
+                                  forgotPinMethod === 'password'
+                                    ? 'bg-[#123D32] text-[#FFFDF8] dark:bg-[#194B3C] dark:text-[#C6A66B]'
+                                    : 'text-muted-foreground hover:text-foreground'
+                                }`}
+                              >
+                                Via Password Akun
+                              </button>
+                            </div>
+                          )}
+
+                          {forgotPinMethod === 'google' && !verifiedGoogleReset ? (
+                            <div className="space-y-3">
+                              <p className="text-xs leading-relaxed text-muted-foreground">
+                                Verifikasikan akun Google yang Anda gunakan saat mendaftar untuk langsung mengatur PIN baru 6 angka.
+                              </p>
+                              <div className="flex gap-2">
+                                <Button
+                                  type="button"
+                                  size="lg"
+                                  variant="outline"
+                                  disabled={googleLoading || submitting}
+                                  onClick={() =>
+                                    void handleGoogleAuth('reset-pin')
+                                  }
+                                  className="flex-1 border-[#C6A66B]/60 bg-card font-bold"
+                                >
+                                  <GoogleIconSvg />
+                                  <span>
+                                    {googleLoading
+                                      ? 'Memverifikasi Google...'
+                                      : 'Verifikasi Google & Buat PIN Baru'}
+                                  </span>
+                                </Button>
+                                {googleLoading && (
+                                  <Button
+                                    type="button"
+                                    size="lg"
+                                    variant="outline"
+                                    onClick={() => cancelGoogleAuth(true)}
+                                    className="shrink-0 border-[#762F3B]/50 text-[#762F3B] dark:text-[#E89AA6]"
+                                  >
+                                    Batal
+                                  </Button>
+                                )}
+                              </div>
+                            </div>
+                          ) : (
+                            <form
+                              onSubmit={handleSubmitResetPin}
+                              className="space-y-3"
+                            >
+                              {!verifiedGoogleReset && (
+                                <>
+                                  <div>
+                                    <Label
+                                      htmlFor="reset-pin-id"
+                                      className="mb-1 block text-xs"
+                                    >
+                                      Email, Username, atau NIS Anak
+                                    </Label>
+                                    <Input
+                                      id="reset-pin-id"
+                                      type="text"
+                                      value={resetIdentifier}
+                                      onChange={(e) =>
+                                        setResetIdentifier(e.target.value)
+                                      }
+                                      placeholder="Email / @username / 2026001"
+                                    />
+                                  </div>
+                                  <div>
+                                    <Label
+                                      htmlFor="reset-pin-pass"
+                                      className="mb-1 block text-xs"
+                                    >
+                                      Password Akun SIPONDOK
+                                    </Label>
+                                    <Input
+                                      id="reset-pin-pass"
+                                      type="password"
+                                      value={resetAccountPassword}
+                                      onChange={(e) =>
+                                        setResetAccountPassword(e.target.value)
+                                      }
+                                      placeholder="Masukkan password akun"
+                                    />
+                                  </div>
+                                </>
+                              )}
+
+                              <div>
+                                <div className="mb-1 flex items-center justify-between">
+                                  <Label
+                                    htmlFor="reset-pin-new"
+                                    className="text-xs"
+                                  >
+                                    PIN Baru (6 Angka)
+                                  </Label>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setShowResetPin((v) => !v)
+                                    }
+                                    className="text-[11px] font-semibold text-primary hover:underline"
+                                  >
+                                    {showResetPin
+                                      ? 'Sembunyikan'
+                                      : 'Lihat Angka'}
+                                  </button>
+                                </div>
+                                <Input
+                                  id="reset-pin-new"
+                                  type={showResetPin ? 'text' : 'password'}
+                                  inputMode="numeric"
+                                  maxLength={6}
+                                  value={resetNewPin}
+                                  onChange={(e) =>
+                                    setResetNewPin(
+                                      e.target.value
+                                        .replace(/\D/g, '')
+                                        .slice(0, 6)
+                                    )
+                                  }
+                                  placeholder="••••••"
+                                  className="text-center font-bold tracking-[0.4em] tabular-nums"
+                                />
+                              </div>
+
+                              <div>
+                                <Label
+                                  htmlFor="reset-pin-confirm"
+                                  className="mb-1 block text-xs"
+                                >
+                                  Ulangi PIN Baru
+                                </Label>
+                                <Input
+                                  id="reset-pin-confirm"
+                                  type={showResetPin ? 'text' : 'password'}
+                                  inputMode="numeric"
+                                  maxLength={6}
+                                  value={resetConfirmPin}
+                                  onChange={(e) =>
+                                    setResetConfirmPin(
+                                      e.target.value
+                                        .replace(/\D/g, '')
+                                        .slice(0, 6)
+                                    )
+                                  }
+                                  placeholder="••••••"
+                                  className="text-center font-bold tracking-[0.4em] tabular-nums"
+                                />
+                              </div>
+
+                              <Button
+                                type="submit"
+                                size="lg"
+                                disabled={submitting}
+                                className="w-full"
+                              >
+                                {submitting
+                                  ? 'Menyimpan PIN Baru...'
+                                  : 'Simpan PIN Baru & Masuk'}
+                              </Button>
+                            </form>
+                          )}
+
+                          <p className="border-t border-border pt-2.5 text-[11px] leading-relaxed text-muted-foreground">
+                            Lupa akun Google maupun password? Hubungi Staf Admin Pondok agar menekan tombol{' '}
+                            <strong>Reset PIN</strong> pada akun Anda.
+                          </p>
                         </div>
+                      ) : loginMethod === 'pin' && supabaseReady ? (
+                        <form onSubmit={handlePinLogin} className="space-y-4">
+                          <div>
+                            <Label
+                              htmlFor="login-pin-identifier"
+                              className="mb-1.5 block"
+                            >
+                              Email, Username, atau NIS Anak
+                            </Label>
+                            <Input
+                              id="login-pin-identifier"
+                              type="text"
+                              value={identifier}
+                              onChange={(e) => setIdentifier(e.target.value)}
+                              placeholder="Email wali, @username, atau NIS santri"
+                            />
+                          </div>
 
-                        <Button
-                          type="submit"
-                          size="lg"
-                          disabled={
-                            submitting || googleLoading || !supabaseReady
-                          }
-                          className="w-full"
-                        >
-                          {submitting
-                            ? 'Memeriksa Akun...'
-                            : 'Masuk dengan Username / Password'}
-                        </Button>
+                          <div>
+                            <div className="mb-1.5 flex items-center justify-between gap-2">
+                              <Label htmlFor="login-pin-code">
+                                PIN Login Wali (6 Angka)
+                              </Label>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setForgotPinOpen(true);
+                                  setVerifiedGoogleReset(null);
+                                  setResetIdentifier(identifier);
+                                  setErrorMsg('');
+                                  setInfoMsg('');
+                                }}
+                                className="text-xs font-bold text-[#762F3B] hover:underline dark:text-[#C6A66B]"
+                              >
+                                Lupa PIN?
+                              </button>
+                            </div>
+                            <div className="relative">
+                              <Input
+                                id="login-pin-code"
+                                type={showPinInput ? 'text' : 'password'}
+                                inputMode="numeric"
+                                maxLength={6}
+                                value={pinInput}
+                                onChange={(e) =>
+                                  setPinInput(
+                                    e.target.value
+                                      .replace(/\D/g, '')
+                                      .slice(0, 6)
+                                  )
+                                }
+                                placeholder="••••••"
+                                className="pr-10 text-center text-base font-bold tracking-[0.45em] tabular-nums"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setShowPinInput((v) => !v)}
+                                aria-label={
+                                  showPinInput
+                                    ? 'Sembunyikan PIN'
+                                    : 'Lihat PIN'
+                                }
+                                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
+                              >
+                                {showPinInput ? (
+                                  <EyeOff className="h-4 w-4" />
+                                ) : (
+                                  <Eye className="h-4 w-4" />
+                                )}
+                              </button>
+                            </div>
+                            <p className="mt-1 text-[11px] text-muted-foreground">
+                              Wali yang baru pertama kali masuk? Gunakan tombol Google di atas terlebih dahulu untuk membuat PIN.
+                            </p>
+                          </div>
 
-                        {supabaseReady && (
+                          <Button
+                            type="submit"
+                            size="lg"
+                            disabled={submitting || googleLoading}
+                            className="w-full"
+                          >
+                            {submitting
+                              ? 'Memverifikasi PIN...'
+                              : 'Masuk dengan PIN Wali'}
+                          </Button>
+
                           <p className="text-center text-xs text-muted-foreground">
                             Wali santri baru?{' '}
                             <button
@@ -2286,15 +2910,110 @@ export function LoginPage() {
                               Daftar dengan Google &amp; Pilih Anak
                             </button>
                           </p>
-                        )}
+                        </form>
+                      ) : (
+                        <form onSubmit={handleLogin} className="space-y-4">
+                          <div>
+                            <Label
+                              htmlFor="login-username"
+                              className="mb-1.5 block"
+                            >
+                              Email atau Username
+                            </Label>
+                            <Input
+                              id="login-username"
+                              type="text"
+                              value={identifier}
+                              onChange={(e) => setIdentifier(e.target.value)}
+                              placeholder="admin@ulumulquran.sch.id atau username"
+                            />
+                          </div>
 
-                        {!supabaseReady && !loadingStatus && (
-                          <p className="text-center text-xs text-muted-foreground">
-                            Tombol login aktif setelah konfigurasi Secrets dan 7
-                            tabel Supabase selesai.
-                          </p>
-                        )}
-                      </form>
+                          <div>
+                            <div className="mb-1.5 flex items-center justify-between gap-2">
+                              <Label htmlFor="login-password">Password</Label>
+                              {supabaseReady && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setForgotPinOpen(true);
+                                    setVerifiedGoogleReset(null);
+                                    setResetIdentifier(identifier);
+                                    setErrorMsg('');
+                                    setInfoMsg('');
+                                  }}
+                                  className="text-xs font-bold text-[#762F3B] hover:underline dark:text-[#C6A66B]"
+                                >
+                                  Lupa PIN Wali?
+                                </button>
+                              )}
+                            </div>
+                            <div className="relative">
+                              <Input
+                                id="login-password"
+                                type={showPassword ? 'text' : 'password'}
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
+                                placeholder="Masukkan password"
+                                className="pr-10"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setShowPassword((v) => !v)}
+                                aria-label={
+                                  showPassword
+                                    ? 'Sembunyikan password'
+                                    : 'Lihat password'
+                                }
+                                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
+                              >
+                                {showPassword ? (
+                                  <EyeOff className="h-4 w-4" />
+                                ) : (
+                                  <Eye className="h-4 w-4" />
+                                )}
+                              </button>
+                            </div>
+                          </div>
+
+                          <Button
+                            type="submit"
+                            size="lg"
+                            disabled={
+                              submitting || googleLoading || !supabaseReady
+                            }
+                            className="w-full"
+                          >
+                            {submitting
+                              ? 'Memeriksa Akun...'
+                              : 'Masuk dengan Username / Password'}
+                          </Button>
+
+                          {supabaseReady && (
+                            <p className="text-center text-xs text-muted-foreground">
+                              Wali santri baru?{' '}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAuthTab('register-wali');
+                                  setErrorMsg('');
+                                  setInfoMsg('');
+                                }}
+                                className="font-bold text-[#762F3B] hover:underline dark:text-[#C6A66B]"
+                              >
+                                Daftar dengan Google &amp; Pilih Anak
+                              </button>
+                            </p>
+                          )}
+
+                          {!supabaseReady && !loadingStatus && (
+                            <p className="text-center text-xs text-muted-foreground">
+                              Tombol login aktif setelah konfigurasi Secrets dan 7
+                              tabel Supabase selesai.
+                            </p>
+                          )}
+                        </form>
+                      )}
                     </div>
                   </>
                 )}

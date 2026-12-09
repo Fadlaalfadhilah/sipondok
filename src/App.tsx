@@ -10,6 +10,7 @@ import { Sidebar } from './components/layout/Sidebar';
 import { Topbar } from './components/layout/Topbar';
 import { AdminLoginNotificationsModal } from './components/admin/AdminLoginNotificationsModal';
 import { WaliLoginNotificationsModal } from './components/wali/WaliLoginNotificationsModal';
+import { WaliPinSetupGate } from './components/wali/WaliPinSetupGate';
 import { SantriDetailDrawer } from './components/ui/SantriDetailDrawer';
 import { SidebarInset, SidebarProvider } from './components/ui/sidebar';
 import { SplashScreen } from './components/ui/SplashScreen';
@@ -39,7 +40,7 @@ import { WaliTunggakanPage } from './pages/wali/WaliTunggakanPage';
 import { TentangPondokPage } from './pages/shared/TentangPondokPage';
 
 function SipondokShell() {
-  const { user, authReady, activeRoute, setActiveRoute, logout } =
+  const { user, authReady, waliHasPin, activeRoute, setActiveRoute, logout } =
     useSipondokData();
 
   const shouldReduceMotion = useReducedMotion();
@@ -77,6 +78,8 @@ function SipondokShell() {
     </div>
   ) : !user ? (
     <LoginPage />
+  ) : user.role === 'wali_santri' && waliHasPin !== true ? (
+    <WaliPinSetupGate />
   ) : (
     <SidebarProvider defaultOpen={true}>
       <Sidebar

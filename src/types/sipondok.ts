@@ -36,6 +36,7 @@ export interface AuthUser {
   jabatan?: string | null;
   foto_profil?: string | null;
   foto_profil_path?: string | null;
+  has_pin?: boolean;
   created_at?: string;
 }
 

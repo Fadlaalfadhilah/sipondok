@@ -9,9 +9,13 @@ import {
   buildWaliLoginNotifications,
   calculateNewSavingsBalance,
   calculateWaliPaymentProgress,
+  extractSortedKelasOptions,
+  filterSantriByKelasAndQuery,
   formatWaktuIndonesia,
+  groupSantriByKelas,
   isNomorIndukUnique,
   isPastDueDate,
+  isValidSixDigitPin,
   isValidWhatsAppContact,
   searchSantri,
 } from './sipondokLogic';
@@ -705,6 +709,41 @@ test('notifikasi login wali menampilkan data terbaru terurut tanggal menurun dan
   assert.match(formatWaktuIndonesia('2026-11-30T08:15:00Z'), /WIB$/);
 });
 
+test('pengelompokan kelas & filter santri per kelas mengurutkan kelas secara natural', () => {
+  const rows = [
+    { id: 1, nomor_induk: '202410', nama_santri: 'Zaid', nama_wali: 'Bpk. A', kelas: 'Kelas 10A' },
+    { id: 2, nomor_induk: '202407B', nama_santri: 'Bilal', nama_wali: 'Bpk. B', kelas: 'Kelas 7B' },
+    { id: 3, nomor_induk: '202407A', nama_santri: 'Ammar', nama_wali: 'Bpk. C', kelas: 'Kelas 7A' },
+    { id: 4, nomor_induk: '202407A2', nama_santri: 'Ahsan', nama_wali: 'Bpk. D', kelas: 'Kelas 7A' },
+    { id: 5, nomor_induk: '202400', nama_santri: 'Umar', nama_wali: 'Bpk. E', kelas: '' },
+  ];
 
+  assert.deepEqual(extractSortedKelasOptions(rows), [
+    'Kelas 7A',
+    'Kelas 7B',
+    'Kelas 10A',
+  ]);
 
+  const grouped = groupSantriByKelas(rows);
+  assert.deepEqual(
+    grouped.map((g) => g.kelas),
+    ['Kelas 7A', 'Kelas 7B', 'Kelas 10A', 'Tanpa Kelas']
+  );
+  assert.deepEqual(
+    grouped[0]?.items.map((i) => i.nama_santri),
+    ['Ahsan', 'Ammar']
+  );
 
+  const only7A = filterSantriByKelasAndQuery(rows, 'kelas 7a', 'ahsan');
+  assert.equal(only7A.length, 1);
+  assert.equal(only7A[0]?.id, 4);
+});
+
+test('validasi format PIN Wali Santri hanya menerima tepat 6 digit angka', () => {
+  assert.equal(isValidSixDigitPin('123456'), true);
+  assert.equal(isValidSixDigitPin('004819'), true);
+  assert.equal(isValidSixDigitPin('12345'), false);
+  assert.equal(isValidSixDigitPin('1234567'), false);
+  assert.equal(isValidSixDigitPin('12345a'), false);
+  assert.equal(isValidSixDigitPin('12 345'), false);
+});

@@ -20,8 +20,11 @@ import type {
 } from '../../types/sipondok';
 import {
   calculateNewSavingsBalance,
+  extractSortedKelasOptions,
+  filterSantriByKelasAndQuery,
   formatRupiah,
   formatTanggalIndonesia,
+  groupSantriByKelas,
 } from '../../utils/sipondokLogic';
 
 const PAGE_SIZE = 5;
@@ -38,6 +41,8 @@ export function TabunganPage() {
   const { showToast } = useToast();
 
   const [query, setQuery] = useState('');
+  const [kelasFilter, setKelasFilter] = useState('');
+  const [allKelasOptions, setAllKelasOptions] = useState<string[]>([]);
   const [daftarTabungan, setDaftarTabungan] = useState<TabunganSummaryRow[]>([]);
   const [selectedSantriId, setSelectedSantriId] = useState<number | null>(null);
   const [riwayatSantri, setRiwayatSantri] = useState<TabunganTxRow[]>([]);
@@ -63,8 +68,8 @@ export function TabunganPage() {
     try {
       const rows = await listTabungan(qVal);
       setDaftarTabungan(rows);
-      if (rows.length > 0 && selectedSantriId === null) {
-        setSelectedSantriId(rows[0].id);
+      if (!qVal.trim()) {
+        setAllKelasOptions(extractSortedKelasOptions(rows));
       }
     } catch (err) {
       setLoadError(
@@ -101,9 +106,13 @@ export function TabunganPage() {
   useEffect(() => {
     if (!routeIntent?.santriId) return;
     setSelectedSantriId(routeIntent.santriId);
+    const targetRow = daftarTabungan.find((r) => r.id === routeIntent.santriId);
+    if (targetRow?.kelas) {
+      setKelasFilter(targetRow.kelas);
+    }
     setErrorMsg('');
     clearRouteIntent();
-  }, [routeIntent, clearRouteIntent]);
+  }, [routeIntent, daftarTabungan, clearRouteIntent]);
 
   useEffect(() => {
     if (selectedSantriId !== null) {
@@ -113,6 +122,18 @@ export function TabunganPage() {
       setRiwayatSantri([]);
     }
   }, [selectedSantriId]);
+
+  const kelasOptions =
+    allKelasOptions.length > 0
+      ? allKelasOptions
+      : extractSortedKelasOptions(daftarTabungan);
+  const filteredByClass = filterSantriByKelasAndQuery(
+    daftarTabungan,
+    kelasFilter,
+    ''
+  );
+  const groupedClasses = groupSantriByKelas(filteredByClass);
+  const showingClassDirectory = !kelasFilter && !query.trim();
 
   const selectedRow =
     daftarTabungan.find((s) => s.id === selectedSantriId) ?? null;
@@ -206,6 +227,34 @@ export function TabunganPage() {
               </p>
             </div>
 
+            <div>
+              <label
+                htmlFor="tabungan-kelas"
+                className="block text-xs font-semibold text-[#123D32] mb-1 dark:text-[#E5DCCB]"
+              >
+                1. Pilih Kelas Santri
+              </label>
+              <select
+                id="tabungan-kelas"
+                value={kelasFilter}
+                onChange={(e) => {
+                  setKelasFilter(e.target.value);
+                  setSelectedSantriId(null);
+                  setErrorMsg('');
+                }}
+                className="luxury-input px-3.5 py-2 text-xs font-semibold"
+              >
+                <option value="">
+                  — Pilih Kelas Dahulu (Dikelompokkan per Kelas) —
+                </option>
+                {kelasOptions.map((kls) => (
+                  <option key={kls} value={kls}>
+                    {kls}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <div className="relative">
               <Search
                 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C6A66B]"
@@ -223,7 +272,11 @@ export function TabunganPage() {
                   setQuery(val);
                   void loadSummary(val);
                 }}
-                placeholder="Cari No. Induk atau Nama Santri..."
+                placeholder={
+                  kelasFilter
+                    ? `2. Cari nama / NIS di ${kelasFilter}...`
+                    : 'Atau ketik No. Induk / Nama Santri...'
+                }
                 className="luxury-input py-2.5 pl-9 pr-4 text-sm"
               />
             </div>
@@ -236,56 +289,114 @@ export function TabunganPage() {
                   <div key={i} className="luxury-skeleton h-14 rounded-xl" />
                 ))}
               </div>
-            ) : daftarTabungan.length === 0 ? (
+            ) : filteredByClass.length === 0 ? (
               <EmptyState
                 icon={Wallet}
                 title="Santri tidak ditemukan"
-                description="Coba masukkan Nomor Induk atau nama santri yang lain."
+                description="Pilih kelas lain atau ubah kata kunci pencarian santri."
               />
-            ) : (
-              daftarTabungan.map((s) => {
-                const active = s.id === selectedSantriId;
+            ) : showingClassDirectory ? (
+              groupedClasses.map((group) => {
+                const totalSaldoKelas = group.items.reduce(
+                  (sum, item) => sum + Number(item.saldo_ledger),
+                  0
+                );
                 return (
                   <button
-                    key={s.id}
+                    key={group.kelas}
                     type="button"
                     onClick={() => {
-                      setSelectedSantriId(s.id);
+                      setKelasFilter(group.kelas);
                       setErrorMsg('');
                     }}
-                    className={`flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors ${
-                      active
-                        ? 'border-l-2 border-l-[#C6A66B] bg-secondary'
-                        : 'hover:bg-secondary/50'
-                    }`}
+                    className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left hover:bg-secondary/60 transition-colors"
                   >
                     <div className="min-w-0">
-                      <p
-                        className={`text-sm font-bold truncate ${
-                          active
-                            ? 'text-[#123D32] dark:text-[#FFFDF8]'
-                            : 'text-[#252822] dark:text-[#FFFDF8]'
-                        }`}
-                      >
-                        {s.nama_santri}
+                      <p className="text-sm font-bold text-[#123D32] dark:text-[#FFFDF8]">
+                        {group.kelas}
                       </p>
-                      <p className="text-xs text-[#5A5C52] tabular-nums dark:text-[#C9C2B0]">
-                        {s.nomor_induk} · {s.kelas}
+                      <p className="text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+                        {group.items.length} santri · Klik untuk melihat daftar santri
                       </p>
                     </div>
                     <div className="text-right shrink-0">
-                      <p className="text-sm font-bold text-[#123D32] tabular-nums dark:text-[#C6A66B]">
-                        {formatRupiah(Number(s.saldo_ledger))}
+                      <p className="text-xs font-bold text-[#C6A66B] tabular-nums">
+                        {formatRupiah(totalSaldoKelas)}
                       </p>
-                      {s.terakhir_transaksi && (
-                        <p className="text-[11px] text-[#5A5C52] tabular-nums dark:text-[#C9C2B0]">
-                          {formatTanggalIndonesia(s.terakhir_transaksi)}
-                        </p>
-                      )}
+                      <span className="text-[11px] font-semibold text-[#123D32] dark:text-[#C6A66B]">
+                        Buka Kelas →
+                      </span>
                     </div>
                   </button>
                 );
               })
+            ) : (
+              groupedClasses.map((group) => (
+                <div key={group.kelas}>
+                  <div className="sticky top-0 z-10 flex items-center justify-between border-y border-[#E5DCCB]/80 bg-[#F2ECE0]/95 px-5 py-2 text-[11px] font-bold uppercase tracking-wider text-[#123D32] backdrop-blur-xs dark:border-[#C6A66B]/20 dark:bg-[#0B261F]/95 dark:text-[#C6A66B]">
+                    <span>
+                      {group.kelas} ({group.items.length} santri)
+                    </span>
+                    {kelasFilter && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setKelasFilter('');
+                          setSelectedSantriId(null);
+                        }}
+                        className="text-[11px] font-bold normal-case tracking-normal text-[#123D32] underline dark:text-[#FFFDF8]"
+                      >
+                        Ganti Kelas
+                      </button>
+                    )}
+                  </div>
+                  <div className="divide-y divide-[#E5DCCB]/70 dark:divide-[#C6A66B]/15">
+                    {group.items.map((s) => {
+                      const active = s.id === selectedSantriId;
+                      return (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedSantriId(s.id);
+                            setErrorMsg('');
+                          }}
+                          className={`flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors ${
+                            active
+                              ? 'border-l-2 border-l-[#C6A66B] bg-secondary'
+                              : 'hover:bg-secondary/50'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <p
+                              className={`text-sm font-bold truncate ${
+                                active
+                                  ? 'text-[#123D32] dark:text-[#FFFDF8]'
+                                  : 'text-[#252822] dark:text-[#FFFDF8]'
+                              }`}
+                            >
+                              {s.nama_santri}
+                            </p>
+                            <p className="text-xs text-[#5A5C52] tabular-nums dark:text-[#C9C2B0]">
+                              {s.nomor_induk} · {s.kelas}
+                            </p>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <p className="text-sm font-bold text-[#123D32] tabular-nums dark:text-[#C6A66B]">
+                              {formatRupiah(Number(s.saldo_ledger))}
+                            </p>
+                            {s.terakhir_transaksi && (
+                              <p className="text-[11px] text-[#5A5C52] tabular-nums dark:text-[#C9C2B0]">
+                                {formatTanggalIndonesia(s.terakhir_transaksi)}
+                              </p>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))
             )}
           </div>
         </section>

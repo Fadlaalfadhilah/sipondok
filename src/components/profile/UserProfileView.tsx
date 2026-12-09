@@ -3,6 +3,8 @@ import {
   AlertCircle,
   ArrowLeft,
   CheckCircle2,
+  Eye,
+  EyeOff,
   KeyRound,
   Mail,
   Moon,
@@ -13,9 +15,12 @@ import {
   Users,
 } from 'lucide-react';
 import { useSipondokData } from '../../context/SipondokDataContext';
+import { supabase } from '../../lib/supabase';
+import { supabaseServerApi } from '../../services/supabaseApi';
 import type { WaliAnakSummary } from '../../types/sipondok';
 import {
   formatTanggalIndonesia,
+  isValidSixDigitPin,
   isValidWhatsAppContact,
 } from '../../utils/sipondokLogic';
 import { PhotoPickerField } from '../ui/PhotoPickerField';
@@ -36,6 +41,9 @@ export function UserProfileView() {
     updateCurrentUserProfile,
     updateCurrentUserPassword,
     getWaliAnak,
+    accessToken,
+    waliHasPin,
+    markWaliPinConfigured,
   } = useSipondokData();
   const { showToast } = useToast();
 
@@ -64,6 +72,14 @@ export function UserProfileView() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
   const [passwordError, setPasswordError] = useState('');
+
+  // Form PIN Login Wali (6 Angka)
+  const [currentPin, setCurrentPin] = useState('');
+  const [newPin, setNewPin] = useState('');
+  const [confirmNewPin, setConfirmNewPin] = useState('');
+  const [showPinDigits, setShowPinDigits] = useState(false);
+  const [savingPin, setSavingPin] = useState(false);
+  const [pinError, setPinError] = useState('');
 
   // Ringkasan Putra Terhubung khusus Wali Santri (read-only)
   const [anakList, setAnakList] = useState<WaliAnakSummary[]>([]);
@@ -228,6 +244,63 @@ export function UserProfileView() {
       );
     } finally {
       setSavingPassword(false);
+    }
+  }
+
+  async function handleUpdateWaliPin(e: FormEvent) {
+    e.preventDefault();
+    setPinError('');
+
+    const cleanCurrent = currentPin.replace(/\D/g, '').slice(0, 6);
+    const cleanNew = newPin.replace(/\D/g, '').slice(0, 6);
+    const cleanConfirm = confirmNewPin.replace(/\D/g, '').slice(0, 6);
+
+    const isChange = waliHasPin === true;
+    if (isChange && !isValidSixDigitPin(cleanCurrent)) {
+      setPinError('Masukkan PIN lama Anda (6 digit angka).');
+      return;
+    }
+    if (!isValidSixDigitPin(cleanNew)) {
+      setPinError('PIN baru harus terdiri dari tepat 6 digit angka.');
+      return;
+    }
+    if (cleanNew !== cleanConfirm) {
+      setPinError('Konfirmasi PIN baru tidak cocok.');
+      return;
+    }
+
+    setSavingPin(true);
+    try {
+      let token = accessToken;
+      if (!token && supabase) {
+        token = (await supabase.auth.getSession()).data.session?.access_token ?? null;
+      }
+      if (!token) {
+        throw new Error('Sesi akun tidak ditemukan. Silakan masuk ulang.');
+      }
+
+      await supabaseServerApi.setWaliPin(token, {
+        pin: cleanNew,
+        confirmPin: cleanConfirm,
+        currentPin: isChange ? cleanCurrent : undefined,
+        mode: isChange ? 'change' : 'initial',
+      });
+
+      markWaliPinConfigured();
+      setCurrentPin('');
+      setNewPin('');
+      setConfirmNewPin('');
+      showToast({
+        variant: 'success',
+        title: 'PIN Login Diperbarui',
+        message: 'PIN 6 angka baru siap dipakai untuk login wali berikutnya.',
+      });
+    } catch (err) {
+      setPinError(
+        err instanceof Error ? err.message : 'Gagal memperbarui PIN login.'
+      );
+    } finally {
+      setSavingPin(false);
     }
   }
 
@@ -829,6 +902,163 @@ export function UserProfileView() {
                   </button>
                 </div>
               </form>
+
+              {!isAdmin && (
+                <form
+                  onSubmit={handleUpdateWaliPin}
+                  className="luxury-surface-soft space-y-4 rounded-xl p-4 sm:p-5"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="flex items-start gap-2.5">
+                      <ShieldCheck
+                        className="mt-0.5 h-4 w-4 shrink-0 text-[#C6A66B]"
+                        aria-hidden="true"
+                      />
+                      <div>
+                        <h4 className="text-sm font-bold text-[#123D32] dark:text-[#F8F5ED]">
+                          PIN Login Wali Santri (6 Angka)
+                        </h4>
+                        <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+                          {waliHasPin
+                            ? 'Gunakan PIN 6 angka untuk masuk langsung di halaman login tanpa Google OAuth berulang.'
+                            : 'Atur PIN 6 angka untuk mempermudah login portal wali pada kunjungan berikutnya.'}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowPinDigits((prev) => !prev)}
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-[#C6A66B] hover:underline"
+                    >
+                      {showPinDigits ? (
+                        <>
+                          <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Sembunyikan</span>
+                        </>
+                      ) : (
+                        <>
+                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Lihat Angka</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {pinError && (
+                    <div
+                      role="alert"
+                      className="flex items-start gap-2 rounded-xl border border-[#762F3B]/40 bg-[#762F3B]/10 px-3 py-2 text-xs text-[#762F3B] dark:border-[#A14A58]/50 dark:bg-[#762F3B]/25 dark:text-[#F8F5ED]"
+                    >
+                      <AlertCircle
+                        className="mt-0.5 h-4 w-4 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>{pinError}</span>
+                    </div>
+                  )}
+
+                  <div
+                    className={`grid grid-cols-1 gap-3.5 ${
+                      waliHasPin ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
+                    }`}
+                  >
+                    {waliHasPin && (
+                      <div>
+                        <label
+                          htmlFor="pin-current"
+                          className="mb-1 block text-xs font-bold text-[#252822] dark:text-[#F8F5ED]"
+                        >
+                          PIN Lama
+                        </label>
+                        <input
+                          id="pin-current"
+                          type={showPinDigits ? 'text' : 'password'}
+                          inputMode="numeric"
+                          maxLength={6}
+                          value={currentPin}
+                          onChange={(e) =>
+                            setCurrentPin(
+                              e.target.value.replace(/\D/g, '').slice(0, 6)
+                            )
+                          }
+                          placeholder="6 digit lama"
+                          className="luxury-input px-3 py-2 text-xs font-bold tracking-[0.28em] tabular-nums"
+                        />
+                      </div>
+                    )}
+                    <div>
+                      <label
+                        htmlFor="pin-new"
+                        className="mb-1 block text-xs font-bold text-[#252822] dark:text-[#F8F5ED]"
+                      >
+                        PIN Baru (6 Angka)
+                      </label>
+                      <input
+                        id="pin-new"
+                        type={showPinDigits ? 'text' : 'password'}
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={newPin}
+                        onChange={(e) =>
+                          setNewPin(
+                            e.target.value.replace(/\D/g, '').slice(0, 6)
+                          )
+                        }
+                        placeholder="6 digit angka"
+                        className="luxury-input px-3 py-2 text-xs font-bold tracking-[0.28em] tabular-nums"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="pin-confirm"
+                        className="mb-1 block text-xs font-bold text-[#252822] dark:text-[#F8F5ED]"
+                      >
+                        Konfirmasi PIN Baru
+                      </label>
+                      <input
+                        id="pin-confirm"
+                        type={showPinDigits ? 'text' : 'password'}
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={confirmNewPin}
+                        onChange={(e) =>
+                          setConfirmNewPin(
+                            e.target.value.replace(/\D/g, '').slice(0, 6)
+                          )
+                        }
+                        placeholder="Ulangi 6 angka"
+                        className="luxury-input px-3 py-2 text-xs font-bold tracking-[0.28em] tabular-nums"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCurrentPin('');
+                        setNewPin('');
+                        setConfirmNewPin('');
+                        setPinError('');
+                      }}
+                      className="luxury-btn-outline rounded-xl px-3.5 py-2 text-xs font-bold"
+                    >
+                      Batal
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={savingPin}
+                      className="luxury-btn-emerald rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-60"
+                    >
+                      {savingPin
+                        ? 'Menyimpan...'
+                        : waliHasPin
+                          ? 'Perbarui PIN Login'
+                          : 'Simpan PIN Login'}
+                    </button>
+                  </div>
+                </form>
+              )}
 
               <div className="luxury-surface-soft rounded-xl p-4 text-xs">
                 <p className="font-bold text-[#123D32] dark:text-[#C6A66B]">

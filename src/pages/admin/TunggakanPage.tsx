@@ -18,6 +18,7 @@ import { DataPagination } from '../../components/ui/DataPagination';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { TableRowsSkeleton } from '../../components/ui/LoadingSkeleton';
 import { ModalDrawer } from '../../components/ui/ModalDrawer';
+import { SantriClassSelector } from '../../components/ui/SantriClassSelector';
 import { useToast } from '../../components/ui/ToastProvider';
 import { useSipondokData } from '../../context/SipondokDataContext';
 import type {
@@ -27,6 +28,7 @@ import type {
   TunggakanRow,
 } from '../../types/sipondok';
 import {
+  extractSortedKelasOptions,
   formatRupiah,
   formatTanggalIndonesia,
   isPastDueDate,
@@ -66,6 +68,7 @@ export function TunggakanPage() {
   const [loadError, setLoadError] = useState('');
 
   const [query, setQuery] = useState('');
+  const [kelasFilter, setKelasFilter] = useState('');
   const [filter, setFilter] = useState<FilterStatus>('semua');
   const [page, setPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
@@ -97,9 +100,6 @@ export function TunggakanPage() {
       setDaftarTunggakan(tRows);
       setDaftarSantri(sRows);
       setDaftarLogs(lRows);
-      if (!santriId && sRows.length > 0) {
-        setSantriId(String(sRows[0].id));
-      }
     } catch (err) {
       setLoadError(
         err instanceof Error
@@ -115,12 +115,21 @@ export function TunggakanPage() {
     void loadAll();
   }, []);
 
+  const kelasOptions = extractSortedKelasOptions([
+    ...daftarSantri,
+    ...daftarTunggakan,
+  ]);
   const term = query.trim().toLowerCase();
+  const normalizedKelasFilter = kelasFilter.trim().toLowerCase();
   const filtered = daftarTunggakan.filter((t) => {
+    const matchKelas =
+      !normalizedKelasFilter ||
+      String(t.kelas ?? '').trim().toLowerCase() === normalizedKelasFilter;
     const matchQuery =
       !term ||
       t.nama_santri.toLowerCase().includes(term) ||
       t.nomor_induk.toLowerCase().includes(term) ||
+      String(t.kelas ?? '').toLowerCase().includes(term) ||
       (t.nama_wali ?? '').toLowerCase().includes(term) ||
       t.jenis_tagihan.toLowerCase().includes(term);
 
@@ -135,7 +144,7 @@ export function TunggakanPage() {
             ? t.status_lunas === 'lunas' || sisa <= 0
             : true;
 
-    return matchQuery && matchFilter;
+    return matchKelas && matchQuery && matchFilter;
   });
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -350,28 +359,14 @@ export function TunggakanPage() {
                 Tambah Tagihan Tunggakan Baru
               </p>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                <div className="lg:col-span-2">
-                  <label
-                    htmlFor="tg-santri"
-                    className="block text-xs font-semibold text-[#123D32] mb-1 dark:text-[#E5DCCB]"
-                  >
-                    Santri
-                  </label>
-                  <select
-                    id="tg-santri"
+                <div className="sm:col-span-2 lg:col-span-2">
+                  <SantriClassSelector
+                    idPrefix="tg"
+                    santriList={daftarSantri}
                     value={santriId}
-                    onChange={(e) => setSantriId(e.target.value)}
-                    className="luxury-input px-3 py-2 text-xs"
-                  >
-                    {daftarSantri.length === 0 && (
-                      <option value="">— Belum ada data santri —</option>
-                    )}
-                    {daftarSantri.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.nomor_induk} — {s.nama_santri} ({s.kelas})
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setSantriId}
+                    required
+                  />
                 </div>
 
                 <div>
@@ -461,26 +456,49 @@ export function TunggakanPage() {
           )}
 
           {/* Pencarian & Segmented Filter */}
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <div className="relative flex-1 min-w-0 md:max-w-md">
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C6A66B]"
-                aria-hidden="true"
-              />
-              <label htmlFor="cari-tunggakan" className="sr-only">
-                Cari tunggakan santri
-              </label>
-              <input
-                id="cari-tunggakan"
-                type="text"
-                value={query}
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-1 min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
+              <select
+                aria-label="Filter kelas santri"
+                value={kelasFilter}
                 onChange={(e) => {
-                  setQuery(e.target.value);
+                  setKelasFilter(e.target.value);
                   setPage(1);
                 }}
-                placeholder="Cari NIS, nama santri, wali, atau jenis tagihan..."
-                className="luxury-input py-2 pl-9 pr-3 text-xs"
-              />
+                className="luxury-input w-full sm:w-44 py-2 px-3 text-xs font-semibold shrink-0"
+              >
+                <option value="">Semua Kelas</option>
+                {kelasOptions.map((kls) => (
+                  <option key={kls} value={kls}>
+                    {kls}
+                  </option>
+                ))}
+              </select>
+
+              <div className="relative flex-1 min-w-0">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C6A66B]"
+                  aria-hidden="true"
+                />
+                <label htmlFor="cari-tunggakan" className="sr-only">
+                  Cari tunggakan santri
+                </label>
+                <input
+                  id="cari-tunggakan"
+                  type="text"
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    setPage(1);
+                  }}
+                  placeholder={
+                    kelasFilter
+                      ? `Cari santri di ${kelasFilter}...`
+                      : 'Pilih kelas dahulu atau cari NIS, nama santri...'
+                  }
+                  className="luxury-input py-2 pl-9 pr-3 text-xs"
+                />
+              </div>
             </div>
 
             <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5">
@@ -580,6 +598,10 @@ export function TunggakanPage() {
                           </button>
                           <p className="text-xs text-[#5A5C52] dark:text-[#C9C2B0] break-words">
                             <span className="tabular-nums">{t.nomor_induk}</span>
+                            {' · '}
+                            <span className="font-semibold text-[#123D32] dark:text-[#C6A66B]">
+                              {t.kelas}
+                            </span>
                             {' · '}
                             <span>{t.nama_wali ?? '-'}</span>
                           </p>
@@ -718,6 +740,10 @@ export function TunggakanPage() {
                         </button>
                         <p className="text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
                           <span className="tabular-nums">{t.nomor_induk}</span>
+                          {' · '}
+                          <span className="font-semibold text-[#123D32] dark:text-[#C6A66B]">
+                            {t.kelas}
+                          </span>
                           {' · '}
                           <span>{t.nama_wali ?? '-'}</span>
                           {' · '}

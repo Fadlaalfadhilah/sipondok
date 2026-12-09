@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
+  KeyRound,
   Search,
   ShieldCheck,
   UserCheck,
@@ -10,8 +11,11 @@ import {
 import { EmptyState } from '../../components/ui/EmptyState';
 import { TableRowsSkeleton } from '../../components/ui/LoadingSkeleton';
 import { ModalDrawer } from '../../components/ui/ModalDrawer';
+import { SantriClassSelector } from '../../components/ui/SantriClassSelector';
 import { useToast } from '../../components/ui/ToastProvider';
 import { useSipondokData } from '../../context/SipondokDataContext';
+import { supabase } from '../../lib/supabase';
+import { supabaseServerApi } from '../../services/supabaseApi';
 import type { AuthUser, DbUserRole, SantriRow } from '../../types/sipondok';
 import { formatTanggalIndonesia } from '../../utils/sipondokLogic';
 
@@ -37,6 +41,7 @@ export function ManajemenPenggunaPage() {
   const [santriId, setSantriId] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
+  const [resettingPinId, setResettingPinId] = useState<string | null>(null);
 
   async function loadAll() {
     setLoading(true);
@@ -119,6 +124,42 @@ export function ManajemenPenggunaPage() {
       );
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleResetWaliPin(targetUser: UserItem) {
+    if (!supabase || targetUser.role !== 'wali_santri') return;
+    setResettingPinId(targetUser.id);
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session?.access_token) {
+        throw new Error('Sesi Admin tidak valid. Silakan masuk ulang.');
+      }
+
+      const res = await supabaseServerApi.adminResetWaliPin(
+        session.access_token,
+        targetUser.id
+      );
+      showToast({
+        variant: 'success',
+        title: 'PIN Wali Direset',
+        message:
+          res.message ||
+          `PIN akun ${targetUser.nama_lengkap} direset. Wali wajib membuat PIN baru saat login berikutnya.`,
+      });
+    } catch (err) {
+      showToast({
+        variant: 'error',
+        title: 'Gagal Reset PIN',
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Tidak dapat mereset PIN akun wali santri.',
+      });
+    } finally {
+      setResettingPinId(null);
     }
   }
 
@@ -258,6 +299,23 @@ export function ManajemenPenggunaPage() {
                         ? anak.map((a) => a.nama_santri).join(', ')
                         : 'Belum ditautkan'}
                   </p>
+                  {u.role === 'wali_santri' && (
+                    <div className="pt-1">
+                      <button
+                        type="button"
+                        disabled={resettingPinId === u.id}
+                        onClick={() => void handleResetWaliPin(u)}
+                        className="luxury-btn-outline inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold disabled:opacity-50"
+                      >
+                        <KeyRound className="h-3.5 w-3.5 text-[#C6A66B]" />
+                        <span>
+                          {resettingPinId === u.id
+                            ? 'Mereset PIN...'
+                            : 'Reset PIN Wali'}
+                        </span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               );
             })
@@ -275,14 +333,15 @@ export function ManajemenPenggunaPage() {
                 <th className="px-4 py-3.5">WhatsApp</th>
                 <th className="px-5 py-3.5">Santri Tertaut</th>
                 <th className="px-5 py-3.5">Terdaftar</th>
+                <th className="px-4 py-3.5 text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E5DCCB]/70 dark:divide-[#C6A66B]/15">
               {loading ? (
-                <TableRowsSkeleton rows={5} columns={6} />
+                <TableRowsSkeleton rows={5} columns={7} />
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6}>
+                  <td colSpan={7}>
                     <EmptyState
                       icon={Users}
                       title="Pengguna tidak ditemukan"
@@ -334,6 +393,27 @@ export function ManajemenPenggunaPage() {
                       </td>
                       <td className="px-5 py-3.5 text-xs text-[#5A5C52] tabular-nums whitespace-nowrap dark:text-[#C9C2B0]">
                         {formatTanggalIndonesia(u.created_at.slice(0, 10))}
+                      </td>
+                      <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                        {u.role === 'wali_santri' ? (
+                          <button
+                            type="button"
+                            disabled={resettingPinId === u.id}
+                            onClick={() => void handleResetWaliPin(u)}
+                            className="luxury-btn-outline inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold disabled:opacity-50"
+                          >
+                            <KeyRound className="h-3 w-3 text-[#C6A66B]" />
+                            <span>
+                              {resettingPinId === u.id
+                                ? 'Mereset...'
+                                : 'Reset PIN'}
+                            </span>
+                          </button>
+                        ) : (
+                          <span className="text-[11px] text-[#5A5C52] dark:text-[#C9C2B0]">
+                            —
+                          </span>
+                        )}
                       </td>
                     </tr>
                   );
@@ -453,25 +533,20 @@ export function ManajemenPenggunaPage() {
 
           {role === 'wali_santri' && (
             <div>
-              <label
-                htmlFor="user-santri"
-                className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
-              >
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#C6A66B] mb-2">
                 Tautkan ke Santri (Opsional)
-              </label>
-              <select
-                id="user-santri"
+              </p>
+              <SantriClassSelector
+                idPrefix="user"
+                santriList={santriList}
                 value={santriId}
-                onChange={(e) => setSantriId(e.target.value)}
-                className="luxury-input px-3.5 py-2 text-sm"
-              >
-                <option value="">-- Belum ditautkan --</option>
-                {santriList.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.nama_santri} ({s.nomor_induk} · {s.kelas})
-                  </option>
-                ))}
-              </select>
+                onChange={setSantriId}
+                layout="stack"
+                optionalEmptyLabel="-- Belum ditautkan --"
+                inputClassName="luxury-input px-3.5 py-2 text-sm"
+                kelasLabel="1. Pilih Kelas Santri (Opsional)"
+                santriLabel="2. Pilih Santri"
+              />
             </div>
           )}
 

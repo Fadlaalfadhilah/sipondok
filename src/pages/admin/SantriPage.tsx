@@ -15,6 +15,7 @@ import { DataPagination } from '../../components/ui/DataPagination';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { TableRowsSkeleton } from '../../components/ui/LoadingSkeleton';
 import { PhotoPickerField } from '../../components/ui/PhotoPickerField';
+import { SantriClassSelector } from '../../components/ui/SantriClassSelector';
 import { useToast } from '../../components/ui/ToastProvider';
 import { UserAvatar } from '../../components/ui/UserAvatar';
 import { useSipondokData } from '../../context/SipondokDataContext';
@@ -25,7 +26,11 @@ import type {
   SantriRow,
   StatusAktifSantri,
 } from '../../types/sipondok';
-import { isValidWhatsAppContact } from '../../utils/sipondokLogic';
+import {
+  extractSortedKelasOptions,
+  filterSantriByKelasAndQuery,
+  isValidWhatsAppContact,
+} from '../../utils/sipondokLogic';
 
 const PAGE_SIZE = 6;
 
@@ -53,6 +58,8 @@ export function SantriPage() {
   const [loadError, setLoadError] = useState('');
 
   const [query, setQuery] = useState('');
+  const [kelasFilter, setKelasFilter] = useState('');
+  const [allKelasOptions, setAllKelasOptions] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState<'' | StatusAktifSantri>('');
   const [page, setPage] = useState(1);
 
@@ -95,6 +102,9 @@ export function SantriPage() {
         listUsers(),
       ]);
       setDaftarSantri(santriRows);
+      if (!qVal.trim() && !stVal) {
+        setAllKelasOptions(extractSortedKelasOptions(santriRows));
+      }
       setDaftarWaliUsers(usersRows.filter((u) => u.role === 'wali_santri'));
     } catch (err) {
       setLoadError(
@@ -299,15 +309,25 @@ export function SantriPage() {
     }
   }
 
-  const nameCounts = daftarSantri.reduce<Record<string, number>>((acc, s) => {
+  const kelasOptions =
+    allKelasOptions.length > 0
+      ? allKelasOptions
+      : extractSortedKelasOptions(daftarSantri);
+  const filteredSantri = filterSantriByKelasAndQuery(
+    daftarSantri,
+    kelasFilter,
+    ''
+  );
+
+  const nameCounts = filteredSantri.reduce<Record<string, number>>((acc, s) => {
     const key = s.nama_santri.trim().toLowerCase();
     acc[key] = (acc[key] ?? 0) + 1;
     return acc;
   }, {});
 
-  const totalPages = Math.max(1, Math.ceil(daftarSantri.length / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(filteredSantri.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
-  const paginatedSantri = daftarSantri.slice(
+  const paginatedSantri = filteredSantri.slice(
     (currentPage - 1) * PAGE_SIZE,
     currentPage * PAGE_SIZE
   );
@@ -342,7 +362,7 @@ export function SantriPage() {
               </div>
               <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
                 <span className="rounded-lg border border-[#E5DCCB] bg-[#F2ECE0] px-2.5 py-1 text-xs font-bold text-[#123D32] tabular-nums dark:border-[#C6A66B]/25 dark:bg-[#0B261F] dark:text-[#C6A66B]">
-                  {daftarSantri.length} santri
+                  {filteredSantri.length} santri
                 </span>
                 <button
                   type="button"
@@ -362,7 +382,24 @@ export function SantriPage() {
               </div>
             </div>
 
-            <div className="flex flex-col gap-2.5 sm:flex-row">
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
+              <select
+                aria-label="Filter kelas santri"
+                value={kelasFilter}
+                onChange={(e) => {
+                  setKelasFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="luxury-input w-full sm:w-44 px-3.5 py-2.5 text-xs font-semibold"
+              >
+                <option value="">Semua Kelas</option>
+                {kelasOptions.map((kls) => (
+                  <option key={kls} value={kls}>
+                    {kls}
+                  </option>
+                ))}
+              </select>
+
               <div className="relative flex-1 min-w-0">
                 <Search
                   className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C6A66B]"
@@ -381,7 +418,11 @@ export function SantriPage() {
                     setPage(1);
                     void loadAll(val, statusFilter);
                   }}
-                  placeholder="Cari Nomor Induk, Nama Santri, atau Nama Wali..."
+                  placeholder={
+                    kelasFilter
+                      ? `Cari santri di ${kelasFilter}...`
+                      : 'Pilih kelas dahulu atau cari NIS, Nama Santri, Wali...'
+                  }
                   className="luxury-input py-2.5 pl-9 pr-4 text-sm"
                 />
               </div>
@@ -395,7 +436,7 @@ export function SantriPage() {
                   setPage(1);
                   void loadAll(query, next);
                 }}
-                className="luxury-input w-full sm:w-44 px-3.5 py-2.5 text-xs font-semibold"
+                className="luxury-input w-full sm:w-40 px-3.5 py-2.5 text-xs font-semibold"
               >
                 <option value="">Semua Status</option>
                 <option value="aktif">Aktif</option>
@@ -1123,25 +1164,19 @@ export function SantriPage() {
               </div>
 
               <div>
-                <label
-                  htmlFor="u-santri"
-                  className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
-                >
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#C6A66B] mb-2">
                   Langsung Tautkan ke Santri (Opsional)
-                </label>
-                <select
-                  id="u-santri"
+                </p>
+                <SantriClassSelector
+                  idPrefix="u"
+                  santriList={daftarSantri}
                   value={waliLinkSantriId}
-                  onChange={(e) => setWaliLinkSantriId(e.target.value)}
-                  className="luxury-input px-3 py-2 text-xs"
-                >
-                  <option value="">— Pilih santri —</option>
-                  {daftarSantri.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.nomor_induk} — {s.nama_santri} ({s.kelas})
-                    </option>
-                  ))}
-                </select>
+                  onChange={setWaliLinkSantriId}
+                  layout="stack"
+                  optionalEmptyLabel="— Belum ditautkan —"
+                  kelasLabel="1. Pilih Kelas Santri (Opsional)"
+                  santriLabel="2. Pilih Santri"
+                />
               </div>
 
               <button

@@ -100,6 +100,9 @@ interface SipondokDataContextValue {
   user: AuthUser | null;
   accessToken: string | null;
   authReady: boolean;
+  waliHasPin: boolean | null;
+  refreshWaliPinStatus: () => Promise<boolean>;
+  markWaliPinConfigured: () => void;
   pendingAdminSetup: PendingAdminProfileSetup | null;
   setPendingAdminSetup: (value: PendingAdminProfileSetup | null) => void;
   activeRoute: AppRoute;
@@ -123,6 +126,7 @@ interface SipondokDataContextValue {
     accessToken?: string | null;
     refreshToken?: string | null;
     profile: RawProfileRow | AuthUser;
+    hasPin?: boolean;
   }) => Promise<void>;
   logout: () => Promise<void>;
 
@@ -238,6 +242,7 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [authReady, setAuthReady] = useState(!isSupabaseConfigured);
+  const [waliHasPin, setWaliHasPin] = useState<boolean | null>(null);
   const [pendingAdminSetup, setPendingAdminSetup] =
     useState<PendingAdminProfileSetup | null>(null);
   const [activeRoute, setActiveRoute] = useState<AppRoute>('dashboard');
@@ -334,6 +339,18 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
               foto_profil_path: ensured.user.foto_profil ?? null,
               foto_profil: await resolveAvatarUrl(ensured.user.foto_profil),
             };
+            if (mappedWali.role === 'wali_santri') {
+              if (typeof ensured.hasPin === 'boolean') {
+                setWaliHasPin(ensured.hasPin);
+              } else {
+                const pinRes = await supabaseServerApi
+                  .getWaliPinStatus(session.access_token)
+                  .catch(() => ({ hasPin: false }));
+                setWaliHasPin(pinRes.hasPin);
+              }
+            } else {
+              setWaliHasPin(true);
+            }
             setUser((prev) => {
               if (setDefaultRouteIfUnauthed && !prev) {
                 setActiveRoute(
@@ -398,6 +415,18 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
           .catch(() => undefined);
       }
       const mapped = await mapProfileToAuthUser(raw);
+      if (mapped.role === 'wali_santri') {
+        const pinRes = await supabaseServerApi
+          .getWaliPinStatus(session.access_token)
+          .catch(() => null);
+        if (pinRes) {
+          setWaliHasPin(pinRes.hasPin);
+        } else {
+          setWaliHasPin((prev) => (prev === true ? true : false));
+        }
+      } else {
+        setWaliHasPin(true);
+      }
       setUser((prev) => {
         if (setDefaultRouteIfUnauthed && !prev) {
           setActiveRoute(
@@ -485,6 +514,7 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
         if (event === 'SIGNED_OUT' || !session?.user) {
           setUser(null);
           setAccessToken(null);
+          setWaliHasPin(null);
           setPendingAdminSetup(null);
           setPengumumanList([]);
           setSelectedWaliSantriId(null);
@@ -542,25 +572,35 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
     setRouteIntent(null);
   }, []);
 
+  const refreshWaliPinStatus = useCallback(async () => {
+    const token =
+      accessToken ||
+      (supabase ? (await supabase.auth.getSession()).data.session?.access_token : null);
+    if (!token) return false;
+    const res = await supabaseServerApi.getWaliPinStatus(token);
+    setWaliHasPin(res.hasPin);
+    return res.hasPin;
+  }, [accessToken]);
+
+  const markWaliPinConfigured = useCallback(() => {
+    setWaliHasPin(true);
+    setUser((prev) => (prev ? { ...prev, has_pin: true } : prev));
+  }, []);
+
   const hydrateSupabaseSession = useCallback(
     async ({
       accessToken: nextAccessToken,
       refreshToken,
       profile,
+      hasPin,
     }: {
       accessToken?: string | null;
       refreshToken?: string | null;
       profile: RawProfileRow | AuthUser;
+      hasPin?: boolean;
     }) => {
       if (nextAccessToken) {
         setAccessToken(nextAccessToken);
-      }
-
-      if (supabase && nextAccessToken && refreshToken) {
-        await supabase.auth.setSession({
-          access_token: nextAccessToken,
-          refresh_token: refreshToken,
-        });
       }
 
       const rawPath =
@@ -568,6 +608,15 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
           ? profile.foto_profil_path ?? profile.foto_profil ?? null
           : profile.foto_profil ?? null;
       const signedFoto = await resolveAvatarUrl(rawPath);
+
+      const resolvedHasPin =
+        profile.role === 'admin'
+          ? true
+          : typeof hasPin === 'boolean'
+            ? hasPin
+            : 'has_pin' in profile && typeof profile.has_pin === 'boolean'
+              ? profile.has_pin
+              : null;
 
       const resolvedUser: AuthUser = {
         id: profile.id,
@@ -579,9 +628,11 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
         jabatan: profile.jabatan ?? null,
         foto_profil_path: rawPath,
         foto_profil: signedFoto,
+        has_pin: resolvedHasPin ?? undefined,
         created_at: profile.created_at,
       };
 
+      setWaliHasPin(resolvedHasPin);
       setPendingAdminSetup(null);
       setUser(resolvedUser);
       setRouteIntent(null);
@@ -592,6 +643,21 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
       setActiveRoute(
         resolvedUser.role === 'admin' ? 'dashboard' : 'wali-dashboard'
       );
+
+      if (supabase && nextAccessToken && refreshToken) {
+        await supabase.auth.setSession({
+          access_token: nextAccessToken,
+          refresh_token: refreshToken,
+        });
+      }
+
+      if (resolvedUser.role === 'wali_santri' && resolvedHasPin === null && nextAccessToken) {
+        void supabaseServerApi
+          .getWaliPinStatus(nextAccessToken)
+          .then((r) => setWaliHasPin(r.hasPin))
+          .catch(() => setWaliHasPin(false));
+      }
+
       void loadPengumumanFromSupabase();
     },
     [loadPengumumanFromSupabase]
@@ -604,6 +670,7 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
     setPendingAdminSetup(null);
     setUser(null);
     setAccessToken(null);
+    setWaliHasPin(null);
     setPengumumanList([]);
     setRouteIntent(null);
     setSelectedWaliSantriId(null);
@@ -790,6 +857,9 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
       user,
       accessToken,
       authReady,
+      waliHasPin,
+      refreshWaliPinStatus,
+      markWaliPinConfigured,
       pendingAdminSetup,
       setPendingAdminSetup,
       activeRoute,
@@ -1733,6 +1803,9 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
     user,
     accessToken,
     authReady,
+    waliHasPin,
+    refreshWaliPinStatus,
+    markWaliPinConfigured,
     pendingAdminSetup,
     activeRoute,
     routeIntent,
