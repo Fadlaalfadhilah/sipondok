@@ -132,7 +132,8 @@ export const supabaseServerApi = {
       username: string;
       email?: string;
       no_wa?: string;
-      password: string;
+      password?: string;
+      pin?: string;
       role: DbUserRole;
       jabatan?: string;
       santri_id?: number;
@@ -204,10 +205,69 @@ export const supabaseServerApi = {
     }),
 
   getWaliPinStatus: (accessToken: string) =>
-    requestJson<{ role: string; hasPin: boolean }>('/wali/pin-status', {
+    requestJson<{
+      role: string;
+      hasPin: boolean;
+      linkedCount?: number;
+      hasNoWa?: boolean;
+    }>('/wali/pin-status', {
       headers: {
         Authorization: `Bearer ${accessToken}`,
       },
+    }),
+
+  completeWaliOnboarding: (
+    accessToken: string,
+    payload: {
+      nama_lengkap: string;
+      username: string;
+      no_wa: string;
+      email?: string;
+      santri_id?: number;
+      pin: string;
+      confirmPin: string;
+    }
+  ) =>
+    requestJson<{
+      ok: boolean;
+      hasPin: boolean;
+      user: AuthUser;
+      linkedSantri?: {
+        id: number;
+        nomor_induk: string;
+        nama_santri: string;
+        kelas: string;
+      } | null;
+    }>('/wali/complete-onboarding', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify(payload),
+    }),
+
+  registerWaliWithPin: (payload: {
+    nama_lengkap: string;
+    username: string;
+    email?: string;
+    no_wa: string;
+    santri_id: number;
+    pin: string;
+    confirmPin: string;
+  }) =>
+    requestJson<{
+      session: { access_token: string; refresh_token: string };
+      user: AuthUser;
+      hasPin: boolean;
+      linkedSantri?: {
+        id: number;
+        nomor_induk: string;
+        nama_santri: string;
+        kelas: string;
+      } | null;
+    }>('/wali/register-pin', {
+      method: 'POST',
+      body: JSON.stringify(payload),
     }),
 
   setWaliPin: (
@@ -233,22 +293,6 @@ export const supabaseServerApi = {
       user: AuthUser;
       hasPin: boolean;
     }>('/wali/login-pin', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
-
-  resetWaliPinWithPassword: (payload: {
-    identifier: string;
-    password: string;
-    pin: string;
-    confirmPin: string;
-  }) =>
-    requestJson<{
-      ok: boolean;
-      hasPin: boolean;
-      session: { access_token: string; refresh_token: string };
-      user: AuthUser;
-    }>('/wali/reset-pin-password', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),

@@ -29,6 +29,7 @@ import type {
 import {
   extractSortedKelasOptions,
   filterSantriByKelasAndQuery,
+  isValidSixDigitPin,
   isValidWhatsAppContact,
 } from '../../utils/sipondokLogic';
 
@@ -88,7 +89,7 @@ export function SantriPage() {
   const [waliNama, setWaliNama] = useState('');
   const [waliUsername, setWaliUsername] = useState('');
   const [waliWa, setWaliWa] = useState('');
-  const [waliPassword, setWaliPassword] = useState('');
+  const [waliPin, setWaliPin] = useState('');
   const [waliLinkSantriId, setWaliLinkSantriId] = useState('');
   const [savingUser, setSavingUser] = useState(false);
   const [userError, setUserError] = useState('');
@@ -277,6 +278,18 @@ export function SantriPage() {
   async function handleCreateWaliUser(e: FormEvent) {
     e.preventDefault();
     setUserError('');
+    if (!waliNama.trim() || !waliUsername.trim()) {
+      setUserError('Nama wali dan username wajib diisi.');
+      return;
+    }
+    const cleanPin = waliPin.replace(/\D/g, '').slice(0, 6);
+    if (cleanPin.length > 0 && !isValidSixDigitPin(cleanPin)) {
+      setUserError(
+        'PIN awal harus tepat 6 digit angka (atau kosongkan agar Wali membuat PIN sendiri saat masuk Google).'
+      );
+      return;
+    }
+
     setSavingUser(true);
 
     try {
@@ -284,7 +297,7 @@ export function SantriPage() {
         nama_lengkap: waliNama.trim(),
         username: waliUsername.trim(),
         no_wa: waliWa.trim() || undefined,
-        password: waliPassword,
+        pin: cleanPin || undefined,
         role: 'wali_santri',
         santri_id: waliLinkSantriId ? Number(waliLinkSantriId) : undefined,
       });
@@ -292,12 +305,12 @@ export function SantriPage() {
       showToast({
         variant: 'success',
         title: 'Akun Wali Santri Dibuat',
-        message: `Akun @${created.username} siap digunakan untuk login.`,
+        message: `Akun @${created.username} siap digunakan dengan PIN 6 angka / Google.`,
       });
       setWaliNama('');
       setWaliUsername('');
       setWaliWa('');
-      setWaliPassword('');
+      setWaliPin('');
       setWaliLinkSantriId('');
       await loadAll();
     } catch (err) {
@@ -1147,18 +1160,22 @@ export function SantriPage() {
                 </div>
                 <div>
                   <label
-                    htmlFor="u-pass"
+                    htmlFor="u-pin"
                     className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
                   >
-                    Password (min. 6 karakter)
+                    PIN Awal 6 Angka (Opsional)
                   </label>
                   <input
-                    id="u-pass"
-                    type="password"
-                    value={waliPassword}
-                    onChange={(e) => setWaliPassword(e.target.value)}
-                    placeholder="••••••"
-                    className="luxury-input px-3 py-2 text-xs"
+                    id="u-pin"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={waliPin}
+                    onChange={(e) =>
+                      setWaliPin(e.target.value.replace(/\D/g, '').slice(0, 6))
+                    }
+                    placeholder="123456 (kosongkan jika Google)"
+                    className="luxury-input px-3 py-2 text-xs font-bold tracking-[0.2em] tabular-nums"
                   />
                 </div>
               </div>

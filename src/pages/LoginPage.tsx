@@ -102,14 +102,14 @@ export function LoginPage() {
   const [diag, setDiag] = useState<ClientSupabaseDiagnostics | null>(null);
   const [loadingStatus, setLoadingStatus] = useState(true);
 
-  // Login form
+  // Login form (default ke PIN 6 angka untuk Wali Santri; Password khusus Staf Admin)
   const [loginMethod, setLoginMethod] = useState<'pin' | 'password'>(() => {
     try {
-      return window.localStorage.getItem('sipondok_login_method') === 'pin'
-        ? 'pin'
-        : 'password';
+      return window.localStorage.getItem('sipondok_login_method') === 'password'
+        ? 'password'
+        : 'pin';
     } catch {
-      return 'password';
+      return 'pin';
     }
   });
   const [identifier, setIdentifier] = useState('');
@@ -118,13 +118,8 @@ export function LoginPage() {
   const [pinInput, setPinInput] = useState('');
   const [showPinInput, setShowPinInput] = useState(false);
 
-  // Lupa PIN flow
+  // Lupa PIN flow (Via Akun Google atau Reset oleh Admin Pondok)
   const [forgotPinOpen, setForgotPinOpen] = useState(false);
-  const [forgotPinMethod, setForgotPinMethod] = useState<'google' | 'password'>(
-    'google'
-  );
-  const [resetIdentifier, setResetIdentifier] = useState('');
-  const [resetAccountPassword, setResetAccountPassword] = useState('');
   const [resetNewPin, setResetNewPin] = useState('');
   const [resetConfirmPin, setResetConfirmPin] = useState('');
   const [showResetPin, setShowResetPin] = useState(false);
@@ -135,13 +130,14 @@ export function LoginPage() {
     email: string | null;
   } | null>(null);
 
-  // Self-Registration Wali Santri form
+  // Self-Registration Wali Santri form (tanpa password — pakai Google atau PIN 6 angka)
   const [waliNama, setWaliNama] = useState('');
   const [waliUsername, setWaliUsername] = useState('');
   const [waliEmail, setWaliEmail] = useState('');
   const [waliWa, setWaliWa] = useState('');
-  const [waliPassword, setWaliPassword] = useState('');
-  const [showWaliPassword, setShowWaliPassword] = useState(false);
+  const [waliPin, setWaliPin] = useState('');
+  const [waliConfirmPin, setWaliConfirmPin] = useState('');
+  const [showWaliPin, setShowWaliPin] = useState(false);
   const [santriOptions, setSantriOptions] = useState<WaliSantriOption[]>([]);
   const [loadingSantriOptions, setLoadingSantriOptions] = useState(false);
   const [santriOptionsError, setSantriOptionsError] = useState('');
@@ -347,6 +343,13 @@ export function LoginPage() {
     setErrorMsg('');
     setInfoMsg('');
 
+    if (!verifiedGoogleReset) {
+      setErrorMsg(
+        'Silakan verifikasikan akun Google Anda terlebih dahulu untuk membuat PIN baru.'
+      );
+      return;
+    }
+
     const cleanPin = resetNewPin.replace(/\D/g, '').slice(0, 6);
     const cleanConfirm = resetConfirmPin.replace(/\D/g, '').slice(0, 6);
 
@@ -361,47 +364,10 @@ export function LoginPage() {
 
     setSubmitting(true);
     try {
-      if (verifiedGoogleReset) {
-        await supabaseServerApi.setWaliPin(verifiedGoogleReset.accessToken, {
-          pin: cleanPin,
-          confirmPin: cleanConfirm,
-          mode: 'reset_verified',
-        });
-
-        try {
-          window.localStorage.setItem('sipondok_login_method', 'pin');
-        } catch {
-          // Abaikan
-        }
-
-        await hydrateSupabaseSession({
-          accessToken: verifiedGoogleReset.accessToken,
-          refreshToken: verifiedGoogleReset.refreshToken,
-          profile: verifiedGoogleReset.profile,
-          hasPin: true,
-        });
-
-        showToast({
-          variant: 'success',
-          title: 'PIN Baru Aktif',
-          message: 'PIN login berhasil diperbarui melalui verifikasi Google.',
-        });
-        return;
-      }
-
-      const cleanId = resetIdentifier.trim();
-      if (!cleanId || !resetAccountPassword) {
-        setErrorMsg(
-          'Masukkan Email / Username / NIS Anak dan password akun Anda untuk verifikasi.'
-        );
-        return;
-      }
-
-      const res = await supabaseServerApi.resetWaliPinWithPassword({
-        identifier: cleanId,
-        password: resetAccountPassword,
+      await supabaseServerApi.setWaliPin(verifiedGoogleReset.accessToken, {
         pin: cleanPin,
         confirmPin: cleanConfirm,
+        mode: 'reset_verified',
       });
 
       try {
@@ -411,16 +377,16 @@ export function LoginPage() {
       }
 
       await hydrateSupabaseSession({
-        accessToken: res.session.access_token,
-        refreshToken: res.session.refresh_token,
-        profile: res.user,
+        accessToken: verifiedGoogleReset.accessToken,
+        refreshToken: verifiedGoogleReset.refreshToken,
+        profile: verifiedGoogleReset.profile,
         hasPin: true,
       });
 
       showToast({
         variant: 'success',
-        title: 'PIN Baru Tersimpan',
-        message: 'PIN baru aktif dan Anda langsung masuk ke portal Wali Santri.',
+        title: 'PIN Baru Aktif',
+        message: 'PIN login berhasil diperbarui melalui verifikasi Google.',
       });
     } catch (err) {
       setErrorMsg(
@@ -549,6 +515,13 @@ export function LoginPage() {
               'Lengkapi profil admin pertama untuk membuka Dashboard Admin.',
           });
           return;
+        }
+
+        if (!adminSetupNeeded && profile && profile.role === 'wali_santri') {
+          await supabase.auth.signOut().catch(() => undefined);
+          throw new Error(
+            'Akun Wali Santri tidak menggunakan password. Silakan masuk menggunakan PIN 6 Angka atau tombol Masuk dengan Google.'
+          );
         }
 
         const authMeta = (authData.user.user_metadata ?? {}) as Record<
@@ -813,47 +786,16 @@ export function LoginPage() {
     setErrorMsg('');
     setInfoMsg('');
 
-    if (!isSupabaseConfigured || !supabase) {
-      setErrorMsg(
-        supabaseConfigError ??
-          'Konfigurasi Supabase belum siap untuk pendaftaran akun.'
-      );
-      return;
-    }
-
     const cleanNama = waliNama.trim();
     const cleanUsername = waliUsername.trim().toLowerCase();
     const cleanEmail = waliEmail.trim().toLowerCase();
     const cleanWa = waliWa.trim();
+    const cleanPin = waliPin.replace(/\D/g, '').slice(0, 6);
+    const cleanConfirmPin = waliConfirmPin.replace(/\D/g, '').slice(0, 6);
 
-    if (cleanNama.length < 2) {
-      setErrorMsg('Nama lengkap wajib diisi (minimal 2 karakter).');
-      return;
-    }
-    if (!/^[a-z0-9._-]{3,50}$/.test(cleanUsername)) {
-      setErrorMsg(
-        'Username wajib 3-50 karakter (huruf kecil, angka, titik, garis bawah, atau tanda hubung).'
-      );
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setErrorMsg('Format alamat email tidak valid.');
-      return;
-    }
-    const waDigits = cleanWa.replace(/\D/g, '');
-    if (waDigits.length < 9 || waDigits.length > 16) {
-      setErrorMsg(
-        'Masukkan nomor WhatsApp aktif yang valid (contoh: 081234567890).'
-      );
-      return;
-    }
-    if (waliPassword.length < 6) {
-      setErrorMsg('Password minimal 6 karakter.');
-      return;
-    }
     if (!selectedRegKelas || !selectedSantriOption) {
       setErrorMsg(
-        'Silakan pilih kelas dan nama putra Anda (Nama - NIS) sesuai database pondok.'
+        'Silakan pilih kelas dan nama putra Anda (Nama - NIS) terlebih dahulu.'
       );
       return;
     }
@@ -863,99 +805,67 @@ export function LoginPage() {
       );
       return;
     }
+    if (cleanNama.length < 2) {
+      setErrorMsg('Nama lengkap wali wajib diisi (minimal 2 karakter).');
+      return;
+    }
+    if (!/^[a-z0-9._-]{3,50}$/.test(cleanUsername)) {
+      setErrorMsg(
+        'Username wajib 3-50 karakter (huruf kecil, angka, titik, garis bawah, atau tanda hubung).'
+      );
+      return;
+    }
+    const waDigits = cleanWa.replace(/\D/g, '');
+    if (waDigits.length < 9 || waDigits.length > 16) {
+      setErrorMsg(
+        'Masukkan nomor WhatsApp aktif yang valid (contoh: 081234567890).'
+      );
+      return;
+    }
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setErrorMsg('Format alamat email tidak valid.');
+      return;
+    }
+    if (!isValidSixDigitPin(cleanPin)) {
+      setErrorMsg('PIN Login wajib terdiri dari tepat 6 digit angka.');
+      return;
+    }
+    if (cleanPin !== cleanConfirmPin) {
+      setErrorMsg('Konfirmasi PIN 6 angka tidak cocok.');
+      return;
+    }
 
     setSubmitting(true);
     try {
-      const checkRes = await supabaseServerApi
-        .validateWaliUsername(cleanUsername)
-        .catch(() => ({ available: true as const }));
-      if (!checkRes.available) {
-        throw new Error(
-          checkRes.error ??
-            `Username "${cleanUsername}" sudah dipakai. Silakan gunakan username lain.`
-        );
+      const res = await supabaseServerApi.registerWaliWithPin({
+        nama_lengkap: cleanNama,
+        username: cleanUsername,
+        no_wa: cleanWa,
+        email: cleanEmail || undefined,
+        santri_id: selectedSantriOption.id,
+        pin: cleanPin,
+        confirmPin: cleanConfirmPin,
+      });
+
+      try {
+        window.localStorage.setItem('sipondok_login_method', 'pin');
+      } catch {
+        // Abaikan
       }
 
-      const { data: signUpData, error: signUpErr } =
-        await supabase.auth.signUp({
-          email: cleanEmail,
-          password: waliPassword,
-          options: {
-            data: {
-              nama_lengkap: cleanNama,
-              username: cleanUsername,
-              no_wa: cleanWa,
-              santri_id: selectedSantriOption.id,
-            },
-          },
-        });
+      await hydrateSupabaseSession({
+        accessToken: res.session.access_token,
+        refreshToken: res.session.refresh_token,
+        profile: res.user,
+        hasPin: true,
+      });
 
-      if (signUpErr) {
-        if (/already|registered|exists/i.test(signUpErr.message)) {
-          throw new Error(
-            `Email "${cleanEmail}" sudah terdaftar di Supabase Authentication. Silakan masuk melalui tab Login Akun.`
-          );
-        }
-        throw new Error(
-          signUpErr.message || 'Gagal mendaftarkan akun di Supabase Auth.'
-        );
-      }
-
-      if (!signUpData.user) {
-        throw new Error(
-          'Supabase Auth tidak mengembalikan data akun baru.'
-        );
-      }
-
-      if (
-        Array.isArray(signUpData.user.identities) &&
-        signUpData.user.identities.length === 0
-      ) {
-        throw new Error(
-          `Email "${cleanEmail}" sudah terdaftar sebelumnya. Silakan masuk melalui tab Login Akun.`
-        );
-      }
-
-      if (signUpData.session) {
-        const ensured = await supabaseServerApi.ensureWaliProfile(
-          signUpData.session.access_token,
-          {
-            nama_lengkap: cleanNama,
-            username: cleanUsername,
-            no_wa: cleanWa,
-            santri_id: selectedSantriOption.id,
-          }
-        );
-
-        await hydrateSupabaseSession({
-          accessToken: signUpData.session.access_token,
-          refreshToken: signUpData.session.refresh_token,
-          profile: ensured.user,
-        });
-
-        showToast({
-          variant: ensured.linkNotice ? 'info' : 'success',
-          title: ensured.linkedSantri
-            ? 'Akun Wali & Santri Terhubung'
-            : 'Akun Wali Santri Berhasil Dibuat',
-          message: ensured.linkedSantri
-            ? `Selamat datang! Akun Anda langsung terhubung ke ${ensured.linkedSantri.nama_santri} (${ensured.linkedSantri.nomor_induk}).`
-            : ensured.linkNotice ??
-              'Akun wali siap digunakan. Silakan periksa penautan santri di beranda.',
-        });
-        return;
-      }
-
-      setWaliPassword('');
-      setIdentifier(cleanEmail);
-      setAuthTab('login');
-      setInfoMsg(
-        `Akun Wali Santri untuk ${cleanEmail} berhasil dibuat dengan pilihan putra ${selectedSantriOption.nama_santri} - ${selectedSantriOption.nomor_induk}. Selesaikan verifikasi email dari Supabase, lalu masuk lewat form Login untuk langsung mengakses data putra Anda.`
-      );
       showToast({
-        variant: 'info',
-        title: 'Periksa Email Verifikasi',
-        message: `Tautan konfirmasi telah dikirim ke ${cleanEmail}.`,
+        variant: 'success',
+        title: 'Akun Wali & PIN Berhasil Dibuat',
+        message: res.linkedSantri
+          ? `Selamat datang! Akun Anda terhubung ke ${res.linkedSantri.nama_santri} (${res.linkedSantri.nomor_induk}). Gunakan PIN 6 angka untuk login berikutnya.`
+          : 'Selamat datang! Akun Wali Santri & PIN 6 angka berhasil dibuat.',
       });
     } catch (err) {
       setErrorMsg(
@@ -1022,7 +932,6 @@ export function LoginPage() {
           email: authUser.email ?? googleProfileHint?.email ?? null,
         });
         setForgotPinOpen(true);
-        setForgotPinMethod('google');
         setResetNewPin('');
         setResetConfirmPin('');
         setInfoMsg(
@@ -1105,7 +1014,7 @@ export function LoginPage() {
     setGoogleLoading(false);
     if (showCancelMessage) {
       setInfoMsg(
-        'Proses Google dibatalkan. Anda dapat mencoba lagi atau login dengan PIN / Password.'
+        'Proses Google dibatalkan. Anda dapat mencoba lagi atau login menggunakan PIN 6 Angka.'
       );
     }
   }
@@ -1307,24 +1216,22 @@ export function LoginPage() {
     }
 
     if (mode === 'register-wali') {
-      if (!selectedRegKelas || !selectedSantriOption) {
+      if (selectedSantriOption?.already_linked) {
         setErrorMsg(
-          'Silakan pilih kelas dan nama putra Anda (Nama - NIS) terlebih dahulu sebelum melanjutkan dengan Google.'
+          `Santri ${selectedSantriOption.nama_santri} - ${selectedSantriOption.nomor_induk} sudah terhubung ke akun wali lain. Silakan pilih anak lain.`
         );
         return;
       }
-      if (selectedSantriOption.already_linked) {
-        setErrorMsg(
-          `Santri ${selectedSantriOption.nama_santri} - ${selectedSantriOption.nomor_induk} sudah terhubung ke akun wali lain.`
-        );
-        return;
-      }
-      pendingGoogleWaliRef.current = {
-        santriId: selectedSantriOption.id,
-        noWa: waliWa.trim() || undefined,
-        namaSantri: selectedSantriOption.nama_santri,
-        nomorInduk: selectedSantriOption.nomor_induk,
-      };
+      pendingGoogleWaliRef.current = selectedSantriOption
+        ? {
+            santriId: selectedSantriOption.id,
+            noWa: waliWa.trim() || undefined,
+            namaSantri: selectedSantriOption.nama_santri,
+            nomorInduk: selectedSantriOption.nomor_induk,
+          }
+        : waliWa.trim()
+          ? { noWa: waliWa.trim() }
+          : null;
     } else {
       pendingGoogleWaliRef.current = null;
     }
@@ -1905,11 +1812,12 @@ export function LoginPage() {
                   <>
                     <div className="border-b border-border pb-4">
                       <h2 className="text-xl font-bold text-foreground">
-                        Daftar Wali Santri dengan Google
+                        Pendaftaran Wali Santri (Google / PIN)
                       </h2>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        Pilih data putra Anda, lalu daftar instan dengan akun
-                        Google tanpa perlu verifikasi link email.
+                        Masuk langsung dengan Google—setelah itu web akan
+                        memandu Anda memilih kelas &amp; nama putra, melengkapi
+                        data wali, dan membuat PIN 6 angka (tanpa password).
                       </p>
                     </div>
 
@@ -1924,132 +1832,6 @@ export function LoginPage() {
                         </div>
                       )}
 
-                      <div className="space-y-3 border border-border bg-background/70 p-3.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="text-[11px] font-bold uppercase tracking-wider text-[#C6A66B]">
-                            Pilih Data Putra Anda
-                          </p>
-                          {santriOptionsError && (
-                            <button
-                              type="button"
-                              onClick={() => void fetchWaliSantriOptions()}
-                              className="text-[11px] font-bold text-primary hover:underline"
-                            >
-                              Muat Ulang Daftar
-                            </button>
-                          )}
-                        </div>
-
-                        {santriOptionsError && (
-                          <p className="text-[11px] text-[#762F3B] dark:text-[#E89AA6]">
-                            {santriOptionsError}
-                          </p>
-                        )}
-
-                        <div>
-                          <Label
-                            htmlFor="reg-wali-kelas"
-                            className="mb-1.5 block"
-                          >
-                            1. Pilih Kelas Santri
-                          </Label>
-                          <select
-                            id="reg-wali-kelas"
-                            required
-                            disabled={loadingSantriOptions}
-                            value={selectedRegKelas}
-                            onChange={(e) => {
-                              setSelectedRegKelas(e.target.value);
-                              setSelectedRegSantriId('');
-                            }}
-                            className="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground transition-colors focus-visible:border-[#C6A66B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A66B]/40 disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            <option value="">
-                              {loadingSantriOptions
-                                ? 'Memuat daftar kelas dari database...'
-                                : kelasOptions.length === 0
-                                  ? 'Belum ada data santri aktif di database'
-                                  : '-- Pilih Kelas Terlebih Dahulu --'}
-                            </option>
-                            {kelasOptions.map((kelas) => (
-                              <option key={kelas} value={kelas}>
-                                {kelas}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-
-                        <div>
-                          <Label
-                            htmlFor="reg-wali-santri"
-                            className="mb-1.5 block"
-                          >
-                            2. Pilih Nama Anak (Nama - NIS)
-                          </Label>
-                          <select
-                            id="reg-wali-santri"
-                            required
-                            disabled={
-                              !selectedRegKelas || loadingSantriOptions
-                            }
-                            value={selectedRegSantriId}
-                            onChange={(e) =>
-                              setSelectedRegSantriId(e.target.value)
-                            }
-                            className="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground transition-colors focus-visible:border-[#C6A66B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A66B]/40 disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            <option value="">
-                              {!selectedRegKelas
-                                ? '-- Pilih Kelas Terlebih Dahulu --'
-                                : santriInSelectedKelas.length === 0
-                                  ? 'Tidak ada santri aktif di kelas ini'
-                                  : '-- Pilih Nama Anak --'}
-                            </option>
-                            {santriInSelectedKelas.map((s) => (
-                              <option
-                                key={s.id}
-                                value={String(s.id)}
-                                disabled={s.already_linked}
-                              >
-                                {s.nama_santri} - {s.nomor_induk}
-                                {s.already_linked
-                                  ? ' (Sudah Terhubung Wali)'
-                                  : ''}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
-
-                      <div>
-                        <Label htmlFor="reg-wali-wa-google" className="mb-1.5 block">
-                          Nomor WhatsApp Aktif (Opsional)
-                        </Label>
-                        <Input
-                          id="reg-wali-wa-google"
-                          type="tel"
-                          value={waliWa}
-                          onChange={(e) => setWaliWa(e.target.value)}
-                          placeholder="081234567890"
-                          className="tabular-nums"
-                        />
-                      </div>
-
-                      <p className="border border-border bg-background px-3.5 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
-                        Akun <strong>Google</strong> Anda akan langsung aktif
-                        sebagai <strong>Wali Santri</strong> tanpa verifikasi
-                        email dan terhubung ke{' '}
-                        {selectedSantriOption ? (
-                          <strong className="text-primary">
-                            {selectedSantriOption.nama_santri} -{' '}
-                            {selectedSantriOption.nomor_induk}
-                          </strong>
-                        ) : (
-                          'data santri yang Anda pilih di atas'
-                        )}
-                        .
-                      </p>
-
                       <div className="flex gap-2">
                         <Button
                           type="button"
@@ -2063,7 +1845,7 @@ export function LoginPage() {
                           <span>
                             {googleLoading
                               ? 'Menghubungkan Google...'
-                              : 'Daftar & Masuk dengan Google'}
+                              : 'Masuk / Daftar dengan Google'}
                           </span>
                         </Button>
                         {googleLoading && (
@@ -2080,6 +1862,14 @@ export function LoginPage() {
                           </Button>
                         )}
                       </div>
+
+                      <p className="border border-border bg-background px-3.5 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
+                        Setelah masuk dengan <strong>Google</strong>, Anda cukup
+                        memilih <strong>Kelas &amp; Nama Putra</strong>, mengisi
+                        WhatsApp aktif, lalu membuat{' '}
+                        <strong>PIN 6 angka</strong> seperti sistem perbankan.
+                        Akun wali tidak memakai password.
+                      </p>
 
                       {showGoogleSetupGuide && (
                         <div className="space-y-2 border border-[#C6A66B]/50 bg-background p-3.5 text-[11px] leading-relaxed text-muted-foreground">
@@ -2157,7 +1947,7 @@ export function LoginPage() {
                           className="flex w-full items-center justify-between text-xs font-semibold text-muted-foreground hover:text-primary"
                         >
                           <span>
-                            Atau daftar manual menggunakan email &amp; password
+                            Atau daftar tanpa Google (pakai PIN 6 angka)
                           </span>
                           {showManualEmailRegister ? (
                             <ChevronUp className="h-4 w-4" />
@@ -2171,6 +1961,103 @@ export function LoginPage() {
                             onSubmit={handleRegisterWali}
                             className="mt-4 space-y-3 border-t border-border/60 pt-4"
                           >
+                            <div className="space-y-3 border border-border bg-background/70 p-3.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <p className="text-[11px] font-bold uppercase tracking-wider text-[#C6A66B]">
+                                  Pilih Data Putra Anda
+                                </p>
+                                {santriOptionsError && (
+                                  <button
+                                    type="button"
+                                    onClick={() => void fetchWaliSantriOptions()}
+                                    className="text-[11px] font-bold text-primary hover:underline"
+                                  >
+                                    Muat Ulang Daftar
+                                  </button>
+                                )}
+                              </div>
+
+                              {santriOptionsError && (
+                                <p className="text-[11px] text-[#762F3B] dark:text-[#E89AA6]">
+                                  {santriOptionsError}
+                                </p>
+                              )}
+
+                              <div>
+                                <Label
+                                  htmlFor="reg-wali-kelas"
+                                  className="mb-1.5 block"
+                                >
+                                  1. Pilih Kelas Santri
+                                </Label>
+                                <select
+                                  id="reg-wali-kelas"
+                                  required
+                                  disabled={loadingSantriOptions}
+                                  value={selectedRegKelas}
+                                  onChange={(e) => {
+                                    setSelectedRegKelas(e.target.value);
+                                    setSelectedRegSantriId('');
+                                  }}
+                                  className="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground transition-colors focus-visible:border-[#C6A66B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A66B]/40 disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                  <option value="">
+                                    {loadingSantriOptions
+                                      ? 'Memuat daftar kelas dari database...'
+                                      : kelasOptions.length === 0
+                                        ? 'Belum ada data santri aktif di database'
+                                        : '-- Pilih Kelas Terlebih Dahulu --'}
+                                  </option>
+                                  {kelasOptions.map((kelas) => (
+                                    <option key={kelas} value={kelas}>
+                                      {kelas}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+
+                              <div>
+                                <Label
+                                  htmlFor="reg-wali-santri"
+                                  className="mb-1.5 block"
+                                >
+                                  2. Pilih Nama Anak (Nama - NIS)
+                                </Label>
+                                <select
+                                  id="reg-wali-santri"
+                                  required
+                                  disabled={
+                                    !selectedRegKelas || loadingSantriOptions
+                                  }
+                                  value={selectedRegSantriId}
+                                  onChange={(e) =>
+                                    setSelectedRegSantriId(e.target.value)
+                                  }
+                                  className="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground transition-colors focus-visible:border-[#C6A66B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A66B]/40 disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                  <option value="">
+                                    {!selectedRegKelas
+                                      ? '-- Pilih Kelas Terlebih Dahulu --'
+                                      : santriInSelectedKelas.length === 0
+                                        ? 'Tidak ada santri aktif di kelas ini'
+                                        : '-- Pilih Nama Anak --'}
+                                  </option>
+                                  {santriInSelectedKelas.map((s) => (
+                                    <option
+                                      key={s.id}
+                                      value={String(s.id)}
+                                      disabled={s.already_linked}
+                                    >
+                                      {s.nama_santri} - {s.nomor_induk}
+                                      {s.already_linked
+                                        ? ' (Sudah Terhubung Wali)'
+                                        : ''}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                            </div>
+
                             <div>
                               <Label
                                 htmlFor="reg-wali-nama"
@@ -2194,7 +2081,7 @@ export function LoginPage() {
                                   htmlFor="reg-wali-username"
                                   className="mb-1.5 block"
                                 >
-                                  Username
+                                  Username Login PIN
                                 </Label>
                                 <Input
                                   id="reg-wali-username"
@@ -2212,7 +2099,7 @@ export function LoginPage() {
                                   htmlFor="reg-wali-wa"
                                   className="mb-1.5 block"
                                 >
-                                  Nomor WhatsApp
+                                  Nomor WhatsApp Aktif
                                 </Label>
                                 <Input
                                   id="reg-wali-wa"
@@ -2231,55 +2118,76 @@ export function LoginPage() {
                                 htmlFor="reg-wali-email"
                                 className="mb-1.5 block"
                               >
-                                Alamat Email Aktif
+                                Alamat Email (Opsional)
                               </Label>
                               <Input
                                 id="reg-wali-email"
                                 type="email"
-                                required
                                 value={waliEmail}
                                 onChange={(e) => setWaliEmail(e.target.value)}
-                                placeholder="nama@email.com"
+                                placeholder="nama@email.com (opsional)"
                               />
                             </div>
 
-                            <div>
-                              <Label
-                                htmlFor="reg-wali-pass"
-                                className="mb-1.5 block"
-                              >
-                                Password (minimal 6 karakter)
-                              </Label>
-                              <div className="relative">
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                              <div>
+                                <div className="mb-1.5 flex items-center justify-between gap-1">
+                                  <Label htmlFor="reg-wali-pin">
+                                    PIN Login (6 Angka)
+                                  </Label>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setShowWaliPin((v) => !v)
+                                    }
+                                    className="text-[11px] font-semibold text-primary hover:underline"
+                                  >
+                                    {showWaliPin ? 'Tutup' : 'Lihat'}
+                                  </button>
+                                </div>
                                 <Input
-                                  id="reg-wali-pass"
-                                  type={showWaliPassword ? 'text' : 'password'}
+                                  id="reg-wali-pin"
+                                  type={showWaliPin ? 'text' : 'password'}
+                                  inputMode="numeric"
+                                  maxLength={6}
                                   required
-                                  value={waliPassword}
+                                  value={waliPin}
                                   onChange={(e) =>
-                                    setWaliPassword(e.target.value)
+                                    setWaliPin(
+                                      e.target.value
+                                        .replace(/\D/g, '')
+                                        .slice(0, 6)
+                                    )
                                   }
-                                  placeholder="Buat password akun Anda"
-                                  className="pr-10"
+                                  placeholder="••••••"
+                                  className="text-center font-bold tracking-[0.35em] tabular-nums"
                                 />
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setShowWaliPassword((v) => !v)
-                                  }
-                                  aria-label={
-                                    showWaliPassword
-                                      ? 'Sembunyikan password'
-                                      : 'Lihat password'
-                                  }
-                                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
+                              </div>
+
+                              <div>
+                                <Label
+                                  htmlFor="reg-wali-pin-confirm"
+                                  className="mb-1.5 block"
                                 >
-                                  {showWaliPassword ? (
-                                    <EyeOff className="h-4 w-4" />
-                                  ) : (
-                                    <Eye className="h-4 w-4" />
-                                  )}
-                                </button>
+                                  Konfirmasi PIN
+                                </Label>
+                                <Input
+                                  id="reg-wali-pin-confirm"
+                                  type={showWaliPin ? 'text' : 'password'}
+                                  inputMode="numeric"
+                                  maxLength={6}
+                                  required
+                                  value={waliConfirmPin}
+                                  onChange={(e) =>
+                                    setWaliConfirmPin(
+                                      e.target.value
+                                        .replace(/\D/g, '')
+                                        .slice(0, 6)
+                                    )
+                                  }
+                                  placeholder="••••••"
+                                  className="text-center font-bold tracking-[0.35em] tabular-nums"
+                                />
                               </div>
                             </div>
 
@@ -2294,7 +2202,7 @@ export function LoginPage() {
                               <span>
                                 {submitting
                                   ? 'Mendaftarkan Akun...'
-                                  : 'Daftar Manual dengan Email'}
+                                  : 'Daftar dengan PIN 6 Angka'}
                               </span>
                             </Button>
                           </form>
@@ -2417,8 +2325,8 @@ export function LoginPage() {
                         Login Akun SIPONDOK
                       </h2>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        Masuk cepat menggunakan akun Google (tanpa verifikasi
-                        email) atau akun username/password SIPONDOK Anda.
+                        Wali Santri masuk dengan Google atau PIN 6 angka (tanpa
+                        password). Staf Admin masuk dengan Password atau Google.
                       </p>
                     </div>
 
@@ -2556,7 +2464,7 @@ export function LoginPage() {
                           <div className="relative flex items-center py-1">
                             <div className="flex-grow border-t border-border" />
                             <span className="mx-3 shrink-0 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-                              atau masuk dengan PIN / Password
+                              atau masuk dengan PIN Wali / Password Admin
                             </span>
                             <div className="flex-grow border-t border-border" />
                           </div>
@@ -2572,7 +2480,7 @@ export function LoginPage() {
                               }`}
                             >
                               <KeyRound className="h-3.5 w-3.5" />
-                              <span>PIN Wali (6 Angka)</span>
+                              <span>Wali Santri (PIN)</span>
                             </button>
                             <button
                               type="button"
@@ -2584,7 +2492,7 @@ export function LoginPage() {
                               }`}
                             >
                               <Lock className="h-3.5 w-3.5" />
-                              <span>Password (Admin/Wali)</span>
+                              <span>Admin (Password)</span>
                             </button>
                           </div>
                         </div>
@@ -2615,40 +2523,7 @@ export function LoginPage() {
                             </button>
                           </div>
 
-                          {!verifiedGoogleReset && (
-                            <div className="grid grid-cols-2 gap-1 rounded-lg border border-border bg-card p-1">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setForgotPinMethod('google');
-                                  setErrorMsg('');
-                                }}
-                                className={`rounded-md px-2 py-1.5 text-[11px] font-bold transition-colors ${
-                                  forgotPinMethod === 'google'
-                                    ? 'bg-[#123D32] text-[#FFFDF8] dark:bg-[#194B3C] dark:text-[#C6A66B]'
-                                    : 'text-muted-foreground hover:text-foreground'
-                                }`}
-                              >
-                                Via Akun Google
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setForgotPinMethod('password');
-                                  setErrorMsg('');
-                                }}
-                                className={`rounded-md px-2 py-1.5 text-[11px] font-bold transition-colors ${
-                                  forgotPinMethod === 'password'
-                                    ? 'bg-[#123D32] text-[#FFFDF8] dark:bg-[#194B3C] dark:text-[#C6A66B]'
-                                    : 'text-muted-foreground hover:text-foreground'
-                                }`}
-                              >
-                                Via Password Akun
-                              </button>
-                            </div>
-                          )}
-
-                          {forgotPinMethod === 'google' && !verifiedGoogleReset ? (
+                          {!verifiedGoogleReset ? (
                             <div className="space-y-3">
                               <p className="text-xs leading-relaxed text-muted-foreground">
                                 Verifikasikan akun Google yang Anda gunakan saat mendaftar untuk langsung mengatur PIN baru 6 angka.
@@ -2689,45 +2564,6 @@ export function LoginPage() {
                               onSubmit={handleSubmitResetPin}
                               className="space-y-3"
                             >
-                              {!verifiedGoogleReset && (
-                                <>
-                                  <div>
-                                    <Label
-                                      htmlFor="reset-pin-id"
-                                      className="mb-1 block text-xs"
-                                    >
-                                      Email, Username, atau NIS Anak
-                                    </Label>
-                                    <Input
-                                      id="reset-pin-id"
-                                      type="text"
-                                      value={resetIdentifier}
-                                      onChange={(e) =>
-                                        setResetIdentifier(e.target.value)
-                                      }
-                                      placeholder="Email / @username / 2026001"
-                                    />
-                                  </div>
-                                  <div>
-                                    <Label
-                                      htmlFor="reset-pin-pass"
-                                      className="mb-1 block text-xs"
-                                    >
-                                      Password Akun SIPONDOK
-                                    </Label>
-                                    <Input
-                                      id="reset-pin-pass"
-                                      type="password"
-                                      value={resetAccountPassword}
-                                      onChange={(e) =>
-                                        setResetAccountPassword(e.target.value)
-                                      }
-                                      placeholder="Masukkan password akun"
-                                    />
-                                  </div>
-                                </>
-                              )}
-
                               <div>
                                 <div className="mb-1 flex items-center justify-between">
                                   <Label
@@ -2805,7 +2641,7 @@ export function LoginPage() {
                           )}
 
                           <p className="border-t border-border pt-2.5 text-[11px] leading-relaxed text-muted-foreground">
-                            Lupa akun Google maupun password? Hubungi Staf Admin Pondok agar menekan tombol{' '}
+                            Tidak bisa mengakses akun Google atau daftar tanpa Google? Hubungi Staf Admin Pondok agar menekan tombol{' '}
                             <strong>Reset PIN</strong> pada akun Anda.
                           </p>
                         </div>
@@ -2837,7 +2673,6 @@ export function LoginPage() {
                                 onClick={() => {
                                   setForgotPinOpen(true);
                                   setVerifiedGoogleReset(null);
-                                  setResetIdentifier(identifier);
                                   setErrorMsg('');
                                   setInfoMsg('');
                                 }}
@@ -2881,7 +2716,7 @@ export function LoginPage() {
                               </button>
                             </div>
                             <p className="mt-1 text-[11px] text-muted-foreground">
-                              Wali yang baru pertama kali masuk? Gunakan tombol Google di atas terlebih dahulu untuk membuat PIN.
+                              Baru pertama kali masuk? Klik tombol <strong>Masuk dengan Google</strong> di atas lalu pilih kelas, nama anak, dan buat PIN Anda.
                             </p>
                           </div>
 
@@ -2907,7 +2742,7 @@ export function LoginPage() {
                               }}
                               className="font-bold text-[#762F3B] hover:underline dark:text-[#C6A66B]"
                             >
-                              Daftar dengan Google &amp; Pilih Anak
+                              Daftar dengan Google / PIN 6 Angka
                             </button>
                           </p>
                         </form>
@@ -2918,7 +2753,7 @@ export function LoginPage() {
                               htmlFor="login-username"
                               className="mb-1.5 block"
                             >
-                              Email atau Username
+                              Email atau Username Staf Admin
                             </Label>
                             <Input
                               id="login-username"
@@ -2930,31 +2765,19 @@ export function LoginPage() {
                           </div>
 
                           <div>
-                            <div className="mb-1.5 flex items-center justify-between gap-2">
-                              <Label htmlFor="login-password">Password</Label>
-                              {supabaseReady && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setForgotPinOpen(true);
-                                    setVerifiedGoogleReset(null);
-                                    setResetIdentifier(identifier);
-                                    setErrorMsg('');
-                                    setInfoMsg('');
-                                  }}
-                                  className="text-xs font-bold text-[#762F3B] hover:underline dark:text-[#C6A66B]"
-                                >
-                                  Lupa PIN Wali?
-                                </button>
-                              )}
-                            </div>
+                            <Label
+                              htmlFor="login-password"
+                              className="mb-1.5 block"
+                            >
+                              Password Staf Admin
+                            </Label>
                             <div className="relative">
                               <Input
                                 id="login-password"
                                 type={showPassword ? 'text' : 'password'}
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
-                                placeholder="Masukkan password"
+                                placeholder="Masukkan password staf admin"
                                 className="pr-10"
                               />
                               <button
@@ -2974,6 +2797,9 @@ export function LoginPage() {
                                 )}
                               </button>
                             </div>
+                            <p className="mt-1 text-[11px] text-muted-foreground">
+                              Login password hanya untuk Staf Admin Pondok. Wali Santri silakan pilih tab <strong>Wali Santri (PIN)</strong> atau Google.
+                            </p>
                           </div>
 
                           <Button
@@ -2986,7 +2812,7 @@ export function LoginPage() {
                           >
                             {submitting
                               ? 'Memeriksa Akun...'
-                              : 'Masuk dengan Username / Password'}
+                              : 'Masuk sebagai Staf Admin'}
                           </Button>
 
                           {supabaseReady && (
@@ -3001,7 +2827,7 @@ export function LoginPage() {
                                 }}
                                 className="font-bold text-[#762F3B] hover:underline dark:text-[#C6A66B]"
                               >
-                                Daftar dengan Google &amp; Pilih Anak
+                                Daftar dengan Google / PIN 6 Angka
                               </button>
                             </p>
                           )}

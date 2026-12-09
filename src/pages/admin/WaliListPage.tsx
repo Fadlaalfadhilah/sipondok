@@ -29,6 +29,7 @@ import type {
 import {
   extractSortedKelasOptions,
   formatTanggalIndonesia,
+  isValidSixDigitPin,
   isValidWhatsAppContact,
 } from '../../utils/sipondokLogic';
 
@@ -64,7 +65,7 @@ export function WaliListPage() {
   const [namaLengkap, setNamaLengkap] = useState('');
   const [username, setUsername] = useState('');
   const [noWa, setNoWa] = useState('');
-  const [password, setPassword] = useState('');
+  const [pin, setPin] = useState('');
   const [santriId, setSantriId] = useState('');
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
@@ -239,9 +240,14 @@ export function WaliListPage() {
   async function handleCreate(e: FormEvent) {
     e.preventDefault();
     setFormError('');
-    if (!namaLengkap.trim() || !username.trim() || password.length < 6) {
+    if (!namaLengkap.trim() || !username.trim()) {
+      setFormError('Nama lengkap dan username wajib diisi.');
+      return;
+    }
+    const cleanPin = pin.replace(/\D/g, '').slice(0, 6);
+    if (cleanPin.length > 0 && !isValidSixDigitPin(cleanPin)) {
       setFormError(
-        'Nama lengkap, username, dan password minimal 6 karakter wajib diisi.'
+        'PIN awal harus tepat 6 digit angka (atau kosongkan agar Wali membuat PIN sendiri saat pertama login Google).'
       );
       return;
     }
@@ -252,20 +258,20 @@ export function WaliListPage() {
         nama_lengkap: namaLengkap.trim(),
         username: username.trim(),
         no_wa: noWa.trim() || undefined,
-        password,
+        pin: cleanPin || undefined,
         role: 'wali_santri',
         santri_id: santriId ? Number(santriId) : undefined,
       });
       setNamaLengkap('');
       setUsername('');
       setNoWa('');
-      setPassword('');
+      setPin('');
       setSantriId('');
       setModalOpen(false);
       showToast({
         variant: 'success',
         title: 'Akun Wali Santri Dibuat',
-        message: `Akun @${created.username} siap digunakan.`,
+        message: `Akun @${created.username} siap digunakan dengan PIN 6 angka / Google.`,
       });
       await loadAll();
     } catch (err) {
@@ -855,19 +861,26 @@ export function WaliListPage() {
 
           <div>
             <label
-              htmlFor="wl-pass"
+              htmlFor="wl-pin"
               className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
             >
-              Password (min. 6 karakter)
+              PIN Login Awal 6 Angka (Opsional)
             </label>
             <input
-              id="wl-pass"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••"
-              className="luxury-input px-3.5 py-2 text-sm"
+              id="wl-pin"
+              type="text"
+              inputMode="numeric"
+              maxLength={6}
+              value={pin}
+              onChange={(e) =>
+                setPin(e.target.value.replace(/\D/g, '').slice(0, 6))
+              }
+              placeholder="Contoh: 123456 (kosongkan jika buat sendiri)"
+              className="luxury-input px-3.5 py-2 text-sm font-bold tracking-[0.22em] tabular-nums"
             />
+            <p className="mt-1 text-[11px] text-[#5A5C52] dark:text-[#C9C2B0]">
+              Wali santri masuk menggunakan Google atau PIN 6 angka tanpa password.
+            </p>
           </div>
 
           <div>

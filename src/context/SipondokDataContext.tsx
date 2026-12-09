@@ -103,6 +103,7 @@ interface SipondokDataContextValue {
   waliHasPin: boolean | null;
   refreshWaliPinStatus: () => Promise<boolean>;
   markWaliPinConfigured: () => void;
+  markWaliOnboardingComplete: (updatedUser: AuthUser) => void;
   pendingAdminSetup: PendingAdminProfileSetup | null;
   setPendingAdminSetup: (value: PendingAdminProfileSetup | null) => void;
   activeRoute: AppRoute;
@@ -181,7 +182,8 @@ interface SipondokDataContextValue {
     username: string;
     email?: string;
     no_wa?: string;
-    password: string;
+    password?: string;
+    pin?: string;
     role: DbUserRole;
     jabatan?: string;
     santri_id?: number;
@@ -587,6 +589,15 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
     setUser((prev) => (prev ? { ...prev, has_pin: true } : prev));
   }, []);
 
+  const markWaliOnboardingComplete = useCallback((updatedUser: AuthUser) => {
+    setWaliHasPin(true);
+    setUser((prev) => ({
+      ...(prev ?? updatedUser),
+      ...updatedUser,
+      has_pin: true,
+    }));
+  }, []);
+
   const hydrateSupabaseSession = useCallback(
     async ({
       accessToken: nextAccessToken,
@@ -860,6 +871,7 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
       waliHasPin,
       refreshWaliPinStatus,
       markWaliPinConfigured,
+      markWaliOnboardingComplete,
       pendingAdminSetup,
       setPendingAdminSetup,
       activeRoute,

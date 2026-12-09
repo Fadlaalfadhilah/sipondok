@@ -756,7 +756,9 @@ export function UserProfileView() {
                   Pengaturan Akun &amp; Preferensi
                 </h3>
                 <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
-                  Kelola tampilan antarmuka, kata sandi Supabase Auth, dan hak akses Anda.
+                  {isAdmin
+                    ? 'Kelola tampilan antarmuka, kata sandi Supabase Auth, dan hak akses Anda.'
+                    : 'Kelola tampilan antarmuka, PIN login 6 angka, dan hak akses akun Wali Santri.'}
                 </p>
               </div>
 
@@ -796,112 +798,114 @@ export function UserProfileView() {
                 </button>
               </div>
 
-              {/* Form Keamanan Kata Sandi */}
-              <form
-                onSubmit={handlePasswordSubmit}
-                className="luxury-surface-soft space-y-4 rounded-xl p-4 sm:p-5"
-              >
-                <div className="flex items-start gap-2.5">
-                  <KeyRound
-                    className="mt-0.5 h-4 w-4 shrink-0 text-[#C6A66B]"
-                    aria-hidden="true"
-                  />
-                  <div>
-                    <h4 className="text-sm font-bold text-[#123D32] dark:text-[#F8F5ED]">
-                      Perbarui Kata Sandi
-                    </h4>
-                    <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
-                      Kata sandi diperbarui langsung melalui layanan Supabase Auth.
-                    </p>
-                  </div>
-                </div>
-
-                {passwordError && (
-                  <div
-                    role="alert"
-                    className="flex items-start gap-2 rounded-xl border border-[#762F3B]/40 bg-[#762F3B]/10 px-3 py-2 text-xs text-[#762F3B] dark:border-[#A14A58]/50 dark:bg-[#762F3B]/25 dark:text-[#F8F5ED]"
-                  >
-                    <AlertCircle
-                      className="mt-0.5 h-4 w-4 shrink-0"
+              {/* Form Keamanan Kata Sandi (Khusus Staf Admin) */}
+              {isAdmin && (
+                <form
+                  onSubmit={handlePasswordSubmit}
+                  className="luxury-surface-soft space-y-4 rounded-xl p-4 sm:p-5"
+                >
+                  <div className="flex items-start gap-2.5">
+                    <KeyRound
+                      className="mt-0.5 h-4 w-4 shrink-0 text-[#C6A66B]"
                       aria-hidden="true"
                     />
-                    <span>{passwordError}</span>
+                    <div>
+                      <h4 className="text-sm font-bold text-[#123D32] dark:text-[#F8F5ED]">
+                        Perbarui Kata Sandi
+                      </h4>
+                      <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+                        Kata sandi diperbarui langsung melalui layanan Supabase Auth.
+                      </p>
+                    </div>
                   </div>
-                )}
 
-                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
-                  <div>
-                    <label
-                      htmlFor="pw-current"
-                      className="mb-1 block text-xs font-bold text-[#252822] dark:text-[#F8F5ED]"
+                  {passwordError && (
+                    <div
+                      role="alert"
+                      className="flex items-start gap-2 rounded-xl border border-[#762F3B]/40 bg-[#762F3B]/10 px-3 py-2 text-xs text-[#762F3B] dark:border-[#A14A58]/50 dark:bg-[#762F3B]/25 dark:text-[#F8F5ED]"
                     >
-                      Sandi Saat Ini
-                    </label>
-                    <input
-                      id="pw-current"
-                      type="password"
-                      value={currentPassword}
-                      onChange={(e) => setCurrentPassword(e.target.value)}
-                      placeholder="••••••••"
-                      className="luxury-input px-3 py-2 text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="pw-new"
-                      className="mb-1 block text-xs font-bold text-[#252822] dark:text-[#F8F5ED]"
-                    >
-                      Sandi Baru
-                    </label>
-                    <input
-                      id="pw-new"
-                      type="password"
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="Min. 6 karakter"
-                      className="luxury-input px-3 py-2 text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="pw-confirm"
-                      className="mb-1 block text-xs font-bold text-[#252822] dark:text-[#F8F5ED]"
-                    >
-                      Konfirmasi Sandi Baru
-                    </label>
-                    <input
-                      id="pw-confirm"
-                      type="password"
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      placeholder="Ulangi sandi baru"
-                      className="luxury-input px-3 py-2 text-xs"
-                    />
-                  </div>
-                </div>
+                      <AlertCircle
+                        className="mt-0.5 h-4 w-4 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>{passwordError}</span>
+                    </div>
+                  )}
 
-                <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCurrentPassword('');
-                      setNewPassword('');
-                      setConfirmPassword('');
-                      setPasswordError('');
-                    }}
-                    className="luxury-btn-outline rounded-xl px-3.5 py-2 text-xs font-bold"
-                  >
-                    Batal
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={savingPassword}
-                    className="luxury-btn-emerald rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-60"
-                  >
-                    {savingPassword ? 'Menyimpan...' : 'Perbarui Kata Sandi'}
-                  </button>
-                </div>
-              </form>
+                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+                    <div>
+                      <label
+                        htmlFor="pw-current"
+                        className="mb-1 block text-xs font-bold text-[#252822] dark:text-[#F8F5ED]"
+                      >
+                        Sandi Saat Ini
+                      </label>
+                      <input
+                        id="pw-current"
+                        type="password"
+                        value={currentPassword}
+                        onChange={(e) => setCurrentPassword(e.target.value)}
+                        placeholder="••••••••"
+                        className="luxury-input px-3 py-2 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="pw-new"
+                        className="mb-1 block text-xs font-bold text-[#252822] dark:text-[#F8F5ED]"
+                      >
+                        Sandi Baru
+                      </label>
+                      <input
+                        id="pw-new"
+                        type="password"
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        placeholder="Min. 6 karakter"
+                        className="luxury-input px-3 py-2 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="pw-confirm"
+                        className="mb-1 block text-xs font-bold text-[#252822] dark:text-[#F8F5ED]"
+                      >
+                        Konfirmasi Sandi Baru
+                      </label>
+                      <input
+                        id="pw-confirm"
+                        type="password"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        placeholder="Ulangi sandi baru"
+                        className="luxury-input px-3 py-2 text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCurrentPassword('');
+                        setNewPassword('');
+                        setConfirmPassword('');
+                        setPasswordError('');
+                      }}
+                      className="luxury-btn-outline rounded-xl px-3.5 py-2 text-xs font-bold"
+                    >
+                      Batal
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={savingPassword}
+                      className="luxury-btn-emerald rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-60"
+                    >
+                      {savingPassword ? 'Menyimpan...' : 'Perbarui Kata Sandi'}
+                    </button>
+                  </div>
+                </form>
+              )}
 
               {!isAdmin && (
                 <form

@@ -700,26 +700,12 @@ export function createSupabaseAdminRouter(): Router {
       return;
     }
 
-    if (
-      adminClient &&
-      profile.role === 'wali_santri' &&
-      authData.user.user_metadata?.santri_id
-    ) {
-      await autoLinkSantriForWali(
-        adminClient,
-        authData.user.id,
-        authData.user.user_metadata.santri_id
-      ).catch(() => undefined);
-    }
-
-    let hasPin = false;
-    if (adminClient && profile.role === 'wali_santri') {
-      const { data: userLookup } = await adminClient.auth.admin.getUserById(
-        authData.user.id
-      );
-      hasPin = extractWaliPinMeta(
-        (userLookup?.user?.app_metadata ?? {}) as Record<string, unknown>
-      ).hasPin;
+    if (profile.role === 'wali_santri') {
+      res.status(403).json({
+        error:
+          'Akun Wali Santri tidak menggunakan password. Silakan masuk menggunakan PIN 6 Angka atau tombol Masuk dengan Google.',
+      });
+      return;
     }
 
     res.json({
@@ -727,11 +713,8 @@ export function createSupabaseAdminRouter(): Router {
         access_token: authData.session.access_token,
         refresh_token: authData.session.refresh_token,
       },
-      user: {
-        ...profile,
-        has_pin: profile.role === 'wali_santri' ? hasPin : undefined,
-      },
-      hasPin,
+      user: profile,
+      hasPin: true,
       needsProfileCompletion: false,
     });
   });
@@ -1166,7 +1149,8 @@ export function createSupabaseAdminRouter(): Router {
     const username = String(req.body?.username ?? '').trim().toLowerCase();
     const emailInput = String(req.body?.email ?? '').trim().toLowerCase();
     const noWa = req.body?.no_wa ? String(req.body.no_wa).trim() : null;
-    const password = String(req.body?.password ?? '');
+    const passwordInput = String(req.body?.password ?? '');
+    const initialPin = String(req.body?.pin ?? '').trim();
     const role = req.body?.role === 'admin' ? 'admin' : 'wali_santri';
     const jabatan = req.body?.jabatan
       ? String(req.body.jabatan).trim()
@@ -1195,8 +1179,16 @@ export function createSupabaseAdminRouter(): Router {
       res.status(400).json({ error: 'Format email tidak valid.' });
       return;
     }
-    if (password.length < 6) {
-      res.status(400).json({ error: 'Password minimal 6 karakter.' });
+    if (role === 'admin' && passwordInput.length < 6) {
+      res.status(400).json({
+        error: 'Password staf admin minimal 6 karakter.',
+      });
+      return;
+    }
+    if (role === 'wali_santri' && initialPin && !isValidSixDigitPin(initialPin)) {
+      res.status(400).json({
+        error: 'PIN awal wali santri harus berupa tepat 6 digit angka.',
+      });
       return;
     }
 
@@ -1214,17 +1206,29 @@ export function createSupabaseAdminRouter(): Router {
     }
 
     const finalEmail = emailInput || buildSyntheticSipondokEmail(username);
+    // Wali santri menggunakan PIN 6 angka (tanpa password); kredensial internal Supabase Auth dibuat acak di server.
+    const authInternalSecret =
+      role === 'admin' ? passwordInput : crypto.randomBytes(32).toString('hex');
 
     const { data: createdAuth, error: createErr } =
       await adminClient.auth.admin.createUser({
         email: finalEmail,
-        password,
+        password: authInternalSecret,
         email_confirm: true,
         user_metadata: {
           nama_lengkap: namaLengkap,
           username,
           no_wa: noWa,
         },
+        app_metadata:
+          role === 'wali_santri' && initialPin
+            ? {
+                wali_pin_hash: hashWaliPin(initialPin),
+                wali_pin_set_at: new Date().toISOString(),
+                wali_pin_failed_attempts: 0,
+                wali_pin_locked_until: null,
+              }
+            : undefined,
       });
 
     if (createErr || !createdAuth.user) {
@@ -1266,7 +1270,12 @@ export function createSupabaseAdminRouter(): Router {
         .eq('id', santriId);
     }
 
-    res.status(201).json({ user: newProfile });
+    res.status(201).json({
+      user: {
+        ...newProfile,
+        has_pin: role === 'wali_santri' ? Boolean(initialPin) : undefined,
+      },
+    });
   });
 
   // Daftar pilihan kelas & santri aktif dari database untuk dropdown pendaftaran Wali Santri
@@ -2091,14 +2100,18 @@ export function createSupabaseAdminRouter(): Router {
       return;
     }
 
-    const [{ data: profile }, { data: authRes, error: authErr }] =
+    const [{ data: profile }, { data: authRes, error: authErr }, { count: linkedCount }] =
       await Promise.all([
         adminClient
           .from('profiles')
-          .select('role')
+          .select('role, no_wa')
           .eq('id', tokenCheck.user.id)
           .maybeSingle(),
         adminClient.auth.admin.getUserById(tokenCheck.user.id),
+        adminClient
+          .from('santri')
+          .select('id', { head: true, count: 'exact' })
+          .eq('wali_user_id', tokenCheck.user.id),
       ]);
 
     if (authErr || !authRes?.user) {
@@ -2114,6 +2127,461 @@ export function createSupabaseAdminRouter(): Router {
     res.json({
       role,
       hasPin: role === 'wali_santri' ? meta.hasPin : true,
+      linkedCount: linkedCount ?? 0,
+      hasNoWa: Boolean(profile?.no_wa && String(profile.no_wa).trim()),
+    });
+  });
+
+  // Lengkapi onboarding Wali Santri setelah login Google pertama kali:
+  // isi data pribadi wali + pilih anak berdasarkan kelas + buat PIN 6 angka
+  router.post('/wali/complete-onboarding', async (req: Request, res: Response) => {
+    const token = extractBearerToken(req);
+    if (!token) {
+      res.status(401).json({ error: 'Token autentikasi diperlukan.' });
+      return;
+    }
+
+    const env = getServerSupabaseEnv();
+    const adminClient = createServerAdminClient();
+    const anonClient = createServerAnonClient();
+    if (!adminClient || !anonClient || !env.serviceRoleMeta.validForServerBypass) {
+      res.status(503).json({
+        error: 'Layanan aktivasi akun Wali membutuhkan konfigurasi Supabase server yang aktif.',
+      });
+      return;
+    }
+
+    const tokenCheck = await verifySupabaseAccessToken(token, anonClient, env);
+    if (!tokenCheck.ok) {
+      res.status(tokenCheck.status).json({ error: tokenCheck.error });
+      return;
+    }
+
+    const [{ data: profile }, { data: authRes, error: authErr }, { count: existingLinkedCount }] =
+      await Promise.all([
+        adminClient
+          .from('profiles')
+          .select('*')
+          .eq('id', tokenCheck.user.id)
+          .maybeSingle(),
+        adminClient.auth.admin.getUserById(tokenCheck.user.id),
+        adminClient
+          .from('santri')
+          .select('id', { head: true, count: 'exact' })
+          .eq('wali_user_id', tokenCheck.user.id),
+      ]);
+
+    if (authErr || !authRes?.user || !profile) {
+      res.status(404).json({ error: 'Profil Wali Santri belum ditemukan.' });
+      return;
+    }
+    if (profile.role !== 'wali_santri') {
+      res.status(403).json({
+        error: 'Proses aktivasi anak & PIN hanya berlaku untuk akun Wali Santri.',
+      });
+      return;
+    }
+
+    const namaLengkap = String(req.body?.nama_lengkap ?? '').trim();
+    const usernameInput = String(req.body?.username ?? profile.username ?? '')
+      .trim()
+      .toLowerCase();
+    const noWa = String(req.body?.no_wa ?? '').trim();
+    const emailInput = req.body?.email
+      ? String(req.body.email).trim().toLowerCase()
+      : null;
+    const rawSantriId = req.body?.santri_id;
+    const santriId =
+      rawSantriId !== undefined && rawSantriId !== null && rawSantriId !== ''
+        ? Number(rawSantriId)
+        : null;
+    const pin = String(req.body?.pin ?? '').trim();
+    const confirmPin = String(req.body?.confirmPin ?? pin).trim();
+
+    if (namaLengkap.length < 2) {
+      res.status(400).json({ error: 'Nama lengkap wali wajib diisi (minimal 2 karakter).' });
+      return;
+    }
+    if (!/^[a-z0-9._-]{3,50}$/.test(usernameInput)) {
+      res.status(400).json({
+        error:
+          'Username wajib 3-50 karakter (huruf kecil, angka, titik, garis bawah, atau tanda hubung).',
+      });
+      return;
+    }
+    const waDigits = noWa.replace(/\D/g, '');
+    if (waDigits.length < 9 || waDigits.length > 16) {
+      res.status(400).json({
+        error: 'Masukkan nomor WhatsApp aktif yang valid (9-16 digit angka).',
+      });
+      return;
+    }
+    if (emailInput && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailInput)) {
+      res.status(400).json({ error: 'Format alamat email tidak valid.' });
+      return;
+    }
+
+    const currentAppMeta = (authRes.user.app_metadata ?? {}) as Record<
+      string,
+      unknown
+    >;
+    const pinMeta = extractWaliPinMeta(currentAppMeta);
+
+    if (!pinMeta.hasPin || pin) {
+      if (!isValidSixDigitPin(pin)) {
+        res.status(400).json({
+          error: 'PIN keamanan harus berupa tepat 6 digit angka (0–9).',
+        });
+        return;
+      }
+      if (pin !== confirmPin) {
+        res.status(400).json({ error: 'Konfirmasi PIN tidak cocok.' });
+        return;
+      }
+    }
+
+    const { data: usernameConflict } = await adminClient
+      .from('profiles')
+      .select('id')
+      .ilike('username', usernameInput)
+      .neq('id', tokenCheck.user.id)
+      .maybeSingle();
+
+    if (usernameConflict) {
+      res.status(409).json({
+        error: `Username "${usernameInput}" sudah dipakai akun lain. Silakan pilih username berbeda.`,
+      });
+      return;
+    }
+
+    const hasLinkedAlready = (existingLinkedCount ?? 0) > 0;
+    if (!hasLinkedAlready && (!santriId || !Number.isInteger(santriId) || santriId <= 0)) {
+      res.status(400).json({
+        error: 'Silakan pilih kelas dan nama putra Anda terlebih dahulu.',
+      });
+      return;
+    }
+
+    let linkedSantri: {
+      id: number;
+      nomor_induk: string;
+      nama_santri: string;
+      kelas: string;
+    } | null = null;
+
+    if (santriId && Number.isInteger(santriId) && santriId > 0) {
+      const { data: santriRow, error: santriErr } = await adminClient
+        .from('santri')
+        .select('id, nomor_induk, nama_santri, kelas, wali_user_id, status_aktif')
+        .eq('id', santriId)
+        .maybeSingle();
+
+      if (santriErr || !santriRow) {
+        res.status(404).json({ error: 'Data santri yang dipilih tidak ditemukan.' });
+        return;
+      }
+      if (santriRow.status_aktif !== 'aktif') {
+        res.status(400).json({
+          error: 'Santri yang dipilih berstatus tidak aktif.',
+        });
+        return;
+      }
+      if (santriRow.wali_user_id && santriRow.wali_user_id !== tokenCheck.user.id) {
+        res.status(409).json({
+          error: `Santri ${santriRow.nama_santri} (${santriRow.nomor_induk}) sudah terhubung ke akun wali lain. Pilih nama putra Anda atau hubungi Staf Administrasi.`,
+        });
+        return;
+      }
+
+      const outcome = await autoLinkSantriForWali(
+        adminClient,
+        tokenCheck.user.id,
+        santriId
+      );
+      if (!outcome.linkedSantri) {
+        res.status(409).json({
+          error:
+            outcome.linkNotice ??
+            'Gagal menautkan santri ke akun wali. Silakan coba lagi.',
+        });
+        return;
+      }
+      linkedSantri = outcome.linkedSantri;
+    }
+
+    const profileUpdates: Record<string, string | null> = {
+      nama_lengkap: namaLengkap,
+      username: usernameInput,
+      no_wa: noWa,
+    };
+    if (emailInput) {
+      profileUpdates.email = emailInput;
+    }
+
+    const { data: updatedProfile, error: upProfErr } = await adminClient
+      .from('profiles')
+      .update(profileUpdates)
+      .eq('id', tokenCheck.user.id)
+      .select('*')
+      .single();
+
+    if (upProfErr || !updatedProfile) {
+      res.status(500).json({
+        error: upProfErr?.message ?? 'Gagal menyimpan data profil Wali Santri.',
+      });
+      return;
+    }
+
+    const nextAppMeta: Record<string, unknown> = {
+      ...currentAppMeta,
+      wali_onboarding_completed: true,
+    };
+    if (pin) {
+      nextAppMeta.wali_pin_hash = hashWaliPin(pin);
+      nextAppMeta.wali_pin_set_at = new Date().toISOString();
+      nextAppMeta.wali_pin_failed_attempts = 0;
+      nextAppMeta.wali_pin_locked_until = null;
+    }
+
+    const { error: metaErr } = await adminClient.auth.admin.updateUserById(
+      tokenCheck.user.id,
+      {
+        app_metadata: nextAppMeta,
+        user_metadata: {
+          ...(authRes.user.user_metadata ?? {}),
+          nama_lengkap: namaLengkap,
+          username: usernameInput,
+          no_wa: noWa,
+        },
+      }
+    );
+
+    if (metaErr) {
+      res.status(500).json({
+        error: `Gagal menyimpan PIN keamanan akun: ${metaErr.message}`,
+      });
+      return;
+    }
+
+    res.json({
+      ok: true,
+      hasPin: true,
+      user: {
+        ...updatedProfile,
+        has_pin: true,
+      },
+      linkedSantri,
+    });
+  });
+
+  // Pendaftaran mandiri Wali Santri tanpa password (langsung memilih kelas/anak + PIN 6 angka seperti mobile banking)
+  router.post('/wali/register-pin', async (req: Request, res: Response) => {
+    const env = getServerSupabaseEnv();
+    const adminClient = createServerAdminClient();
+    const anonClient = createServerAnonClient();
+    if (!adminClient || !anonClient || !env.serviceRoleMeta.validForServerBypass) {
+      res.status(503).json({
+        error: 'Layanan pendaftaran PIN Wali membutuhkan konfigurasi Supabase server yang aktif.',
+      });
+      return;
+    }
+
+    const needsAdmin = await isFirstAdminSetupNeeded(adminClient);
+    if (needsAdmin) {
+      res.status(403).json({
+        error: 'Belum ada Admin Pondok aktif. Pendaftaran Wali dibuka setelah Admin pertama siap.',
+      });
+      return;
+    }
+
+    const namaLengkap = String(req.body?.nama_lengkap ?? '').trim();
+    const username = String(req.body?.username ?? '').trim().toLowerCase();
+    const emailInput = String(req.body?.email ?? '').trim().toLowerCase();
+    const noWa = String(req.body?.no_wa ?? '').trim();
+    const santriId = Number(req.body?.santri_id);
+    const pin = String(req.body?.pin ?? '').trim();
+    const confirmPin = String(req.body?.confirmPin ?? pin).trim();
+
+    if (namaLengkap.length < 2) {
+      res.status(400).json({ error: 'Nama lengkap wali wajib diisi (minimal 2 karakter).' });
+      return;
+    }
+    if (!/^[a-z0-9._-]{3,50}$/.test(username)) {
+      res.status(400).json({
+        error:
+          'Username wajib 3-50 karakter (huruf kecil, angka, titik, garis bawah, atau tanda hubung).',
+      });
+      return;
+    }
+    if (emailInput && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailInput)) {
+      res.status(400).json({ error: 'Format alamat email tidak valid.' });
+      return;
+    }
+    const waDigits = noWa.replace(/\D/g, '');
+    if (waDigits.length < 9 || waDigits.length > 16) {
+      res.status(400).json({
+        error: 'Nomor WhatsApp aktif wajib diisi (9-16 digit angka).',
+      });
+      return;
+    }
+    if (!Number.isInteger(santriId) || santriId <= 0) {
+      res.status(400).json({
+        error: 'Pilih kelas dan nama putra Anda terlebih dahulu.',
+      });
+      return;
+    }
+    if (!isValidSixDigitPin(pin)) {
+      res.status(400).json({
+        error: 'PIN keamanan harus berupa tepat 6 digit angka (0–9).',
+      });
+      return;
+    }
+    if (pin !== confirmPin) {
+      res.status(400).json({ error: 'Konfirmasi PIN tidak cocok.' });
+      return;
+    }
+
+    const [{ data: existingUsername }, { data: santriRow, error: santriErr }] =
+      await Promise.all([
+        adminClient
+          .from('profiles')
+          .select('id')
+          .ilike('username', username)
+          .maybeSingle(),
+        adminClient
+          .from('santri')
+          .select('id, nomor_induk, nama_santri, kelas, wali_user_id, status_aktif')
+          .eq('id', santriId)
+          .maybeSingle(),
+      ]);
+
+    if (existingUsername) {
+      res.status(409).json({
+        error: `Username "${username}" sudah dipakai. Silakan gunakan username lain.`,
+      });
+      return;
+    }
+    if (santriErr || !santriRow || santriRow.status_aktif !== 'aktif') {
+      res.status(404).json({ error: 'Data santri aktif tidak ditemukan.' });
+      return;
+    }
+    if (santriRow.wali_user_id) {
+      res.status(409).json({
+        error: `Santri ${santriRow.nama_santri} (${santriRow.nomor_induk}) sudah terhubung ke akun wali lain.`,
+      });
+      return;
+    }
+
+    const finalEmail = emailInput || buildSyntheticSipondokEmail(username);
+    if (emailInput) {
+      const { data: existingEmail } = await adminClient
+        .from('profiles')
+        .select('id')
+        .ilike('email', finalEmail)
+        .maybeSingle();
+      if (existingEmail) {
+        res.status(409).json({
+          error: `Email "${finalEmail}" sudah terdaftar. Silakan masuk menggunakan Google atau PIN Login Anda.`,
+        });
+        return;
+      }
+    }
+
+    const { data: createdAuth, error: createErr } =
+      await adminClient.auth.admin.createUser({
+        email: finalEmail,
+        password: crypto.randomBytes(32).toString('hex'),
+        email_confirm: true,
+        user_metadata: {
+          nama_lengkap: namaLengkap,
+          username,
+          no_wa: noWa,
+        },
+        app_metadata: {
+          wali_pin_hash: hashWaliPin(pin),
+          wali_pin_set_at: new Date().toISOString(),
+          wali_pin_failed_attempts: 0,
+          wali_pin_locked_until: null,
+          wali_onboarding_completed: true,
+        },
+      });
+
+    if (createErr || !createdAuth.user) {
+      const msg = createErr?.message ?? 'Gagal mendaftarkan akun Wali Santri.';
+      res.status(/already|registered|exists/i.test(msg) ? 409 : 400).json({
+        error: /already|registered|exists/i.test(msg)
+          ? `Email "${finalEmail}" sudah terdaftar di sistem. Silakan masuk menggunakan Google atau PIN Login Anda.`
+          : msg,
+      });
+      return;
+    }
+
+    const { data: insertedProfile, error: profErr } = await adminClient
+      .from('profiles')
+      .upsert(
+        {
+          id: createdAuth.user.id,
+          nama_lengkap: namaLengkap,
+          username,
+          email: finalEmail,
+          no_wa: noWa,
+          role: 'wali_santri',
+          jabatan: 'Wali Santri',
+        },
+        { onConflict: 'id' }
+      )
+      .select('*')
+      .single();
+
+    if (profErr || !insertedProfile) {
+      res.status(500).json({
+        error: profErr?.message ?? 'Gagal menyimpan profil Wali Santri.',
+      });
+      return;
+    }
+
+    const linkOutcome = await autoLinkSantriForWali(
+      adminClient,
+      String(insertedProfile.id),
+      santriId
+    );
+
+    const { data: linkData, error: linkErr } =
+      await adminClient.auth.admin.generateLink({
+        type: 'magiclink',
+        email: finalEmail,
+      });
+    const hashedToken = linkData?.properties?.hashed_token;
+    if (linkErr || !hashedToken) {
+      res.status(500).json({
+        error: linkErr?.message ?? 'Akun dibuat, gagal menerbitkan sesi login PIN.',
+      });
+      return;
+    }
+
+    const { data: otpData, error: otpErr } = await anonClient.auth.verifyOtp({
+      type: 'magiclink',
+      token_hash: hashedToken,
+    });
+
+    if (otpErr || !otpData.session) {
+      res.status(500).json({
+        error: otpErr?.message ?? 'Gagal memverifikasi sesi login awal.',
+      });
+      return;
+    }
+
+    res.status(201).json({
+      session: {
+        access_token: otpData.session.access_token,
+        refresh_token: otpData.session.refresh_token,
+      },
+      user: {
+        ...insertedProfile,
+        has_pin: true,
+      },
+      hasPin: true,
+      linkedSantri: linkOutcome.linkedSantri,
     });
   });
 
@@ -2320,7 +2788,7 @@ export function createSupabaseAdminRouter(): Router {
       res.status(403).json({
         needsPinSetup: true,
         error:
-          'Akun ini belum memiliki PIN login. Silakan masuk terlebih dahulu menggunakan Google atau Password untuk membuat PIN baru.',
+          'Akun ini belum memiliki PIN login. Silakan masuk terlebih dahulu menggunakan Google untuk melengkapi data dan membuat PIN 6 angka.',
       });
       return;
     }
@@ -2406,135 +2874,6 @@ export function createSupabaseAdminRouter(): Router {
         has_pin: true,
       },
       hasPin: true,
-    });
-  });
-
-  // Lupa PIN: verifikasi menggunakan password akun, lalu tetapkan PIN baru dan langsung masuk
-  router.post('/wali/reset-pin-password', async (req: Request, res: Response) => {
-    const rawIdentifier = String(
-      req.body?.identifier ?? req.body?.username ?? ''
-    ).trim();
-    const password = String(req.body?.password ?? '');
-    const pin = String(req.body?.pin ?? '').trim();
-    const confirmPin = String(req.body?.confirmPin ?? pin).trim();
-
-    if (!rawIdentifier || !password || !isValidSixDigitPin(pin)) {
-      res.status(400).json({
-        error:
-          'Email/Username/NIS, password akun, dan PIN baru 6 angka wajib diisi.',
-      });
-      return;
-    }
-    if (pin !== confirmPin) {
-      res.status(400).json({ error: 'Konfirmasi PIN baru tidak cocok.' });
-      return;
-    }
-
-    const env = getServerSupabaseEnv();
-    const adminClient = createServerAdminClient();
-    const anonClient = createServerAnonClient();
-    if (!adminClient || !anonClient || !env.serviceRoleMeta.validForServerBypass) {
-      res.status(503).json({
-        error: 'Layanan reset PIN membutuhkan konfigurasi Supabase server yang aktif.',
-      });
-      return;
-    }
-
-    const cleanIdentifier = rawIdentifier.startsWith('@')
-      ? rawIdentifier.slice(1).trim()
-      : rawIdentifier;
-
-    let resolvedEmail = cleanIdentifier;
-    if (!cleanIdentifier.includes('@')) {
-      const { data: byUsername } = await adminClient
-        .from('profiles')
-        .select('email')
-        .ilike('username', cleanIdentifier)
-        .maybeSingle();
-      if (byUsername?.email) {
-        resolvedEmail = byUsername.email.trim();
-      } else {
-        const { data: santriMatch } = await adminClient
-          .from('santri')
-          .select('wali_user_id')
-          .ilike('nomor_induk', cleanIdentifier)
-          .maybeSingle();
-        if (santriMatch?.wali_user_id) {
-          const { data: byWaliId } = await adminClient
-            .from('profiles')
-            .select('email')
-            .eq('id', santriMatch.wali_user_id)
-            .maybeSingle();
-          resolvedEmail =
-            byWaliId?.email?.trim() || buildSyntheticSipondokEmail(cleanIdentifier);
-        } else {
-          resolvedEmail = buildSyntheticSipondokEmail(cleanIdentifier);
-        }
-      }
-    }
-
-    const { data: authData, error: authErr } =
-      await anonClient.auth.signInWithPassword({
-        email: resolvedEmail,
-        password,
-      });
-
-    if (authErr || !authData.session || !authData.user) {
-      res.status(401).json({
-        error: 'Email/Username atau password akun tidak sesuai.',
-      });
-      return;
-    }
-
-    const [{ data: profile }, { data: authRes }] = await Promise.all([
-      adminClient
-        .from('profiles')
-        .select('*')
-        .eq('id', authData.user.id)
-        .maybeSingle(),
-      adminClient.auth.admin.getUserById(authData.user.id),
-    ]);
-
-    if (!profile || profile.role !== 'wali_santri' || !authRes?.user) {
-      res.status(403).json({
-        error: 'Reset PIN hanya berlaku untuk akun Wali Santri yang sudah terdaftar.',
-      });
-      return;
-    }
-
-    const currentAppMeta = (authRes.user.app_metadata ?? {}) as Record<
-      string,
-      unknown
-    >;
-    const { error: upErr } = await adminClient.auth.admin.updateUserById(
-      authData.user.id,
-      {
-        app_metadata: {
-          ...currentAppMeta,
-          wali_pin_hash: hashWaliPin(pin),
-          wali_pin_set_at: new Date().toISOString(),
-          wali_pin_failed_attempts: 0,
-          wali_pin_locked_until: null,
-        },
-      }
-    );
-
-    if (upErr) {
-      res.status(500).json({ error: `Gagal memperbarui PIN: ${upErr.message}` });
-      return;
-    }
-
-    res.json({
-      ok: true,
-      hasPin: true,
-      session: {
-        access_token: authData.session.access_token,
-        refresh_token: authData.session.refresh_token,
-      },
-      user: {
-        ...profile,
-        has_pin: true,
-      },
     });
   });
 

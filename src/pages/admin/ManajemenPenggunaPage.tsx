@@ -17,7 +17,10 @@ import { useSipondokData } from '../../context/SipondokDataContext';
 import { supabase } from '../../lib/supabase';
 import { supabaseServerApi } from '../../services/supabaseApi';
 import type { AuthUser, DbUserRole, SantriRow } from '../../types/sipondok';
-import { formatTanggalIndonesia } from '../../utils/sipondokLogic';
+import {
+  formatTanggalIndonesia,
+  isValidSixDigitPin,
+} from '../../utils/sipondokLogic';
 
 type UserItem = AuthUser & { created_at: string };
 
@@ -37,6 +40,7 @@ export function ManajemenPenggunaPage() {
   const [username, setUsername] = useState('');
   const [noWa, setNoWa] = useState('');
   const [password, setPassword] = useState('');
+  const [pin, setPin] = useState('');
   const [role, setRole] = useState<DbUserRole>('wali_santri');
   const [santriId, setSantriId] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -84,6 +88,7 @@ export function ManajemenPenggunaPage() {
     setUsername('');
     setNoWa('');
     setPassword('');
+    setPin('');
     setRole('wali_santri');
     setSantriId('');
     setFormError('');
@@ -93,9 +98,19 @@ export function ManajemenPenggunaPage() {
   async function handleCreateUser(e: FormEvent) {
     e.preventDefault();
     setFormError('');
-    if (!namaLengkap.trim() || !username.trim() || password.length < 6) {
+    if (!namaLengkap.trim() || !username.trim()) {
+      setFormError('Nama lengkap dan username wajib diisi.');
+      return;
+    }
+
+    const cleanPin = pin.replace(/\D/g, '').slice(0, 6);
+    if (role === 'admin' && password.length < 6) {
+      setFormError('Password Staf Admin minimal 6 karakter.');
+      return;
+    }
+    if (role === 'wali_santri' && cleanPin.length > 0 && !isValidSixDigitPin(cleanPin)) {
       setFormError(
-        'Nama lengkap, username, dan password (minimal 6 karakter) wajib diisi.'
+        'PIN awal Wali Santri harus tepat 6 digit angka (atau kosongkan agar Wali membuat PIN sendiri saat pertama masuk Google).'
       );
       return;
     }
@@ -106,7 +121,8 @@ export function ManajemenPenggunaPage() {
         nama_lengkap: namaLengkap.trim(),
         username: username.trim().toLowerCase(),
         no_wa: noWa.trim() || undefined,
-        password,
+        password: role === 'admin' ? password : undefined,
+        pin: role === 'wali_santri' && cleanPin ? cleanPin : undefined,
         role,
         santri_id:
           role === 'wali_santri' && santriId ? Number(santriId) : undefined,
@@ -514,22 +530,48 @@ export function ManajemenPenggunaPage() {
             </div>
           </div>
 
-          <div>
-            <label
-              htmlFor="user-password"
-              className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
-            >
-              Password (minimal 6 karakter)
-            </label>
-            <input
-              id="user-password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Masukkan password awal"
-              className="luxury-input px-3.5 py-2 text-sm"
-            />
-          </div>
+          {role === 'admin' ? (
+            <div>
+              <label
+                htmlFor="user-password"
+                className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+              >
+                Password Staf Admin (minimal 6 karakter)
+              </label>
+              <input
+                id="user-password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Masukkan password awal admin"
+                className="luxury-input px-3.5 py-2 text-sm"
+              />
+            </div>
+          ) : (
+            <div>
+              <label
+                htmlFor="user-pin"
+                className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+              >
+                PIN Login Awal Wali 6 Angka (Opsional)
+              </label>
+              <input
+                id="user-pin"
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                value={pin}
+                onChange={(e) =>
+                  setPin(e.target.value.replace(/\D/g, '').slice(0, 6))
+                }
+                placeholder="Contoh: 123456 (kosongkan jika via Google)"
+                className="luxury-input px-3.5 py-2 text-sm font-bold tracking-[0.22em] tabular-nums"
+              />
+              <p className="mt-1 text-[11px] text-[#5A5C52] dark:text-[#C9C2B0]">
+                Akun Wali Santri tidak memakai password—hanya Google dan PIN 6 angka. Jika dikosongkan, wali akan membuat PIN sendiri saat pertama masuk dengan Google.
+              </p>
+            </div>
+          )}
 
           {role === 'wali_santri' && (
             <div>
