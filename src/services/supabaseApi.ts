@@ -220,7 +220,7 @@ export const supabaseServerApi = {
     accessToken: string,
     payload: {
       nama_lengkap: string;
-      username: string;
+      username?: string;
       no_wa: string;
       email?: string;
       santri_id?: number;
@@ -248,7 +248,7 @@ export const supabaseServerApi = {
 
   registerWaliWithPin: (payload: {
     nama_lengkap: string;
-    username: string;
+    username?: string;
     email?: string;
     no_wa: string;
     santri_id: number;
@@ -287,7 +287,7 @@ export const supabaseServerApi = {
       body: JSON.stringify(payload),
     }),
 
-  loginWithWaliPin: (payload: { identifier: string; pin: string }) =>
+  loginWithWaliPin: (payload: { pin: string; identifier?: string }) =>
     requestJson<{
       session: { access_token: string; refresh_token: string };
       user: AuthUser;

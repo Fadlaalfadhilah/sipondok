@@ -1,17 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
-  BookOpen,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Copy,
-  Database,
   Eye,
   EyeOff,
   KeyRound,
   Lock,
-  LogIn,
   Moon,
   ShieldCheck,
   Sun,
@@ -33,7 +29,6 @@ import {
   isSupabaseConfigured,
   supabase,
   supabaseConfigError,
-  supabaseHost,
 } from '../lib/supabase';
 import { googleAuthApi, supabaseServerApi } from '../services/supabaseApi';
 import { runFrontendSupabaseDiagnostics } from '../services/supabaseDiagnostics';
@@ -44,10 +39,7 @@ import type {
   WaliSantriOption,
 } from '../types/sipondok';
 import { isValidSixDigitPin } from '../utils/sipondokLogic';
-import { PanduanXamppPage } from './admin/PanduanXamppPage';
-import { PengaturanDatabasePage } from './admin/PengaturanDatabasePage';
 
-type SetupView = 'login' | 'supabase-status' | 'supabase-guide';
 type AuthTab = 'login' | 'register-wali' | 'setup-admin';
 
 interface PendingGoogleWaliContext {
@@ -96,7 +88,6 @@ export function LoginPage() {
   const { showToast } = useToast();
   const shouldReduceMotion = useReducedMotion();
 
-  const [view, setView] = useState<SetupView>('login');
   const [authTab, setAuthTab] = useState<AuthTab>('login');
   const [status, setStatus] = useState<SupabaseStatus | null>(null);
   const [diag, setDiag] = useState<ClientSupabaseDiagnostics | null>(null);
@@ -130,9 +121,8 @@ export function LoginPage() {
     email: string | null;
   } | null>(null);
 
-  // Self-Registration Wali Santri form (tanpa password — pakai Google atau PIN 6 angka)
+  // Self-Registration Wali Santri form (tanpa password & tanpa username — pakai Google atau PIN 6 angka)
   const [waliNama, setWaliNama] = useState('');
-  const [waliUsername, setWaliUsername] = useState('');
   const [waliEmail, setWaliEmail] = useState('');
   const [waliWa, setWaliWa] = useState('');
   const [waliPin, setWaliPin] = useState('');
@@ -162,7 +152,6 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [googleStatus, setGoogleStatus] = useState<GoogleAuthStatus | null>(null);
-  const [showGoogleSetupGuide, setShowGoogleSetupGuide] = useState(false);
   const [showManualEmailRegister, setShowManualEmailRegister] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [infoMsg, setInfoMsg] = useState('');
@@ -290,13 +279,8 @@ export function LoginPage() {
     setErrorMsg('');
     setInfoMsg('');
 
-    const cleanId = identifier.trim();
     const cleanPin = pinInput.replace(/\D/g, '').slice(0, 6);
 
-    if (!cleanId) {
-      setErrorMsg('Masukkan Email, Username, atau NIS Anak Anda terlebih dahulu.');
-      return;
-    }
     if (!isValidSixDigitPin(cleanPin)) {
       setErrorMsg('Masukkan PIN Login berupa tepat 6 digit angka.');
       return;
@@ -305,7 +289,6 @@ export function LoginPage() {
     setSubmitting(true);
     try {
       const res = await supabaseServerApi.loginWithWaliPin({
-        identifier: cleanId,
         pin: cleanPin,
       });
 
@@ -331,7 +314,7 @@ export function LoginPage() {
       setErrorMsg(
         err instanceof Error
           ? err.message
-          : 'Login PIN gagal. Periksa kembali identitas akun dan PIN 6 angka Anda.'
+          : 'Login PIN gagal. Periksa kembali PIN 6 angka Anda.'
       );
     } finally {
       setSubmitting(false);
@@ -411,7 +394,7 @@ export function LoginPage() {
     if (!isSupabaseConfigured || !supabase) {
       setErrorMsg(
         supabaseConfigError ??
-          'Konfigurasi Supabase belum terpasang di Secrets / .env. Lihat Status Supabase & Panduan Setup.'
+          'Sistem belum siap menerima login saat ini. Silakan hubungi Admin Pondok.'
       );
       return;
     }
@@ -787,7 +770,6 @@ export function LoginPage() {
     setInfoMsg('');
 
     const cleanNama = waliNama.trim();
-    const cleanUsername = waliUsername.trim().toLowerCase();
     const cleanEmail = waliEmail.trim().toLowerCase();
     const cleanWa = waliWa.trim();
     const cleanPin = waliPin.replace(/\D/g, '').slice(0, 6);
@@ -807,12 +789,6 @@ export function LoginPage() {
     }
     if (cleanNama.length < 2) {
       setErrorMsg('Nama lengkap wali wajib diisi (minimal 2 karakter).');
-      return;
-    }
-    if (!/^[a-z0-9._-]{3,50}$/.test(cleanUsername)) {
-      setErrorMsg(
-        'Username wajib 3-50 karakter (huruf kecil, angka, titik, garis bawah, atau tanda hubung).'
-      );
       return;
     }
     const waDigits = cleanWa.replace(/\D/g, '');
@@ -839,7 +815,6 @@ export function LoginPage() {
     try {
       const res = await supabaseServerApi.registerWaliWithPin({
         nama_lengkap: cleanNama,
-        username: cleanUsername,
         no_wa: cleanWa,
         email: cleanEmail || undefined,
         santri_id: selectedSantriOption.id,
@@ -1269,9 +1244,8 @@ export function LoginPage() {
         popup.close();
         googlePopupRef.current = null;
         setGoogleLoading(false);
-        setShowGoogleSetupGuide(true);
         setErrorMsg(
-          'Login Google belum diaktifkan pada project Supabase / Secrets server. Ikuti panduan singkat di bawah tombol Google.'
+          'Login Google sedang disiapkan oleh Admin Pondok. Silakan masuk menggunakan PIN 6 angka atau hubungi Staf Admin.'
         );
         return;
       }
@@ -1335,101 +1309,6 @@ export function LoginPage() {
           : 'Gagal memulai autentikasi Google.'
       );
     }
-  }
-
-  function copyCallbackText(text: string, label: string) {
-    void navigator.clipboard
-      ?.writeText(text)
-      .then(() => {
-        showToast({
-          variant: 'success',
-          title: 'Disalin',
-          message: `${label} berhasil disalin ke clipboard.`,
-        });
-      })
-      .catch(() => undefined);
-  }
-
-  /* Subviews: Status Supabase & Panduan Setup */
-  if (view !== 'login') {
-    return (
-      <div className="min-h-screen flex flex-col bg-background text-foreground">
-        <div
-          aria-hidden="true"
-          className="h-[2px] w-full shrink-0 pondok-accent-line"
-        />
-        <header className="border-b border-border bg-card px-4 py-3 sm:px-8">
-          <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <SipondokLogo size="sm" />
-              <div>
-                <p className="text-sm font-bold tracking-[0.06em] text-primary">
-                  SIPONDOK
-                </p>
-                <p className="text-[11px] text-muted-foreground">
-                  Pondok Pesantren Ulumul Qur&apos;an Putra
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setView('login');
-                  setAuthTab('login');
-                }}
-              >
-                <LogIn className="h-3.5 w-3.5" />
-                <span>Kembali ke Login</span>
-              </Button>
-              <Button
-                variant={view === 'supabase-status' ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setView('supabase-status')}
-              >
-                <Database className="h-3.5 w-3.5" />
-                <span>Status Supabase</span>
-              </Button>
-              <Button
-                variant={view === 'supabase-guide' ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setView('supabase-guide')}
-              >
-                <BookOpen className="h-3.5 w-3.5" />
-                <span>Panduan Setup</span>
-              </Button>
-              <Button
-                variant="outline"
-                size="icon-sm"
-                onClick={toggleDarkMode}
-                aria-label={
-                  darkMode ? 'Tema Terang Ivory' : 'Tema Gelap Deep Emerald'
-                }
-              >
-                {darkMode ? (
-                  <Sun className="h-4 w-4 text-[#C6A66B]" />
-                ) : (
-                  <Moon className="h-4 w-4 text-primary" />
-                )}
-              </Button>
-            </div>
-          </div>
-        </header>
-
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-8">
-          {view === 'supabase-status' && (
-            <PengaturanDatabasePage
-              initialDiagnostics={diag}
-              onStatusChange={(newStatus) => setStatus(newStatus)}
-              onDiagnosticsChange={(newDiag) => setDiag(newDiag)}
-            />
-          )}
-          {view === 'supabase-guide' && <PanduanXamppPage />}
-        </main>
-      </div>
-    );
   }
 
   /* Primary Architectural Monograph Split Canvas */
@@ -1538,33 +1417,11 @@ export function LoginPage() {
           className="flex flex-col justify-between bg-card px-6 py-6 text-card-foreground sm:px-10 sm:py-8 lg:col-span-6 lg:px-14 lg:py-10"
         >
           {/* Minimal Top Utility Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-4">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Button
-                variant="default"
-                size="sm"
-                onClick={() => setView('login')}
-              >
-                <LogIn className="h-3.5 w-3.5" />
-                <span>Login</span>
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setView('supabase-status')}
-              >
-                <Database className="h-3.5 w-3.5" />
-                <span>Status Supabase</span>
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setView('supabase-guide')}
-              >
-                <BookOpen className="h-3.5 w-3.5" />
-                <span>Panduan</span>
-              </Button>
-            </div>
+          <div className="flex items-center justify-between gap-2 border-b border-border pb-4">
+            <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#C6A66B]">
+              <ShieldCheck className="h-3.5 w-3.5 text-primary" />
+              <span>Portal Resmi Wali Santri &amp; Staf</span>
+            </span>
 
             <Button
               variant="outline"
@@ -1586,69 +1443,23 @@ export function LoginPage() {
 
           {/* Centered Borderless Auth Container */}
           <div className="mx-auto my-auto w-full max-w-md py-6">
-            {/* Compact Inline Supabase Readiness Strip */}
-            <div className="mb-6 border-b border-border pb-4">
-              {loadingStatus ? (
+            {loadingStatus ? (
+              <div className="mb-6 border-b border-border pb-4">
                 <p className="text-xs text-muted-foreground">
-                  Memeriksa koneksi database Supabase...
+                  Mempersiapkan layanan portal SIPONDOK...
                 </p>
-              ) : supabaseReady ? (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="inline-flex items-center gap-2 text-xs font-semibold text-primary">
-                      <CheckCircle2 className="h-4 w-4 shrink-0" />
-                      <span>
-                        Terhubung ({diag?.urlStatus.host || supabaseHost})
-                      </span>
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setView('supabase-status')}
-                      className="text-xs font-semibold text-muted-foreground hover:text-primary hover:underline"
-                    >
-                      Detail Status
-                    </button>
-                  </div>
-                  {status?.configSync?.serviceRoleError && (
-                    <p className="border border-[#C6A66B]/45 bg-background px-3 py-2 text-[11px] leading-relaxed text-[#762F3B] dark:text-[#E2C893]">
-                      <span className="font-bold">Perhatian Secret:</span>{' '}
-                      {status.configSync.serviceRoleError}
-                    </p>
-                  )}
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <p className="inline-flex items-center gap-2 text-xs font-bold text-[#762F3B] dark:text-[#E2C893]">
-                    <AlertCircle className="h-4 w-4 shrink-0" />
-                    <span>
-                      {!isSupabaseConfigured
-                        ? supabaseConfigError
-                          ? 'Konfigurasi Supabase belum tepat'
-                          : 'Supabase belum dikonfigurasi'
-                        : diag?.connectionStatus.ok &&
-                            (diag?.databaseStatus.missingCount ?? 0) > 0
-                          ? `Terhubung ke ${diag.urlStatus.host}, ${diag.databaseStatus.missingCount} tabel belum tersedia`
-                          : 'Koneksi Supabase gagal'}
-                    </span>
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      size="sm"
-                      onClick={() => setView('supabase-status')}
-                    >
-                      Periksa Status
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setView('supabase-guide')}
-                    >
-                      Panduan Setup
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </div>
+              </div>
+            ) : !supabaseReady ? (
+              <div className="mb-6 rounded-xl border border-[#762F3B]/35 bg-[#762F3B]/5 px-4 py-3 text-xs leading-relaxed text-[#762F3B] dark:text-[#E89AA6]">
+                <p className="inline-flex items-center gap-2 font-bold">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>Portal sedang disiapkan oleh Admin Pondok</span>
+                </p>
+                <p className="mt-1 text-[11px] opacity-90">
+                  Silakan hubungi Staf Administrasi Pondok jika kendala berlanjut.
+                </p>
+              </div>
+            ) : null}
 
             {pendingAdminSetup ? (
               <div>
@@ -1868,75 +1679,8 @@ export function LoginPage() {
                         memilih <strong>Kelas &amp; Nama Putra</strong>, mengisi
                         WhatsApp aktif, lalu membuat{' '}
                         <strong>PIN 6 angka</strong> seperti sistem perbankan.
-                        Akun wali tidak memakai password.
+                        Kunjungan berikutnya cukup memasukkan PIN 6 angka saja.
                       </p>
-
-                      {showGoogleSetupGuide && (
-                        <div className="space-y-2 border border-[#C6A66B]/50 bg-background p-3.5 text-[11px] leading-relaxed text-muted-foreground">
-                          <div className="flex items-center justify-between gap-2">
-                            <p className="font-bold text-primary">
-                              Cara Aktifkan Login Google (1 Menit)
-                            </p>
-                            <button
-                              type="button"
-                              onClick={() => setShowGoogleSetupGuide(false)}
-                              className="text-[11px] font-semibold hover:underline"
-                            >
-                              Tutup
-                            </button>
-                          </div>
-                          <p>
-                            Aktifkan provider <strong>Google</strong> di{' '}
-                            <strong>
-                              Supabase → Authentication → Providers → Google
-                            </strong>{' '}
-                            (atau isi Secrets{' '}
-                            <code>GOOGLE_CLIENT_ID</code> &amp;{' '}
-                            <code>GOOGLE_CLIENT_SECRET</code>), lalu tambahkan
-                            Redirect URI:
-                          </p>
-                          <div className="space-y-1.5">
-                            {googleStatus?.supabaseCallbackUrl && (
-                              <div className="flex items-center justify-between gap-2 border border-border bg-card px-2.5 py-1.5">
-                                <span className="truncate font-mono text-[10px] text-foreground">
-                                  {googleStatus.supabaseCallbackUrl}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    copyCallbackText(
-                                      googleStatus.supabaseCallbackUrl!,
-                                      'Supabase Callback URI'
-                                    )
-                                  }
-                                  className="inline-flex shrink-0 items-center gap-1 font-bold text-primary hover:underline"
-                                >
-                                  <Copy className="h-3 w-3" />
-                                  <span>Salin</span>
-                                </button>
-                              </div>
-                            )}
-                            <div className="flex items-center justify-between gap-2 border border-border bg-card px-2.5 py-1.5">
-                              <span className="truncate font-mono text-[10px] text-foreground">
-                                {`${window.location.origin}/auth/callback`}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  copyCallbackText(
-                                    `${window.location.origin}/auth/callback`,
-                                    'App Callback URI'
-                                  )
-                                }
-                                className="inline-flex shrink-0 items-center gap-1 font-bold text-primary hover:underline"
-                              >
-                                <Copy className="h-3 w-3" />
-                                <span>Salin</span>
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      )}
 
                       <div className="border-t border-border pt-3">
                         <button
@@ -2075,42 +1819,22 @@ export function LoginPage() {
                               />
                             </div>
 
-                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                              <div>
-                                <Label
-                                  htmlFor="reg-wali-username"
-                                  className="mb-1.5 block"
-                                >
-                                  Username Login PIN
-                                </Label>
-                                <Input
-                                  id="reg-wali-username"
-                                  type="text"
-                                  required
-                                  value={waliUsername}
-                                  onChange={(e) =>
-                                    setWaliUsername(e.target.value)
-                                  }
-                                  placeholder="wali.hendra"
-                                />
-                              </div>
-                              <div>
-                                <Label
-                                  htmlFor="reg-wali-wa"
-                                  className="mb-1.5 block"
-                                >
-                                  Nomor WhatsApp Aktif
-                                </Label>
-                                <Input
-                                  id="reg-wali-wa"
-                                  type="tel"
-                                  required
-                                  value={waliWa}
-                                  onChange={(e) => setWaliWa(e.target.value)}
-                                  placeholder="081234567890"
-                                  className="tabular-nums"
-                                />
-                              </div>
+                            <div>
+                              <Label
+                                htmlFor="reg-wali-wa"
+                                className="mb-1.5 block"
+                              >
+                                Nomor WhatsApp Aktif
+                              </Label>
+                              <Input
+                                id="reg-wali-wa"
+                                type="tel"
+                                required
+                                value={waliWa}
+                                onChange={(e) => setWaliWa(e.target.value)}
+                                placeholder="081234567890"
+                                className="tabular-nums"
+                              />
                             </div>
 
                             <div>
@@ -2325,8 +2049,9 @@ export function LoginPage() {
                         Login Akun SIPONDOK
                       </h2>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        Wali Santri masuk dengan Google atau PIN 6 angka (tanpa
-                        password). Staf Admin masuk dengan Password atau Google.
+                        Wali Santri cukup masuk dengan Google atau PIN 6 angka
+                        (tanpa username &amp; password). Staf Admin masuk dengan
+                        Password atau Google.
                       </p>
                     </div>
 
@@ -2381,85 +2106,11 @@ export function LoginPage() {
                             )}
                           </div>
 
-                          <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-                            <span>
-                              {googleStatus?.googleEnabled
-                                ? 'Login instan tanpa verifikasi link email'
-                                : 'Google OAuth perlu diaktifkan sekali di Supabase / Secrets'}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setShowGoogleSetupGuide((prev) => !prev)
-                              }
-                              className="shrink-0 font-bold text-primary hover:underline"
-                            >
-                              {showGoogleSetupGuide
-                                ? 'Tutup URI'
-                                : 'URI Redirect'}
-                            </button>
-                          </div>
-
-                          {showGoogleSetupGuide && (
-                            <div className="space-y-2 border border-[#C6A66B]/50 bg-background p-3.5 text-[11px] leading-relaxed text-muted-foreground">
-                              <p className="font-bold text-primary">
-                                Aktivasi Login Google SIPONDOK
-                              </p>
-                              <p>
-                                1. Aktifkan <strong>Google</strong> di{' '}
-                                <strong>
-                                  Supabase → Authentication → Providers
-                                </strong>{' '}
-                                (atau isi Secrets{' '}
-                                <code>GOOGLE_CLIENT_ID</code> &amp;{' '}
-                                <code>GOOGLE_CLIENT_SECRET</code>).
-                              </p>
-                              <p>
-                                2. Tambahkan Redirect URI berikut di Google Cloud
-                                Console &amp; Supabase URL Configuration:
-                              </p>
-                              <div className="space-y-1.5">
-                                {googleStatus?.supabaseCallbackUrl && (
-                                  <div className="flex items-center justify-between gap-2 border border-border bg-card px-2.5 py-1.5">
-                                    <span className="truncate font-mono text-[10px] text-foreground">
-                                      {googleStatus.supabaseCallbackUrl}
-                                    </span>
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        copyCallbackText(
-                                          googleStatus.supabaseCallbackUrl!,
-                                          'Supabase Callback URI'
-                                        )
-                                      }
-                                      className="inline-flex shrink-0 items-center gap-1 font-bold text-primary hover:underline"
-                                    >
-                                      <Copy className="h-3 w-3" />
-                                      <span>Salin</span>
-                                    </button>
-                                  </div>
-                                )}
-                                <div className="flex items-center justify-between gap-2 border border-border bg-card px-2.5 py-1.5">
-                                  <span className="truncate font-mono text-[10px] text-foreground">
-                                    {`${window.location.origin}/auth/callback`}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      copyCallbackText(
-                                        `${window.location.origin}/auth/callback`,
-                                        'App Callback URI'
-                                      )
-                                    }
-                                    className="inline-flex shrink-0 items-center gap-1 font-bold text-primary hover:underline"
-                                  >
-                                    <Copy className="h-3 w-3" />
-                                    <span>Salin</span>
-                                  </button>
-                                </div>
-                              </div>
-                            </div>
-                          )}
+                          <p className="text-[11px] text-muted-foreground">
+                            {googleStatus?.googleEnabled
+                              ? 'Login instan dengan akun Google tanpa verifikasi link email'
+                              : 'Masuk Google sedang disiapkan oleh Admin Pondok; gunakan PIN 6 angka di bawah.'}
+                          </p>
 
                           <div className="relative flex items-center py-1">
                             <div className="flex-grow border-t border-border" />
@@ -2648,25 +2299,9 @@ export function LoginPage() {
                       ) : loginMethod === 'pin' && supabaseReady ? (
                         <form onSubmit={handlePinLogin} className="space-y-4">
                           <div>
-                            <Label
-                              htmlFor="login-pin-identifier"
-                              className="mb-1.5 block"
-                            >
-                              Email, Username, atau NIS Anak
-                            </Label>
-                            <Input
-                              id="login-pin-identifier"
-                              type="text"
-                              value={identifier}
-                              onChange={(e) => setIdentifier(e.target.value)}
-                              placeholder="Email wali, @username, atau NIS santri"
-                            />
-                          </div>
-
-                          <div>
                             <div className="mb-1.5 flex items-center justify-between gap-2">
                               <Label htmlFor="login-pin-code">
-                                PIN Login Wali (6 Angka)
+                                Masukkan PIN Login (6 Angka)
                               </Label>
                               <button
                                 type="button"
@@ -2686,6 +2321,7 @@ export function LoginPage() {
                                 id="login-pin-code"
                                 type={showPinInput ? 'text' : 'password'}
                                 inputMode="numeric"
+                                autoComplete="one-time-code"
                                 maxLength={6}
                                 value={pinInput}
                                 onChange={(e) =>
@@ -2696,7 +2332,7 @@ export function LoginPage() {
                                   )
                                 }
                                 placeholder="••••••"
-                                className="pr-10 text-center text-base font-bold tracking-[0.45em] tabular-nums"
+                                className="h-12 pr-10 text-center text-xl font-bold tracking-[0.55em] tabular-nums"
                               />
                               <button
                                 type="button"
@@ -2715,8 +2351,8 @@ export function LoginPage() {
                                 )}
                               </button>
                             </div>
-                            <p className="mt-1 text-[11px] text-muted-foreground">
-                              Baru pertama kali masuk? Klik tombol <strong>Masuk dengan Google</strong> di atas lalu pilih kelas, nama anak, dan buat PIN Anda.
+                            <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
+                              Cukup masukkan <strong>PIN 6 angka</strong> Anda (tanpa username/email). Baru pertama kali? Klik <strong>Masuk dengan Google</strong> di atas lalu pilih kelas, nama anak, dan buat PIN Anda.
                             </p>
                           </div>
 
@@ -2834,8 +2470,7 @@ export function LoginPage() {
 
                           {!supabaseReady && !loadingStatus && (
                             <p className="text-center text-xs text-muted-foreground">
-                              Tombol login aktif setelah konfigurasi Secrets dan 7
-                              tabel Supabase selesai.
+                              Portal sedang disiapkan oleh administrator sistem.
                             </p>
                           )}
                         </form>

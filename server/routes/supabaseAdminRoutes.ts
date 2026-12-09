@@ -98,6 +98,195 @@ function extractWaliPinMeta(
   };
 }
 
+function computePinLookupDigest(pin: string, serviceRoleKey: string): string {
+  return crypto
+    .createHmac('sha256', serviceRoleKey)
+    .update(`sipondok-wali-pin:${pin}`)
+    .digest('hex');
+}
+
+function timingSafeHexEqual(a: string, b: string): boolean {
+  if (a.length !== b.length || a.length === 0) return false;
+  try {
+    return crypto.timingSafeEqual(Buffer.from(a, 'hex'), Buffer.from(b, 'hex'));
+  } catch {
+    return false;
+  }
+}
+
+interface MatchedAuthUser {
+  id: string;
+  email?: string;
+  app_metadata?: Record<string, unknown>;
+  user_metadata?: Record<string, unknown>;
+}
+
+async function findWaliUsersByPin(
+  adminClient: NonNullable<ReturnType<typeof createServerAdminClient>>,
+  serviceRoleKey: string,
+  pin: string,
+  excludeUserId?: string
+): Promise<MatchedAuthUser[]> {
+  const digest = computePinLookupDigest(pin, serviceRoleKey);
+  const matches: MatchedAuthUser[] = [];
+  const perPage = 1000;
+
+  for (let page = 1; page <= 5; page += 1) {
+    const { data, error } = await adminClient.auth.admin.listUsers({
+      page,
+      perPage,
+    });
+    if (error || !data?.users?.length) break;
+
+    for (const u of data.users) {
+      if (excludeUserId && u.id === excludeUserId) continue;
+      const appMeta = (u.app_metadata ?? {}) as Record<string, unknown>;
+      const pinMeta = extractWaliPinMeta(appMeta);
+      if (!pinMeta.hasPin || !pinMeta.pinHash) continue;
+
+      const storedLookup =
+        typeof appMeta.wali_pin_lookup === 'string'
+          ? appMeta.wali_pin_lookup
+          : null;
+
+      if (storedLookup) {
+        if (
+          timingSafeHexEqual(storedLookup, digest) &&
+          verifyWaliPinHash(pin, pinMeta.pinHash)
+        ) {
+          matches.push({
+            id: u.id,
+            email: u.email,
+            app_metadata: appMeta,
+            user_metadata: (u.user_metadata ?? {}) as Record<string, unknown>,
+          });
+        }
+      } else if (verifyWaliPinHash(pin, pinMeta.pinHash)) {
+        matches.push({
+          id: u.id,
+          email: u.email,
+          app_metadata: appMeta,
+          user_metadata: (u.user_metadata ?? {}) as Record<string, unknown>,
+        });
+      }
+    }
+
+    if (data.users.length < perPage) break;
+  }
+
+  return matches;
+}
+
+async function ensurePinIsUniqueForWali(
+  adminClient: NonNullable<ReturnType<typeof createServerAdminClient>>,
+  serviceRoleKey: string,
+  pin: string,
+  excludeUserId?: string
+): Promise<{ unique: true } | { unique: false; error: string }> {
+  const conflicts = await findWaliUsersByPin(
+    adminClient,
+    serviceRoleKey,
+    pin,
+    excludeUserId
+  );
+  if (conflicts.length > 0) {
+    return {
+      unique: false,
+      error:
+        'Kombinasi PIN 6 angka ini tidak tersedia (sudah digunakan akun lain). Silakan pilih kombinasi 6 angka yang berbeda.',
+    };
+  }
+  return { unique: true };
+}
+
+async function generateUniqueWaliUsername(
+  adminClient: NonNullable<ReturnType<typeof createServerAdminClient>>,
+  namaLengkap: string,
+  userIdHint?: string
+): Promise<string> {
+  const slug = namaLengkap
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '.')
+    .replace(/^\.+|\.+$/g, '')
+    .slice(0, 22);
+  const base = slug ? (slug.startsWith('wali') ? slug : `wali.${slug}`) : 'wali.santri';
+
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const suffix = crypto.randomInt(1000, 9999);
+    const candidate = `${base}.${suffix}`.slice(0, 48);
+    const { data: existing } = await adminClient
+      .from('profiles')
+      .select('id')
+      .ilike('username', candidate)
+      .maybeSingle();
+    if (!existing) {
+      return candidate;
+    }
+  }
+
+  const fallbackSuffix = userIdHint
+    ? userIdHint.replace(/[^a-z0-9]/gi, '').slice(0, 6).toLowerCase()
+    : crypto.randomBytes(3).toString('hex');
+  return `${base}.${fallbackSuffix}`.slice(0, 48);
+}
+
+interface IpPinRateState {
+  count: number;
+  lockedUntilMs: number | null;
+  lastAttemptMs: number;
+}
+
+const pinLoginIpFailures = new Map<string, IpPinRateState>();
+const PIN_IP_MAX_ATTEMPTS = 5;
+const PIN_IP_LOCK_MS = 5 * 60 * 1000;
+const PIN_IP_TTL_MS = 15 * 60 * 1000;
+
+function getClientIp(req: Request): string {
+  const xff = req.headers['x-forwarded-for'];
+  if (typeof xff === 'string' && xff.trim()) {
+    return xff.split(',')[0]!.trim();
+  }
+  if (Array.isArray(xff) && xff.length > 0 && xff[0]) {
+    return xff[0].split(',')[0]!.trim();
+  }
+  return req.ip || req.socket?.remoteAddress || 'unknown';
+}
+
+function pruneStaleIpFailures(now: number) {
+  if (pinLoginIpFailures.size < 200) return;
+  for (const [ip, state] of pinLoginIpFailures.entries()) {
+    if (
+      (!state.lockedUntilMs || state.lockedUntilMs < now) &&
+      now - state.lastAttemptMs > PIN_IP_TTL_MS
+    ) {
+      pinLoginIpFailures.delete(ip);
+    }
+  }
+}
+
+function recordPinIpFailure(ip: string, now: number): {
+  locked: boolean;
+  remainingAttempts: number;
+} {
+  pruneStaleIpFailures(now);
+  const prev = pinLoginIpFailures.get(ip);
+  const activeCount =
+    prev && now - prev.lastAttemptMs < PIN_IP_TTL_MS ? prev.count : 0;
+  const nextCount = activeCount + 1;
+  const locked = nextCount >= PIN_IP_MAX_ATTEMPTS;
+
+  pinLoginIpFailures.set(ip, {
+    count: locked ? 0 : nextCount,
+    lockedUntilMs: locked ? now + PIN_IP_LOCK_MS : null,
+    lastAttemptMs: now,
+  });
+
+  return {
+    locked,
+    remainingAttempts: Math.max(0, PIN_IP_MAX_ATTEMPTS - nextCount),
+  };
+}
+
 interface DecodedTokenClaims {
   issHost: string | null;
   expMs: number | null;
@@ -1185,11 +1374,24 @@ export function createSupabaseAdminRouter(): Router {
       });
       return;
     }
-    if (role === 'wali_santri' && initialPin && !isValidSixDigitPin(initialPin)) {
-      res.status(400).json({
-        error: 'PIN awal wali santri harus berupa tepat 6 digit angka.',
-      });
-      return;
+    if (role === 'wali_santri' && initialPin) {
+      if (!isValidSixDigitPin(initialPin)) {
+        res.status(400).json({
+          error: 'PIN awal wali santri harus berupa tepat 6 digit angka.',
+        });
+        return;
+      }
+      if (env.serviceRoleKey) {
+        const pinUniqueCheck = await ensurePinIsUniqueForWali(
+          adminClient,
+          env.serviceRoleKey,
+          initialPin
+        );
+        if (!pinUniqueCheck.unique) {
+          res.status(409).json({ error: pinUniqueCheck.error });
+          return;
+        }
+      }
     }
 
     const { data: existingUsername } = await adminClient
@@ -1224,6 +1426,14 @@ export function createSupabaseAdminRouter(): Router {
           role === 'wali_santri' && initialPin
             ? {
                 wali_pin_hash: hashWaliPin(initialPin),
+                ...(env.serviceRoleKey
+                  ? {
+                      wali_pin_lookup: computePinLookupDigest(
+                        initialPin,
+                        env.serviceRoleKey
+                      ),
+                    }
+                  : {}),
                 wali_pin_set_at: new Date().toISOString(),
                 wali_pin_failed_attempts: 0,
                 wali_pin_locked_until: null,
@@ -2183,9 +2393,13 @@ export function createSupabaseAdminRouter(): Router {
     }
 
     const namaLengkap = String(req.body?.nama_lengkap ?? '').trim();
-    const usernameInput = String(req.body?.username ?? profile.username ?? '')
+    const rawRequestedUsername = String(req.body?.username ?? '')
       .trim()
       .toLowerCase();
+    const existingUsername =
+      typeof profile.username === 'string'
+        ? profile.username.trim().toLowerCase()
+        : '';
     const noWa = String(req.body?.no_wa ?? '').trim();
     const emailInput = req.body?.email
       ? String(req.body.email).trim().toLowerCase()
@@ -2202,7 +2416,10 @@ export function createSupabaseAdminRouter(): Router {
       res.status(400).json({ error: 'Nama lengkap wali wajib diisi (minimal 2 karakter).' });
       return;
     }
-    if (!/^[a-z0-9._-]{3,50}$/.test(usernameInput)) {
+    if (
+      rawRequestedUsername &&
+      !/^[a-z0-9._-]{3,50}$/.test(rawRequestedUsername)
+    ) {
       res.status(400).json({
         error:
           'Username wajib 3-50 karakter (huruf kecil, angka, titik, garis bawah, atau tanda hubung).',
@@ -2238,20 +2455,46 @@ export function createSupabaseAdminRouter(): Router {
         res.status(400).json({ error: 'Konfirmasi PIN tidak cocok.' });
         return;
       }
+      const pinUniqueCheck = await ensurePinIsUniqueForWali(
+        adminClient,
+        env.serviceRoleKey,
+        pin,
+        tokenCheck.user.id
+      );
+      if (!pinUniqueCheck.unique) {
+        res.status(409).json({ error: pinUniqueCheck.error });
+        return;
+      }
     }
 
-    const { data: usernameConflict } = await adminClient
-      .from('profiles')
-      .select('id')
-      .ilike('username', usernameInput)
-      .neq('id', tokenCheck.user.id)
-      .maybeSingle();
+    let usernameInput = rawRequestedUsername || existingUsername;
+    if (usernameInput && /^[a-z0-9._-]{3,50}$/.test(usernameInput)) {
+      const { data: usernameConflict } = await adminClient
+        .from('profiles')
+        .select('id')
+        .ilike('username', usernameInput)
+        .neq('id', tokenCheck.user.id)
+        .maybeSingle();
 
-    if (usernameConflict) {
-      res.status(409).json({
-        error: `Username "${usernameInput}" sudah dipakai akun lain. Silakan pilih username berbeda.`,
-      });
-      return;
+      if (usernameConflict) {
+        if (rawRequestedUsername) {
+          res.status(409).json({
+            error: `Username "${usernameInput}" sudah dipakai akun lain. Silakan pilih username berbeda.`,
+          });
+          return;
+        }
+        usernameInput = await generateUniqueWaliUsername(
+          adminClient,
+          namaLengkap,
+          tokenCheck.user.id
+        );
+      }
+    } else {
+      usernameInput = await generateUniqueWaliUsername(
+        adminClient,
+        namaLengkap,
+        tokenCheck.user.id
+      );
     }
 
     const hasLinkedAlready = (existingLinkedCount ?? 0) > 0;
@@ -2338,6 +2581,10 @@ export function createSupabaseAdminRouter(): Router {
     };
     if (pin) {
       nextAppMeta.wali_pin_hash = hashWaliPin(pin);
+      nextAppMeta.wali_pin_lookup = computePinLookupDigest(
+        pin,
+        env.serviceRoleKey
+      );
       nextAppMeta.wali_pin_set_at = new Date().toISOString();
       nextAppMeta.wali_pin_failed_attempts = 0;
       nextAppMeta.wali_pin_locked_until = null;
@@ -2395,7 +2642,9 @@ export function createSupabaseAdminRouter(): Router {
     }
 
     const namaLengkap = String(req.body?.nama_lengkap ?? '').trim();
-    const username = String(req.body?.username ?? '').trim().toLowerCase();
+    const requestedUsername = String(req.body?.username ?? '')
+      .trim()
+      .toLowerCase();
     const emailInput = String(req.body?.email ?? '').trim().toLowerCase();
     const noWa = String(req.body?.no_wa ?? '').trim();
     const santriId = Number(req.body?.santri_id);
@@ -2406,7 +2655,7 @@ export function createSupabaseAdminRouter(): Router {
       res.status(400).json({ error: 'Nama lengkap wali wajib diisi (minimal 2 karakter).' });
       return;
     }
-    if (!/^[a-z0-9._-]{3,50}$/.test(username)) {
+    if (requestedUsername && !/^[a-z0-9._-]{3,50}$/.test(requestedUsername)) {
       res.status(400).json({
         error:
           'Username wajib 3-50 karakter (huruf kecil, angka, titik, garis bawah, atau tanda hubung).',
@@ -2441,26 +2690,22 @@ export function createSupabaseAdminRouter(): Router {
       return;
     }
 
-    const [{ data: existingUsername }, { data: santriRow, error: santriErr }] =
-      await Promise.all([
-        adminClient
-          .from('profiles')
-          .select('id')
-          .ilike('username', username)
-          .maybeSingle(),
-        adminClient
-          .from('santri')
-          .select('id, nomor_induk, nama_santri, kelas, wali_user_id, status_aktif')
-          .eq('id', santriId)
-          .maybeSingle(),
-      ]);
-
-    if (existingUsername) {
-      res.status(409).json({
-        error: `Username "${username}" sudah dipakai. Silakan gunakan username lain.`,
-      });
+    const pinUniqueCheck = await ensurePinIsUniqueForWali(
+      adminClient,
+      env.serviceRoleKey,
+      pin
+    );
+    if (!pinUniqueCheck.unique) {
+      res.status(409).json({ error: pinUniqueCheck.error });
       return;
     }
+
+    const { data: santriRow, error: santriErr } = await adminClient
+      .from('santri')
+      .select('id, nomor_induk, nama_santri, kelas, wali_user_id, status_aktif')
+      .eq('id', santriId)
+      .maybeSingle();
+
     if (santriErr || !santriRow || santriRow.status_aktif !== 'aktif') {
       res.status(404).json({ error: 'Data santri aktif tidak ditemukan.' });
       return;
@@ -2470,6 +2715,23 @@ export function createSupabaseAdminRouter(): Router {
         error: `Santri ${santriRow.nama_santri} (${santriRow.nomor_induk}) sudah terhubung ke akun wali lain.`,
       });
       return;
+    }
+
+    let username = requestedUsername;
+    if (username) {
+      const { data: existingUsername } = await adminClient
+        .from('profiles')
+        .select('id')
+        .ilike('username', username)
+        .maybeSingle();
+      if (existingUsername) {
+        res.status(409).json({
+          error: `Username "${username}" sudah dipakai. Silakan gunakan username lain.`,
+        });
+        return;
+      }
+    } else {
+      username = await generateUniqueWaliUsername(adminClient, namaLengkap);
     }
 
     const finalEmail = emailInput || buildSyntheticSipondokEmail(username);
@@ -2499,6 +2761,7 @@ export function createSupabaseAdminRouter(): Router {
         },
         app_metadata: {
           wali_pin_hash: hashWaliPin(pin),
+          wali_pin_lookup: computePinLookupDigest(pin, env.serviceRoleKey),
           wali_pin_set_at: new Date().toISOString(),
           wali_pin_failed_attempts: 0,
           wali_pin_locked_until: null,
@@ -2679,12 +2942,24 @@ export function createSupabaseAdminRouter(): Router {
       }
     }
 
+    const pinUniqueCheck = await ensurePinIsUniqueForWali(
+      adminClient,
+      env.serviceRoleKey,
+      pin,
+      tokenCheck.user.id
+    );
+    if (!pinUniqueCheck.unique) {
+      res.status(409).json({ error: pinUniqueCheck.error });
+      return;
+    }
+
     const { error: upErr } = await adminClient.auth.admin.updateUserById(
       tokenCheck.user.id,
       {
         app_metadata: {
           ...currentAppMeta,
           wali_pin_hash: hashWaliPin(pin),
+          wali_pin_lookup: computePinLookupDigest(pin, env.serviceRoleKey),
           wali_pin_set_at: new Date().toISOString(),
           wali_pin_failed_attempts: 0,
           wali_pin_locked_until: null,
@@ -2700,16 +2975,30 @@ export function createSupabaseAdminRouter(): Router {
     res.json({ ok: true, hasPin: true });
   });
 
-  // Login langsung Wali Santri menggunakan Email / Username / NIS Anak + PIN 6 angka
+  // Login langsung Wali Santri menggunakan PIN 6 angka (tanpa perlu username/password; identifier opsional untuk kompatibilitas)
   router.post('/wali/login-pin', async (req: Request, res: Response) => {
+    const clientIp = getClientIp(req);
+    const now = Date.now();
+    const ipRate = pinLoginIpFailures.get(clientIp);
+    if (ipRate?.lockedUntilMs && ipRate.lockedUntilMs > now) {
+      const waitMinutes = Math.max(
+        1,
+        Math.ceil((ipRate.lockedUntilMs - now) / 60000)
+      );
+      res.status(429).json({
+        error: `Terlalu banyak percobaan PIN salah. Silakan coba lagi dalam ${waitMinutes} menit atau gunakan Lupa PIN.`,
+      });
+      return;
+    }
+
     const rawIdentifier = String(
       req.body?.identifier ?? req.body?.username ?? ''
     ).trim();
     const pin = String(req.body?.pin ?? '').trim();
 
-    if (!rawIdentifier || !isValidSixDigitPin(pin)) {
+    if (!isValidSixDigitPin(pin)) {
       res.status(400).json({
-        error: 'Masukkan Email / Username / NIS Anak dan PIN 6 digit angka.',
+        error: 'Masukkan PIN Login berupa tepat 6 digit angka (0–9).',
       });
       return;
     }
@@ -2724,61 +3013,120 @@ export function createSupabaseAdminRouter(): Router {
       return;
     }
 
-    const cleanIdentifier = rawIdentifier.startsWith('@')
-      ? rawIdentifier.slice(1).trim()
-      : rawIdentifier;
-
     let targetProfile: Record<string, unknown> | null = null;
-    if (cleanIdentifier.includes('@')) {
-      const { data } = await adminClient
-        .from('profiles')
-        .select('*')
-        .ilike('email', cleanIdentifier)
-        .maybeSingle();
-      targetProfile = (data as Record<string, unknown> | null) ?? null;
-    } else {
-      const { data: byUsername } = await adminClient
-        .from('profiles')
-        .select('*')
-        .ilike('username', cleanIdentifier)
-        .maybeSingle();
-      if (byUsername) {
-        targetProfile = byUsername as Record<string, unknown>;
-      } else {
-        const { data: santriMatch } = await adminClient
-          .from('santri')
-          .select('wali_user_id')
-          .ilike('nomor_induk', cleanIdentifier)
+    let authUser: MatchedAuthUser | null = null;
+
+    if (rawIdentifier) {
+      const cleanIdentifier = rawIdentifier.startsWith('@')
+        ? rawIdentifier.slice(1).trim()
+        : rawIdentifier;
+
+      if (cleanIdentifier.includes('@')) {
+        const { data } = await adminClient
+          .from('profiles')
+          .select('*')
+          .ilike('email', cleanIdentifier)
           .maybeSingle();
-        if (santriMatch?.wali_user_id) {
-          const { data: byWaliId } = await adminClient
-            .from('profiles')
-            .select('*')
-            .eq('id', santriMatch.wali_user_id)
+        targetProfile = (data as Record<string, unknown> | null) ?? null;
+      } else {
+        const { data: byUsername } = await adminClient
+          .from('profiles')
+          .select('*')
+          .ilike('username', cleanIdentifier)
+          .maybeSingle();
+        if (byUsername) {
+          targetProfile = byUsername as Record<string, unknown>;
+        } else {
+          const { data: santriMatch } = await adminClient
+            .from('santri')
+            .select('wali_user_id')
+            .ilike('nomor_induk', cleanIdentifier)
             .maybeSingle();
-          targetProfile = (byWaliId as Record<string, unknown> | null) ?? null;
+          if (santriMatch?.wali_user_id) {
+            const { data: byWaliId } = await adminClient
+              .from('profiles')
+              .select('*')
+              .eq('id', santriMatch.wali_user_id)
+              .maybeSingle();
+            targetProfile = (byWaliId as Record<string, unknown> | null) ?? null;
+          }
         }
       }
+
+      if (!targetProfile || targetProfile.role !== 'wali_santri') {
+        const ipRes = recordPinIpFailure(clientIp, now);
+        res.status(ipRes.locked ? 429 : 401).json({
+          error: ipRes.locked
+            ? 'Terlalu banyak percobaan PIN salah. Login PIN dikunci sementara selama 5 menit; silakan gunakan menu Lupa PIN.'
+            : 'Akun Wali Santri atau PIN tidak cocok.',
+        });
+        return;
+      }
+
+      const { data: authRes, error: authErr } =
+        await adminClient.auth.admin.getUserById(String(targetProfile.id));
+      if (!authErr && authRes?.user) {
+        authUser = {
+          id: authRes.user.id,
+          email: authRes.user.email,
+          app_metadata: (authRes.user.app_metadata ?? {}) as Record<string, unknown>,
+          user_metadata: (authRes.user.user_metadata ?? {}) as Record<
+            string,
+            unknown
+          >,
+        };
+      }
+    } else {
+      const matchedUsers = await findWaliUsersByPin(
+        adminClient,
+        env.serviceRoleKey,
+        pin
+      );
+
+      if (matchedUsers.length === 0) {
+        const ipRes = recordPinIpFailure(clientIp, now);
+        res.status(ipRes.locked ? 429 : 401).json({
+          error: ipRes.locked
+            ? 'Terlalu banyak percobaan PIN salah. Login PIN dikunci sementara 5 menit; silakan gunakan Lupa PIN melalui Google.'
+            : `PIN 6 angka tidak ditemukan atau salah. Sisa percobaan sebelum kunci sementara: ${ipRes.remainingAttempts} kali.`,
+        });
+        return;
+      }
+
+      if (matchedUsers.length > 1) {
+        res.status(409).json({
+          error:
+            'Terdapat lebih dari satu akun lama dengan kombinasi PIN ini. Silakan masuk menggunakan tombol "Masuk dengan Google" atau menu "Lupa PIN" untuk membuat PIN unik.',
+        });
+        return;
+      }
+
+      authUser = matchedUsers[0]!;
+      const { data: prof } = await adminClient
+        .from('profiles')
+        .select('*')
+        .eq('id', authUser.id)
+        .maybeSingle();
+      targetProfile = (prof as Record<string, unknown> | null) ?? null;
     }
 
-    if (!targetProfile || targetProfile.role !== 'wali_santri') {
-      res.status(401).json({
-        error: 'Akun Wali Santri atau PIN tidak cocok.',
+    if (
+      !targetProfile ||
+      targetProfile.role !== 'wali_santri' ||
+      !authUser ||
+      !authUser.email
+    ) {
+      const ipRes = recordPinIpFailure(clientIp, now);
+      res.status(ipRes.locked ? 429 : 401).json({
+        error: ipRes.locked
+          ? 'Terlalu banyak percobaan PIN salah. Login PIN dikunci sementara 5 menit.'
+          : 'PIN 6 angka tidak ditemukan atau belum terdaftar pada akun Wali Santri.',
       });
       return;
     }
 
-    const userId = String(targetProfile.id);
-    const { data: authRes, error: authErr } =
-      await adminClient.auth.admin.getUserById(userId);
-    if (authErr || !authRes?.user || !authRes.user.email) {
-      res.status(401).json({
-        error: 'Akun Wali Santri atau PIN tidak cocok.',
-      });
-      return;
-    }
-
-    const currentAppMeta = (authRes.user.app_metadata ?? {}) as Record<
+    const userId = authUser.id;
+    const currentAppMeta = (authUser.app_metadata ?? {}) as Record<
       string,
       unknown
     >;
@@ -2816,18 +3164,28 @@ export function createSupabaseAdminRouter(): Router {
             : null,
         },
       });
-      res.status(shouldLock ? 429 : 401).json({
-        error: shouldLock
-          ? 'Salah memasukkan PIN 5 kali. Login PIN dikunci 5 menit; silakan gunakan menu Lupa PIN.'
-          : `PIN salah. Sisa percobaan sebelum kunci sementara: ${5 - nextAttempts} kali.`,
+      const ipRes = recordPinIpFailure(clientIp, now);
+      res.status(shouldLock || ipRes.locked ? 429 : 401).json({
+        error:
+          shouldLock || ipRes.locked
+            ? 'Salah memasukkan PIN 5 kali. Login PIN dikunci 5 menit; silakan gunakan menu Lupa PIN.'
+            : `PIN salah. Sisa percobaan sebelum kunci sementara: ${5 - nextAttempts} kali.`,
       });
       return;
     }
 
-    if (pinMeta.failedAttempts > 0 || pinMeta.lockedUntilMs) {
+    pinLoginIpFailures.delete(clientIp);
+    const expectedLookup = computePinLookupDigest(pin, env.serviceRoleKey);
+    const needsMetaSync =
+      pinMeta.failedAttempts > 0 ||
+      Boolean(pinMeta.lockedUntilMs) ||
+      currentAppMeta.wali_pin_lookup !== expectedLookup;
+
+    if (needsMetaSync) {
       await adminClient.auth.admin.updateUserById(userId, {
         app_metadata: {
           ...currentAppMeta,
+          wali_pin_lookup: expectedLookup,
           wali_pin_failed_attempts: 0,
           wali_pin_locked_until: null,
         },
@@ -2837,7 +3195,7 @@ export function createSupabaseAdminRouter(): Router {
     const { data: linkData, error: linkErr } =
       await adminClient.auth.admin.generateLink({
         type: 'magiclink',
-        email: authRes.user.email,
+        email: authUser.email,
       });
 
     const hashedToken = linkData?.properties?.hashed_token;
@@ -2953,6 +3311,7 @@ export function createSupabaseAdminRouter(): Router {
           app_metadata: {
             ...currentAppMeta,
             wali_pin_hash: null,
+            wali_pin_lookup: null,
             wali_pin_set_at: null,
             wali_pin_failed_attempts: 0,
             wali_pin_locked_until: null,

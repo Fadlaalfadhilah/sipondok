@@ -44,9 +44,8 @@ export function WaliPinSetupGate() {
   // Langkah 2: Data Pribadi Wali
   const [namaLengkap, setNamaLengkap] = useState(user?.nama_lengkap ?? '');
   const [noWa, setNoWa] = useState(user?.no_wa ?? '');
-  const [username, setUsername] = useState(user?.username ?? '');
 
-  // Langkah 3: Buat PIN 6 Angka (sistem bank tanpa password)
+  // Langkah 3: Buat PIN 6 Angka (sistem bank tanpa password & tanpa username)
   const [pin, setPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
   const [showPin, setShowPin] = useState(false);
@@ -57,7 +56,6 @@ export function WaliPinSetupGate() {
     if (!user) return;
     setNamaLengkap(user.nama_lengkap ?? '');
     setNoWa(user.no_wa ?? '');
-    setUsername(user.username ?? '');
   }, [user]);
 
   async function loadOnboardingContext() {
@@ -155,7 +153,6 @@ export function WaliPinSetupGate() {
     setErrorMsg('');
 
     const cleanNama = namaLengkap.trim();
-    const cleanUsername = username.trim().toLowerCase();
     const cleanWa = noWa.trim();
     const cleanPin = pin.replace(/\D/g, '').slice(0, 6);
     const cleanConfirm = confirmPin.replace(/\D/g, '').slice(0, 6);
@@ -177,12 +174,6 @@ export function WaliPinSetupGate() {
 
     if (cleanNama.length < 2) {
       setErrorMsg('Nama lengkap wali santri wajib diisi (minimal 2 karakter).');
-      return;
-    }
-    if (!/^[a-z0-9._-]{3,50}$/.test(cleanUsername)) {
-      setErrorMsg(
-        'Username wajib 3–50 karakter (huruf kecil, angka, titik, garis bawah, atau tanda hubung).'
-      );
       return;
     }
     const waDigits = cleanWa.replace(/\D/g, '');
@@ -214,7 +205,6 @@ export function WaliPinSetupGate() {
 
       const res = await supabaseServerApi.completeWaliOnboarding(token, {
         nama_lengkap: cleanNama,
-        username: cleanUsername,
         no_wa: cleanWa,
         email: user?.email || undefined,
         santri_id: selectedSantriObj ? selectedSantriObj.id : undefined,
@@ -440,45 +430,23 @@ export function WaliPinSetupGate() {
                 />
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor="onb-wa"
-                    className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
-                  >
-                    Nomor WhatsApp Aktif (Wajib)
-                  </label>
-                  <div className="relative">
-                    <Phone className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#C6A66B]" />
-                    <input
-                      id="onb-wa"
-                      type="tel"
-                      required
-                      value={noWa}
-                      onChange={(e) => setNoWa(e.target.value)}
-                      placeholder="081234567890"
-                      className="luxury-input py-2 pl-8 pr-3 text-sm tabular-nums"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="onb-username"
-                    className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
-                  >
-                    Username Login PIN
-                  </label>
+              <div>
+                <label
+                  htmlFor="onb-wa"
+                  className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+                >
+                  Nomor WhatsApp Aktif (Wajib)
+                </label>
+                <div className="relative">
+                  <Phone className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#C6A66B]" />
                   <input
-                    id="onb-username"
-                    type="text"
+                    id="onb-wa"
+                    type="tel"
                     required
-                    value={username}
-                    onChange={(e) =>
-                      setUsername(e.target.value.toLowerCase().replace(/\s+/g, ''))
-                    }
-                    placeholder="wali.hendra"
-                    className="luxury-input px-3.5 py-2 text-sm"
+                    value={noWa}
+                    onChange={(e) => setNoWa(e.target.value)}
+                    placeholder="081234567890"
+                    className="luxury-input py-2 pl-8 pr-3 text-sm tabular-nums"
                   />
                 </div>
               </div>
@@ -583,7 +551,7 @@ export function WaliPinSetupGate() {
               <div className="flex items-start gap-2 text-[11px] text-[#5A5C52] dark:text-[#C9C2B0]">
                 <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#C6A66B]" />
                 <span>
-                  Akun Wali Santri memakai PIN 6 angka tanpa password. Pada kunjungan berikutnya Anda cukup masuk pakai Email / Username / NIS Anak + PIN ini.
+                  Akun Wali Santri memakai PIN 6 angka tanpa username dan tanpa password. Pada kunjungan berikutnya Anda cukup memasukkan PIN 6 angka ini untuk langsung masuk.
                 </span>
               </div>
             </div>

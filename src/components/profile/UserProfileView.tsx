@@ -681,24 +681,26 @@ export function UserProfileView() {
                   </div>
                 </div>
 
-                <div>
-                  <label
-                    htmlFor="profil-username"
-                    className="mb-1.5 block text-xs font-bold text-[#252822] dark:text-[#F8F5ED]"
-                  >
-                    Username Login
-                  </label>
-                  <input
-                    id="profil-username"
-                    type="text"
-                    value={user.username}
-                    readOnly
-                    className="luxury-surface-soft w-full cursor-not-allowed rounded-xl px-3.5 py-2.5 text-sm text-[#5A5C52] dark:text-[#C9C2B0]"
-                  />
-                  <p className="mt-1 text-[11px] text-[#5A5C52] dark:text-[#C9C2B0]/80">
-                    Username bersifat tetap sebagai identitas akun.
-                  </p>
-                </div>
+                {isAdmin && (
+                  <div>
+                    <label
+                      htmlFor="profil-username"
+                      className="mb-1.5 block text-xs font-bold text-[#252822] dark:text-[#F8F5ED]"
+                    >
+                      Username Login
+                    </label>
+                    <input
+                      id="profil-username"
+                      type="text"
+                      value={user.username}
+                      readOnly
+                      className="luxury-surface-soft w-full cursor-not-allowed rounded-xl px-3.5 py-2.5 text-sm text-[#5A5C52] dark:text-[#C9C2B0]"
+                    />
+                    <p className="mt-1 text-[11px] text-[#5A5C52] dark:text-[#C9C2B0]/80">
+                      Username bersifat tetap sebagai identitas akun staf.
+                    </p>
+                  </div>
+                )}
 
                 <div>
                   <label
