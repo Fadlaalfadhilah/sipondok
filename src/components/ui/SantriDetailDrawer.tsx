@@ -17,6 +17,7 @@ import type {
 import {
   formatRupiah,
   formatTanggalIndonesia,
+  getStatusVerifikasiLabel,
   isPastDueDate,
   isValidWhatsAppContact,
 } from '../../utils/sipondokLogic';
@@ -290,14 +291,33 @@ export function SantriDetailDrawer() {
                       key={p.id}
                       className="flex items-start justify-between gap-3 p-3.5 text-xs"
                     >
-                      <div>
-                        <p className="font-bold text-[#252822] dark:text-[#F8F5ED]">
-                          {p.jenis_pembayaran}
-                        </p>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="font-bold text-[#252822] dark:text-[#F8F5ED]">
+                            {p.jenis_pembayaran}
+                          </p>
+                          <span
+                            className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                              p.status_verifikasi === 'sah'
+                                ? 'bg-[#194B3C]/12 text-[#123D32] dark:bg-[#194B3C]/40 dark:text-[#D5EFE4]'
+                                : p.status_verifikasi === 'menunggu_verifikasi'
+                                  ? 'bg-[#C6A66B]/20 text-[#8B6A2E] dark:text-[#E2C893]'
+                                  : 'bg-[#762F3B]/15 text-[#762F3B] dark:text-[#E89AA6]'
+                            }`}
+                          >
+                            {getStatusVerifikasiLabel(p.status_verifikasi)}
+                          </span>
+                        </div>
                         <p className="text-[#5A5C52] dark:text-[#C9C2B0]">
                           {p.nomor_kuitansi} · {p.metode_pembayaran} ·{' '}
                           {formatTanggalIndonesia(p.tanggal_bayar)}
                         </p>
+                        {p.status_verifikasi === 'ditolak' &&
+                          p.alasan_penolakan && (
+                            <p className="mt-0.5 text-[11px] text-[#762F3B] dark:text-[#E89AA6]">
+                              Alasan: {p.alasan_penolakan}
+                            </p>
+                          )}
                       </div>
                       <p className="font-bold text-[#194B3C] dark:text-[#C6A66B] tabular-nums shrink-0">
                         {formatRupiah(Number(p.nominal))}

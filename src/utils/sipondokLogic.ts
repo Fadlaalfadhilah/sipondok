@@ -1,12 +1,17 @@
 import type {
   AdminRoute,
+  AuthUser,
   JenisTransaksiTabungan,
+  MetodePembayaran,
   MonthlyChartPoint,
   PembayaranRow,
   PengumumanPondok,
   SantriRow,
+  StatusLunas,
+  StatusVerifikasi,
   TabunganTxRow,
   TunggakanRow,
+  UnifiedNotificationItem,
   WaliLinkRequest,
   WaliRoute,
 } from '../types/sipondok';
@@ -106,6 +111,45 @@ export function isPastDueDate(
 }
 
 /**
+ * Cek apakah tagihan belum lunas mendekati jatuh tempo (hari ini s.d. N hari ke depan).
+ */
+export function isApproachingDueDate(
+  tunggakan: Pick<TunggakanRow, 'sisa_nominal' | 'status_lunas' | 'batas_pembayaran'>,
+  referenceDate?: string,
+  withinDays = 7
+): boolean {
+  if (tunggakan.status_lunas === 'lunas' || Number(tunggakan.sisa_nominal) <= 0) {
+    return false;
+  }
+  const refStr = (referenceDate ?? new Date().toISOString().slice(0, 10)).slice(0, 10);
+  const dueStr = tunggakan.batas_pembayaran.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(refStr) || !/^\d{4}-\d{2}-\d{2}$/.test(dueStr)) {
+    return false;
+  }
+  if (dueStr < refStr) return false;
+  const refMs = Date.parse(`${refStr}T00:00:00Z`);
+  const dueMs = Date.parse(`${dueStr}T00:00:00Z`);
+  const diffDays = Math.round((dueMs - refMs) / 86_400_000);
+  return diffDays >= 0 && diffDays <= withinDays;
+}
+
+function isWithinRecentDays(
+  timestampOrDate: string | null | undefined,
+  referenceDate?: string,
+  withinDays = 14
+): boolean {
+  const raw = (timestampOrDate ?? '').trim().slice(0, 10);
+  const refStr = (referenceDate ?? new Date().toISOString().slice(0, 10)).slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw) || !/^\d{4}-\d{2}-\d{2}$/.test(refStr)) {
+    return false;
+  }
+  const dMs = Date.parse(`${raw}T00:00:00Z`);
+  const refMs = Date.parse(`${refStr}T00:00:00Z`);
+  const diffDays = Math.round((refMs - dMs) / 86_400_000);
+  return diffDays >= 0 && diffDays <= withinDays;
+}
+
+/**
  * Validasi nomor WhatsApp sederhana untuk pengiriman informasi tunggakan (UC-06 6a).
  */
 export function isValidWhatsAppContact(phone: string): boolean {
@@ -154,6 +198,192 @@ export function calculateNewSavingsBalance(
   return {
     ok: true,
     saldoBaru: saldoSebelumnya - nominal,
+  };
+}
+
+export function isBsiMethod(metode: MetodePembayaran | string): boolean {
+  return metode === 'Transfer BSI' || metode === 'Virtual Account BSI';
+}
+
+export function getStatusVerifikasiLabel(
+  status: StatusVerifikasi | string
+): string {
+  if (status === 'sah') return 'Sah';
+  if (status === 'menunggu_verifikasi') return 'Menunggu Verifikasi';
+  return 'Ditolak';
+}
+
+export interface PaymentValidationResult {
+  ok: boolean;
+  availableRemaining: number;
+  error?: string;
+}
+
+/**
+ * Validasi nominal pembayaran agar tidak pernah melebihi sisa tagihan
+ * (termasuk memperhitungkan pengajuan lain yang masih menunggu verifikasi).
+ */
+export function validatePaymentNominalAgainstRemaining(params: {
+  nominal: number;
+  sisaNominal: number;
+  pendingNominal?: number;
+}): PaymentValidationResult {
+  const sisa = Math.max(0, Number(params.sisaNominal) || 0);
+  const pending = Math.max(0, Number(params.pendingNominal ?? 0) || 0);
+  const availableRemaining = Math.max(0, sisa - pending);
+  const nominal = Number(params.nominal);
+
+  if (sisa <= 0) {
+    return {
+      ok: false,
+      availableRemaining: 0,
+      error: 'Tagihan ini sudah lunas (sisa tagihan Rp0).',
+    };
+  }
+
+  if (!Number.isFinite(nominal) || nominal <= 0) {
+    return {
+      ok: false,
+      availableRemaining,
+      error: 'Nominal pembayaran harus lebih dari Rp0.',
+    };
+  }
+
+  if (nominal > sisa) {
+    return {
+      ok: false,
+      availableRemaining,
+      error: `Nominal pembayaran (${formatRupiah(nominal)}) tidak boleh melebihi sisa tagihan (${formatRupiah(sisa)}).`,
+    };
+  }
+
+  if (pending > 0 && nominal > availableRemaining) {
+    return {
+      ok: false,
+      availableRemaining,
+      error: `Nominal melebihi sisa tagihan yang belum diajukan (${formatRupiah(availableRemaining)}), karena ada ${formatRupiah(pending)} menunggu verifikasi Admin.`,
+    };
+  }
+
+  return {
+    ok: true,
+    availableRemaining,
+  };
+}
+
+export interface BillSettlementResult {
+  ok: boolean;
+  sisaBaru?: number;
+  statusLunas?: StatusLunas;
+  error?: string;
+}
+
+/**
+ * Menghitung sisa tagihan dan status_lunas baru setelah pembayaran SAH diverifikasi.
+ */
+export function computeBillStateAfterVerifiedPayment(params: {
+  nominalTagihan: number;
+  sisaNominal: number;
+  nominalBayar: number;
+}): BillSettlementResult {
+  const nominalTagihan = Number(params.nominalTagihan) || 0;
+  const sisaNominal = Number(params.sisaNominal) || 0;
+  const nominalBayar = Number(params.nominalBayar);
+
+  const check = validatePaymentNominalAgainstRemaining({
+    nominal: nominalBayar,
+    sisaNominal,
+  });
+  if (!check.ok) {
+    return { ok: false, error: check.error };
+  }
+
+  const sisaBaru = Math.max(0, sisaNominal - nominalBayar);
+  let statusLunas: StatusLunas;
+  if (sisaBaru <= 0) {
+    statusLunas = 'lunas';
+  } else if (sisaBaru < nominalTagihan) {
+    statusLunas = 'sebagian';
+  } else {
+    statusLunas = 'belum_lunas';
+  }
+
+  return {
+    ok: true,
+    sisaBaru,
+    statusLunas,
+  };
+}
+
+export interface PaymentVerificationSimulationResult {
+  ok: boolean;
+  nextPaymentStatus?: StatusVerifikasi;
+  nextSisaNominal?: number;
+  nextStatusLunas?: StatusLunas;
+  alasanPenolakan?: string | null;
+  error?: string;
+}
+
+/**
+ * Simulasi aturan verifikasi pembayaran oleh Admin (anti double-verify,
+ * penolakan tidak mengurangi sisa tagihan, persetujuan mengurangi sisa tagihan).
+ */
+export function applyPaymentVerificationDecision(params: {
+  currentStatus: StatusVerifikasi;
+  nominalBayar: number;
+  nominalTagihan: number;
+  sisaNominal: number;
+  decision: 'sah' | 'ditolak';
+  alasanPenolakan?: string | null;
+}): PaymentVerificationSimulationResult {
+  if (params.currentStatus !== 'menunggu_verifikasi') {
+    return {
+      ok: false,
+      error: `Pembayaran sudah diproses sebelumnya (${getStatusVerifikasiLabel(params.currentStatus)}).`,
+    };
+  }
+
+  if (params.decision === 'ditolak') {
+    const cleanReason = (params.alasanPenolakan ?? '').trim();
+    if (cleanReason.length < 3) {
+      return {
+        ok: false,
+        error: 'Alasan penolakan wajib diisi minimal 3 karakter.',
+      };
+    }
+    return {
+      ok: true,
+      nextPaymentStatus: 'ditolak',
+      nextSisaNominal: Number(params.sisaNominal) || 0,
+      nextStatusLunas:
+        Number(params.sisaNominal) <= 0
+          ? 'lunas'
+          : Number(params.sisaNominal) < Number(params.nominalTagihan)
+            ? 'sebagian'
+            : 'belum_lunas',
+      alasanPenolakan: cleanReason,
+    };
+  }
+
+  const settled = computeBillStateAfterVerifiedPayment({
+    nominalTagihan: params.nominalTagihan,
+    sisaNominal: params.sisaNominal,
+    nominalBayar: params.nominalBayar,
+  });
+
+  if (!settled.ok) {
+    return {
+      ok: false,
+      error: settled.error,
+    };
+  }
+
+  return {
+    ok: true,
+    nextPaymentStatus: 'sah',
+    nextSisaNominal: settled.sisaBaru,
+    nextStatusLunas: settled.statusLunas,
+    alasanPenolakan: null,
   };
 }
 
@@ -384,11 +614,17 @@ export function buildAdminActivityTimeline(params: {
   const items: AdminTimelineEntry[] = [];
 
   for (const p of params.pembayaran.slice(0, 6)) {
+    const statusLabel =
+      p.status_verifikasi === 'sah'
+        ? 'Terverifikasi Sah'
+        : p.status_verifikasi === 'menunggu_verifikasi'
+          ? 'Menunggu Verifikasi'
+          : 'Ditolak';
     items.push({
       id: `pay-${p.id}`,
       kind: 'pembayaran',
       title: `${p.nama_santri} · ${p.jenis_pembayaran}`,
-      subtitle: `${p.metode_pembayaran} (${p.status_verifikasi === 'sah' ? 'Terverifikasi Sah' : 'Ditolak'})`,
+      subtitle: `${p.metode_pembayaran} (${statusLabel})`,
       amountLabel: formatRupiah(Number(p.nominal)),
       dateIso: p.tanggal_bayar,
       route: 'pembayaran',
@@ -515,7 +751,10 @@ export interface AdminPriorityNotification {
   priority: AdminPriorityLevel;
   priorityLabel: 'Prioritas Utama' | 'Perlu Tindakan' | 'Informasi';
   category:
+    | 'Wali Baru Terdaftar'
+    | 'Verifikasi Pembayaran'
     | 'Lewat Batas Bayar'
+    | 'Mendekati Jatuh Tempo'
     | 'Pengajuan Wali'
     | 'Kontak WA Tidak Valid'
     | 'Pembayaran Ditolak'
@@ -549,8 +788,8 @@ function normalizeSortTimestamp(
 }
 
 /**
- * Menyusun daftar notifikasi Admin saat login dari data Supabase,
- * diurutkan berdasarkan tanggal terbaru dengan tetap menandai tingkat prioritasnya.
+ * Menyusun daftar notifikasi Admin dari data Supabase,
+ * diurutkan berdasarkan tanggal terbaru dengan tingkat prioritas operasional.
  */
 export function buildAdminPriorityNotifications(params: {
   tunggakan: Array<
@@ -589,6 +828,9 @@ export function buildAdminPriorityNotifications(params: {
   >;
   waliRequests?: Array<
     Pick<WaliLinkRequest, 'id' | 'status' | 'nomor_induk_input' | 'created_at' | 'wali' | 'santri'>
+  >;
+  waliProfiles?: Array<
+    Pick<AuthUser, 'id' | 'nama_lengkap' | 'username' | 'no_wa' | 'role' | 'created_at'>
   >;
   referenceDate?: string;
 }): AdminPriorityNotification[] {
@@ -656,9 +898,96 @@ export function buildAdminPriorityNotifications(params: {
     });
   }
 
-  // Prioritas 2A: Tagihan aktif dengan kontak WhatsApp tidak valid
+  // Prioritas 1C: Wali Santri baru mendaftar (KHUSUS ADMIN)
+  const recentNewWali = [...(params.waliProfiles ?? [])]
+    .filter(
+      (w) =>
+        w.role === 'wali_santri' &&
+        (!w.created_at || isWithinRecentDays(w.created_at, refDate, 30))
+    )
+    .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''))
+    .slice(0, 8);
+
+  for (const w of recentNewWali) {
+    const waText = w.no_wa ? ` · WA ${w.no_wa}` : '';
+    items.push({
+      id: `prio1-new-wali-${w.id}`,
+      priority: 1,
+      priorityLabel: 'Prioritas Utama',
+      category: 'Wali Baru Terdaftar',
+      title: `Wali Santri Baru: ${w.nama_lengkap}`,
+      description: `Akun @${w.username}${waText} baru mendaftar ke portal RANIA.`,
+      dateIso: String(w.created_at || refDate).slice(0, 10),
+      createdAt: w.created_at,
+      sortTimestamp: normalizeSortTimestamp(w.created_at, refDate),
+      route: 'wali-list',
+    });
+  }
+
+  // Prioritas 1D: Pembayaran Wali menunggu verifikasi bukti transfer Admin
+  const pendingPayments = [...params.pembayaran]
+    .filter((p) => p.status_verifikasi === 'menunggu_verifikasi')
+    .sort((a, b) =>
+      normalizeSortTimestamp(b.created_at, b.tanggal_bayar).localeCompare(
+        normalizeSortTimestamp(a.created_at, a.tanggal_bayar)
+      )
+    )
+    .slice(0, 10);
+
+  for (const p of pendingPayments) {
+    items.push({
+      id: `prio1-pending-pay-${p.id}`,
+      priority: 1,
+      priorityLabel: 'Prioritas Utama',
+      category: 'Verifikasi Pembayaran',
+      title: `Verifikasi Bayar: ${p.nama_santri} · ${p.jenis_pembayaran}`,
+      description: `Pengajuan ${p.metode_pembayaran} dari Wali menunggu pemeriksaan bukti & persetujuan Admin.`,
+      amountLabel: formatRupiah(Number(p.nominal)),
+      dateIso: String(p.tanggal_bayar || p.created_at || '').slice(0, 10),
+      createdAt: p.created_at,
+      sortTimestamp: normalizeSortTimestamp(p.created_at, p.tanggal_bayar),
+      route: 'pembayaran',
+      santriId: p.santri_id,
+    });
+  }
+
+  // Prioritas 2A: Tagihan mendekati tanggal jatuh tempo (0-7 hari)
+  const approachingBills = unpaid
+    .filter((t) => !overdueIds.has(t.id) && isApproachingDueDate(t, refDate, 7))
+    .sort((a, b) => a.batas_pembayaran.localeCompare(b.batas_pembayaran))
+    .slice(0, 8);
+
+  const approachingIds = new Set<number>();
+  for (const t of approachingBills) {
+    approachingIds.add(t.id);
+    const invalidWa = !isValidWhatsAppContact(t.no_wa_wali ?? '');
+    const ts = t.updated_at || t.created_at;
+    items.push({
+      id: `prio2-soon-${t.id}`,
+      priority: 2,
+      priorityLabel: 'Perlu Tindakan',
+      category: 'Mendekati Jatuh Tempo',
+      title: `${t.nama_santri} (${t.kelas}) · ${t.jenis_tagihan}`,
+      description: `Jatuh tempo ${formatTanggalIndonesia(t.batas_pembayaran)}${
+        invalidWa ? ' · Nomor WA wali belum valid' : ' · Segera kirim pengingat'
+      }.`,
+      amountLabel: formatRupiah(Number(t.sisa_nominal)),
+      dateIso: String(ts || t.batas_pembayaran || '').slice(0, 10),
+      createdAt: ts,
+      sortTimestamp: normalizeSortTimestamp(ts, t.batas_pembayaran),
+      route: 'tunggakan',
+      santriId: t.santri_id,
+    });
+  }
+
+  // Prioritas 2B: Tagihan aktif dengan kontak WhatsApp tidak valid
   const invalidWaBills = unpaid
-    .filter((t) => !overdueIds.has(t.id) && !isValidWhatsAppContact(t.no_wa_wali ?? ''))
+    .filter(
+      (t) =>
+        !overdueIds.has(t.id) &&
+        !approachingIds.has(t.id) &&
+        !isValidWhatsAppContact(t.no_wa_wali ?? '')
+    )
     .sort((a, b) =>
       normalizeSortTimestamp(b.updated_at || b.created_at, b.batas_pembayaran).localeCompare(
         normalizeSortTimestamp(a.updated_at || a.created_at, a.batas_pembayaran)
@@ -688,7 +1017,7 @@ export function buildAdminPriorityNotifications(params: {
     });
   }
 
-  // Prioritas 2B: Pembayaran berstatus ditolak terbaru
+  // Prioritas 2C: Pembayaran berstatus ditolak terbaru
   const rejectedPayments = [...params.pembayaran]
     .filter((p) => p.status_verifikasi === 'ditolak')
     .sort((a, b) =>
@@ -696,7 +1025,7 @@ export function buildAdminPriorityNotifications(params: {
         normalizeSortTimestamp(a.created_at, a.tanggal_bayar)
       )
     )
-    .slice(0, 5);
+    .slice(0, 6);
 
   for (const p of rejectedPayments) {
     items.push({
@@ -717,15 +1046,20 @@ export function buildAdminPriorityNotifications(params: {
     });
   }
 
-  // Prioritas 2C: Tagihan aktif mendekati batas pembayaran
+  // Prioritas 2D: Tagihan aktif lainnya
   const upcomingBills = unpaid
-    .filter((t) => !overdueIds.has(t.id) && !invalidWaIds.has(t.id))
+    .filter(
+      (t) =>
+        !overdueIds.has(t.id) &&
+        !approachingIds.has(t.id) &&
+        !invalidWaIds.has(t.id)
+    )
     .sort((a, b) =>
       normalizeSortTimestamp(b.created_at || b.updated_at, b.batas_pembayaran).localeCompare(
         normalizeSortTimestamp(a.created_at || a.updated_at, a.batas_pembayaran)
       )
     )
-    .slice(0, 5);
+    .slice(0, 6);
 
   for (const t of upcomingBills) {
     const ts = t.created_at || t.updated_at;
@@ -752,7 +1086,7 @@ export function buildAdminPriorityNotifications(params: {
         normalizeSortTimestamp(a.created_at, a.tanggal)
       )
     )
-    .slice(0, 5);
+    .slice(0, 6);
 
   for (const ann of latestAnnouncements) {
     items.push({
@@ -777,7 +1111,7 @@ export function buildAdminPriorityNotifications(params: {
         normalizeSortTimestamp(a.created_at, a.tanggal_bayar)
       )
     )
-    .slice(0, 5);
+    .slice(0, 6);
 
   for (const p of recentValidPayments) {
     items.push({
@@ -822,6 +1156,7 @@ export interface WaliLoginNotification {
   sortTimestamp: string;
   isUrgent?: boolean;
   route: WaliRoute;
+  santriId?: number;
 }
 
 /**
@@ -847,7 +1182,7 @@ export function buildWaliLoginNotifications(params: {
       | 'terakhir_dikirim'
       | 'created_at'
       | 'updated_at'
-    >
+    > & { santri_id?: number }
   >;
   pembayaran?: Array<
     Pick<
@@ -861,7 +1196,7 @@ export function buildWaliLoginNotifications(params: {
       | 'status_verifikasi'
       | 'alasan_penolakan'
       | 'created_at'
-    >
+    > & { santri_id?: number; diverifikasi_pada?: string | null }
   >;
   tabungan?: Array<
     Pick<
@@ -873,7 +1208,7 @@ export function buildWaliLoginNotifications(params: {
       | 'tanggal_transaksi'
       | 'keterangan'
       | 'created_at'
-    >
+    > & { santri_id?: number }
   >;
   referenceDate?: string;
 }): WaliLoginNotification[] {
@@ -887,7 +1222,7 @@ export function buildWaliLoginNotifications(params: {
         normalizeSortTimestamp(a.created_at, a.tanggal)
       )
     )
-    .slice(0, 8);
+    .slice(0, 10);
 
   for (const ann of sortedAnnouncements) {
     items.push({
@@ -918,65 +1253,100 @@ export function buildWaliLoginNotifications(params: {
         )
       )
     )
-    .slice(0, 6);
+    .slice(0, 10);
 
   for (const t of unpaid) {
     const overdue = isPastDueDate(t, refDate);
+    const approaching = !overdue && isApproachingDueDate(t, refDate, 7);
+    const newlyIssued =
+      !overdue &&
+      !approaching &&
+      isWithinRecentDays(t.created_at, refDate, 14);
     const sentInfo =
       t.status_pengiriman === 'terkirim' && t.terakhir_dikirim
         ? ` · Pengingat dikirim ${formatTanggalIndonesia(t.terakhir_dikirim)}`
         : '';
     const dateBase = t.terakhir_dikirim || t.batas_pembayaran;
     const ts = t.updated_at || t.created_at;
-    items.push({
-      id: `wali-tag-${t.id}`,
-      tier: 2,
-      badgeLabel: overdue
-        ? 'Lewat Batas Bayar'
+
+    const notifId = overdue
+      ? `wali-tag-overdue-${t.id}`
+      : approaching
+        ? `wali-tag-soon-${t.id}`
+        : `wali-tag-${t.id}`;
+
+    const badgeLabel = overdue
+      ? 'Lewat Batas Bayar'
+      : approaching
+        ? 'Mendekati Jatuh Tempo'
         : t.status_pengiriman === 'terkirim'
           ? 'Pengingat Admin'
-          : 'Tagihan Aktif',
+          : newlyIssued
+            ? 'Tagihan Baru'
+            : 'Tagihan Aktif';
+
+    const statusPrefix = overdue
+      ? 'Tagihan melewati batas pembayaran. '
+      : approaching
+        ? 'Tagihan segera jatuh tempo. '
+        : newlyIssued
+          ? 'Tagihan baru diterbitkan. '
+          : '';
+
+    items.push({
+      id: notifId,
+      tier: 2,
+      badgeLabel,
       category: 'Informasi Tagihan',
       title: `${t.nama_santri} · ${t.jenis_tagihan}`,
-      description: `${t.keterangan ? `${truncateNotificationText(t.keterangan, 70)}. ` : ''}Batas bayar ${formatTanggalIndonesia(
-        t.batas_pembayaran
-      )}${sentInfo}.`,
+      description: `${statusPrefix}${
+        t.keterangan ? `${truncateNotificationText(t.keterangan, 65)}. ` : ''
+      }Batas bayar ${formatTanggalIndonesia(t.batas_pembayaran)}${sentInfo}.`,
       amountLabel: formatRupiah(Number(t.sisa_nominal)),
       dateIso: String(dateBase || ts || '').slice(0, 10),
       createdAt: ts,
       sortTimestamp: normalizeSortTimestamp(ts, dateBase),
-      isUrgent: overdue,
+      isUrgent: overdue || approaching,
       route: 'wali-tunggakan',
+      santriId: t.santri_id,
     });
   }
 
   // 3. Pembaruan pembayaran pribadi santri milik wali terkait
   const recentPayments = [...(params.pembayaran ?? [])]
     .sort((a, b) =>
-      normalizeSortTimestamp(b.created_at, b.tanggal_bayar).localeCompare(
-        normalizeSortTimestamp(a.created_at, a.tanggal_bayar)
+      normalizeSortTimestamp(b.diverifikasi_pada || b.created_at, b.tanggal_bayar).localeCompare(
+        normalizeSortTimestamp(a.diverifikasi_pada || a.created_at, a.tanggal_bayar)
       )
     )
-    .slice(0, 6);
+    .slice(0, 10);
 
   for (const p of recentPayments) {
+    const isSah = p.status_verifikasi === 'sah';
+    const isPending = p.status_verifikasi === 'menunggu_verifikasi';
+    const eventTs = p.diverifikasi_pada || p.created_at;
     items.push({
-      id: `wali-pay-${p.id}`,
+      id: `wali-pay-${p.id}-${p.status_verifikasi}`,
       tier: 3,
-      badgeLabel:
-        p.status_verifikasi === 'sah' ? 'Pembayaran Sah' : 'Perlu Konfirmasi',
+      badgeLabel: isSah
+        ? 'Pembayaran Diverifikasi'
+        : isPending
+          ? 'Menunggu Verifikasi'
+          : 'Pembayaran Ditolak',
       category: 'Pembayaran Terbaru',
       title: `${p.nama_santri} · ${p.jenis_pembayaran}`,
-      description:
-        p.status_verifikasi === 'sah'
-          ? `Dicatat sah oleh Admin melalui ${p.metode_pembayaran}.`
-          : `Status ditolak: ${truncateNotificationText(p.alasan_penolakan || 'Hubungi Admin pondok.', 85)}`,
+      description: isSah
+        ? `Pembayaran melalui ${p.metode_pembayaran} telah diverifikasi sah oleh Admin.`
+        : isPending
+          ? `Pengajuan ${p.metode_pembayaran} telah diterima dan sedang diperiksa Admin pondok.`
+          : `Ditolak Admin: ${truncateNotificationText(p.alasan_penolakan || 'Hubungi Admin pondok.', 85)}`,
       amountLabel: formatRupiah(Number(p.nominal)),
-      dateIso: String(p.tanggal_bayar || p.created_at || '').slice(0, 10),
-      createdAt: p.created_at,
-      sortTimestamp: normalizeSortTimestamp(p.created_at, p.tanggal_bayar),
+      dateIso: String(p.tanggal_bayar || eventTs || '').slice(0, 10),
+      createdAt: eventTs,
+      sortTimestamp: normalizeSortTimestamp(eventTs, p.tanggal_bayar),
       isUrgent: p.status_verifikasi === 'ditolak',
-      route: 'wali-dashboard',
+      route: 'wali-tunggakan',
+      santriId: p.santri_id,
     });
   }
 
@@ -987,7 +1357,7 @@ export function buildWaliLoginNotifications(params: {
         normalizeSortTimestamp(a.created_at, a.tanggal_transaksi)
       )
     )
-    .slice(0, 4);
+    .slice(0, 6);
 
   for (const tx of recentSavings) {
     const isDeposit = tx.jenis_transaksi === 'setoran';
@@ -1007,6 +1377,7 @@ export function buildWaliLoginNotifications(params: {
       createdAt: tx.created_at,
       sortTimestamp: normalizeSortTimestamp(tx.created_at, tx.tanggal_transaksi),
       route: 'wali-tabungan',
+      santriId: tx.santri_id,
     });
   }
 
@@ -1015,6 +1386,70 @@ export function buildWaliLoginNotifications(params: {
       b.sortTimestamp.localeCompare(a.sortTimestamp) ||
       a.tier - b.tier
   );
+}
+
+export function mapAdminNotifsToUnified(
+  items: AdminPriorityNotification[]
+): UnifiedNotificationItem[] {
+  return items.map((item) => ({
+    id: item.id,
+    role: 'admin',
+    priority: item.priority,
+    badgeLabel: item.priorityLabel,
+    category: item.category,
+    title: item.title,
+    description: item.description,
+    amountLabel: item.amountLabel,
+    dateIso: item.dateIso,
+    createdAt: item.createdAt,
+    sortTimestamp: item.sortTimestamp,
+    isUrgent: item.priority === 1,
+    route: item.route,
+    santriId: item.santriId,
+  }));
+}
+
+export function mapWaliNotifsToUnified(
+  items: WaliLoginNotification[]
+): UnifiedNotificationItem[] {
+  return items.map((item) => ({
+    id: item.id,
+    role: 'wali_santri',
+    priority: item.tier,
+    badgeLabel: item.badgeLabel,
+    category: item.category,
+    title: item.title,
+    description: item.description,
+    amountLabel: item.amountLabel,
+    dateIso: item.dateIso,
+    createdAt: item.createdAt,
+    sortTimestamp: item.sortTimestamp,
+    isUrgent: item.isUrgent,
+    route: item.route,
+    santriId: item.santriId,
+    openPengumumanModal: item.category === 'Pengumuman Pondok',
+  }));
+}
+
+export function computeNotificationReadSummary(
+  items: ReadonlyArray<{ id: string }>,
+  readIds: ReadonlyArray<string> | ReadonlySet<string>
+): {
+  readSet: Set<string>;
+  unreadItemsCount: number;
+  readItemsCount: number;
+} {
+  const readSet = readIds instanceof Set ? new Set(readIds) : new Set(readIds);
+  let unreadItemsCount = 0;
+  let readItemsCount = 0;
+  for (const item of items) {
+    if (readSet.has(item.id)) {
+      readItemsCount += 1;
+    } else {
+      unreadItemsCount += 1;
+    }
+  }
+  return { readSet, unreadItemsCount, readItemsCount };
 }
 
 /**
@@ -1110,3 +1545,23 @@ export function filterSantriByKelasAndQuery<
 export function isValidSixDigitPin(pin: string): boolean {
   return /^\d{6}$/.test(pin);
 }
+
+/**
+ * Menambahkan 1 digit angka (0–9) ke input PIN maksimal 6 digit.
+ */
+export function appendPinDigit(currentPin: string, digit: string): string {
+  const cleanCurrent = currentPin.replace(/\D/g, '').slice(0, 6);
+  if (cleanCurrent.length >= 6) return cleanCurrent;
+  const cleanDigit = digit.replace(/\D/g, '').slice(0, 1);
+  if (!cleanDigit) return cleanCurrent;
+  return `${cleanCurrent}${cleanDigit}`;
+}
+
+/**
+ * Menghapus digit terakhir dari input PIN 6 angka.
+ */
+export function removeLastPinDigit(currentPin: string): string {
+  const cleanCurrent = currentPin.replace(/\D/g, '').slice(0, 6);
+  return cleanCurrent.slice(0, -1);
+}
+

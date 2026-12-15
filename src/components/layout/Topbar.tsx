@@ -4,16 +4,25 @@ import {
   ArrowRight,
   Bell,
   CalendarClock,
+  Check,
+  CheckCheck,
+  CheckCircle2,
   ChevronDown,
+  Clock,
   Compass,
   LogOut,
   Megaphone,
   Moon,
   Plus,
+  ReceiptText,
+  RefreshCw,
   Search,
   Sun,
   User,
+  UserCheck,
   Users,
+  Wallet,
+  XCircle,
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useSipondokData } from '../../context/SipondokDataContext';
@@ -21,13 +30,12 @@ import type {
   AppRoute,
   AuthUser,
   SantriRow,
-  TunggakanRow,
+  UnifiedNotificationItem,
 } from '../../types/sipondok';
 import {
   formatRupiah,
   formatTanggalIndonesia,
-  isPastDueDate,
-  isValidWhatsAppContact,
+  formatWaktuIndonesia,
 } from '../../utils/sipondokLogic';
 import { Button } from '../ui/button';
 import {
@@ -126,6 +134,12 @@ const ROUTE_TITLES: Record<
     shortTitle: 'Profil Saya',
     keywords: 'password sandi foto wa',
   },
+  'pengaturan-whatsapp': {
+    section: 'Sistem & Konfigurasi',
+    title: 'Integrasi WhatsApp Cloud API',
+    shortTitle: 'Integrasi WhatsApp',
+    keywords: 'whatsapp meta cloud api webhook template antrean',
+  },
   'pengaturan-supabase': {
     section: 'Sistem & Konfigurasi',
     title: 'Status & Koneksi Supabase',
@@ -189,6 +203,7 @@ const ADMIN_SEARCH_ROUTES: AppRoute[] = [
   'tentang-pondok',
   'pengguna',
   'profil',
+  'pengaturan-whatsapp',
   'pengaturan-supabase',
   'panduan-supabase',
   'rencana-apsi',
@@ -202,16 +217,49 @@ const WALI_SEARCH_ROUTES: AppRoute[] = [
   'wali-profil',
 ];
 
+function getBellItemIcon(item: UnifiedNotificationItem) {
+  switch (item.category) {
+    case 'Wali Baru Terdaftar':
+    case 'Pengajuan Wali':
+      return UserCheck;
+    case 'Verifikasi Pembayaran':
+    case 'Mendekati Jatuh Tempo':
+    case 'Tagihan Aktif':
+      return Clock;
+    case 'Lewat Batas Bayar':
+    case 'Kontak WA Tidak Valid':
+      return AlertTriangle;
+    case 'Pembayaran Ditolak':
+      return XCircle;
+    case 'Pembayaran Terverifikasi':
+      return CheckCircle2;
+    case 'Pengumuman Pondok':
+      return Megaphone;
+    case 'Mutasi Tabungan':
+      return Wallet;
+    case 'Pembayaran Terbaru':
+      return item.isUrgent ? XCircle : ReceiptText;
+    default:
+      return item.isUrgent ? AlertTriangle : Bell;
+  }
+}
+
 export function Topbar({ user, activeRoute, onQuickPay }: TopbarProps) {
   const {
     darkMode,
     toggleDarkMode,
     listSantri,
-    listTunggakan,
-    pengumumanList,
     openSantriDetail,
     setActiveRoute,
     navigateWithIntent,
+    setSelectedWaliSantriId,
+    notifications,
+    readNotificationIds,
+    unreadNotificationCount,
+    notificationsLoading,
+    refreshNotifications,
+    markNotificationsRead,
+    markAllNotificationsRead,
     logout,
   } = useSipondokData();
 
@@ -254,8 +302,7 @@ export function Topbar({ user, activeRoute, onQuickPay }: TopbarProps) {
 
   // Notifications & Profile popovers
   const [notifOpen, setNotifOpen] = useState(false);
-  const [notifRead, setNotifRead] = useState(false);
-  const [alerts, setAlerts] = useState<TunggakanRow[]>([]);
+  const [notifTab, setNotifTab] = useState<'unread' | 'history'>('unread');
   const [profileOpen, setProfileOpen] = useState(false);
   const notifRef = useRef<HTMLDivElement | null>(null);
   const profileRef = useRef<HTMLDivElement | null>(null);
@@ -301,32 +348,6 @@ export function Topbar({ user, activeRoute, onQuickPay }: TopbarProps) {
   }, [searchModalOpen]);
 
   useEffect(() => {
-    let active = true;
-    async function loadNotifs() {
-      try {
-        const list = await listTunggakan();
-        if (!active) return;
-        const important = isAdmin
-          ? list.filter(
-              (t) =>
-                t.status_lunas !== 'lunas' &&
-                (isPastDueDate(t) || !isValidWhatsAppContact(t.no_wa_wali ?? ''))
-            )
-          : list.filter(
-              (t) => t.status_lunas !== 'lunas' && Number(t.sisa_nominal) > 0
-            );
-        setAlerts(important.slice(0, 5));
-      } catch {
-        // Abaikan jika tabel belum siap
-      }
-    }
-    void loadNotifs();
-    return () => {
-      active = false;
-    };
-  }, [isAdmin, listTunggakan]);
-
-  useEffect(() => {
     if (!isAdmin || !searchModalOpen) return;
     const term = searchTerm.trim();
     if (!term) {
@@ -353,9 +374,40 @@ export function Topbar({ user, activeRoute, onQuickPay }: TopbarProps) {
   }, [isAdmin, searchModalOpen, searchTerm, listSantri]);
 
   const routePool = isAdmin ? ADMIN_SEARCH_ROUTES : WALI_SEARCH_ROUTES;
-  const latestAnnouncement = pengumumanList[0] ?? null;
-  const totalNotifItems = alerts.length + (latestAnnouncement ? 1 : 0);
-  const unreadCount = notifRead ? 0 : totalNotifItems;
+  const readSet = useMemo(
+    () => new Set(readNotificationIds),
+    [readNotificationIds]
+  );
+  const unreadNotifications = useMemo(
+    () => notifications.filter((item) => !readSet.has(item.id)),
+    [notifications, readSet]
+  );
+  const displayedNotifications =
+    notifTab === 'unread' ? unreadNotifications : notifications;
+
+  function handleSelectNotification(item: UnifiedNotificationItem) {
+    void markNotificationsRead([item.id]);
+    setNotifOpen(false);
+    if (item.openPengumumanModal) {
+      navigateWithIntent('wali-dashboard', { openPengumumanModal: true });
+      return;
+    }
+    if (!isAdmin && item.santriId) {
+      setSelectedWaliSantriId(item.santriId);
+      navigateWithIntent(item.route, { santriId: item.santriId });
+      return;
+    }
+    if (
+      isAdmin &&
+      item.category === 'Kontak WA Tidak Valid' &&
+      item.santriId
+    ) {
+      setActiveRoute('santri');
+      openSantriDetail(item.santriId);
+      return;
+    }
+    setActiveRoute(item.route);
+  }
 
   return (
     <>
@@ -455,17 +507,28 @@ export function Topbar({ user, activeRoute, onQuickPay }: TopbarProps) {
                 variant="outline"
                 size="icon-sm"
                 onClick={() => {
-                  setNotifOpen((v) => !v);
+                  setNotifOpen((v) => {
+                    const next = !v;
+                    if (next) {
+                      setNotifTab(
+                        unreadNotificationCount > 0 ? 'unread' : 'history'
+                      );
+                      void refreshNotifications({ silent: true });
+                    }
+                    return next;
+                  });
                   setProfileOpen(false);
                 }}
-                aria-label="Notifikasi administrasi"
+                aria-label="Pusat notifikasi"
                 aria-expanded={notifOpen}
                 className="relative h-9 w-9"
               >
                 <Bell className="h-4 w-4 text-foreground" />
-                {unreadCount > 0 && (
+                {unreadNotificationCount > 0 && (
                   <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-sm bg-[#762F3B] px-1 text-[10px] font-bold text-[#FFFDF8] tabular-nums">
-                    {unreadCount}
+                    {unreadNotificationCount > 99
+                      ? '99+'
+                      : unreadNotificationCount}
                   </span>
                 )}
               </Button>
@@ -487,7 +550,7 @@ export function Topbar({ user, activeRoute, onQuickPay }: TopbarProps) {
                     transition={{ duration: 0.16 }}
                     role="region"
                     aria-label="Daftar notifikasi"
-                    className="fixed inset-x-3 top-16 z-40 flex max-h-[75vh] flex-col overflow-hidden rounded-xl border border-[#C6A66B]/45 bg-popover text-popover-foreground shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-88"
+                    className="fixed inset-x-3 top-16 z-40 flex max-h-[78vh] flex-col overflow-hidden rounded-xl border border-[#C6A66B]/45 bg-popover text-popover-foreground shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96"
                   >
                     <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-3">
                       <div>
@@ -495,89 +558,178 @@ export function Topbar({ user, activeRoute, onQuickPay }: TopbarProps) {
                           Pusat Notifikasi
                         </p>
                         <p className="text-[11px] text-muted-foreground">
-                          Pembaruan langsung dari Supabase
+                          {unreadNotificationCount > 0
+                            ? `${unreadNotificationCount} notifikasi belum dibaca`
+                            : 'Semua notifikasi telah dibaca'}
                         </p>
                       </div>
-                      {totalNotifItems > 0 && (
+                      <div className="flex items-center gap-2">
+                        {unreadNotificationCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => void markAllNotificationsRead()}
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
+                          >
+                            <CheckCheck className="h-3.5 w-3.5" />
+                            <span>Tandai semua dibaca</span>
+                          </button>
+                        )}
                         <button
                           type="button"
-                          onClick={() => setNotifRead(true)}
-                          className="shrink-0 text-[11px] font-semibold text-primary hover:underline"
+                          onClick={() => void refreshNotifications({ silent: false })}
+                          aria-label="Muat ulang notifikasi"
+                          title="Segarkan notifikasi"
+                          className="rounded p-1 text-muted-foreground hover:bg-secondary hover:text-foreground"
                         >
-                          Tandai dibaca
+                          <RefreshCw
+                            className={`h-3.5 w-3.5 ${
+                              notificationsLoading ? 'animate-spin' : ''
+                            }`}
+                          />
                         </button>
-                      )}
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 border-b border-border bg-background/60 px-2 py-1.5 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setNotifTab('unread')}
+                        className={`flex-1 rounded-md px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
+                          notifTab === 'unread'
+                            ? 'bg-[#194B3C] text-[#FFFDF8]'
+                            : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+                        }`}
+                      >
+                        Belum Dibaca ({unreadNotificationCount})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setNotifTab('history')}
+                        className={`flex-1 rounded-md px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
+                          notifTab === 'history'
+                            ? 'bg-[#194B3C] text-[#FFFDF8]'
+                            : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+                        }`}
+                      >
+                        Riwayat ({notifications.length})
+                      </button>
                     </div>
 
                     <div className="min-h-0 flex-1 divide-y divide-border overflow-y-auto">
-                      {latestAnnouncement && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setNotifOpen(false);
-                            setActiveRoute(
-                              isAdmin ? 'pengumuman' : 'wali-dashboard'
-                            );
-                          }}
-                          className="flex w-full items-start gap-2.5 bg-background/70 px-4 py-3 text-left transition-colors hover:bg-secondary"
-                        >
-                          <Megaphone className="mt-0.5 h-4 w-4 shrink-0 text-[#C6A66B]" />
-                          <div className="min-w-0 flex-1">
-                            <p className="text-[10px] font-bold uppercase tracking-wider text-[#C6A66B]">
-                              Pengumuman Terbaru
-                            </p>
-                            <p className="mt-0.5 truncate text-xs font-bold text-foreground">
-                              {latestAnnouncement.judul}
-                            </p>
-                            <p className="mt-0.5 text-[11px] text-muted-foreground">
-                              {formatTanggalIndonesia(
-                                latestAnnouncement.tanggal
-                              )}
-                            </p>
-                          </div>
-                        </button>
-                      )}
-
-                      {alerts.length === 0 ? (
-                        <p className="px-4 py-6 text-center text-xs text-muted-foreground">
-                          {isAdmin
-                            ? 'Tidak ada tunggakan lewat batas atau kontak WA bermasalah.'
-                            : 'Tidak ada tagihan aktif saat ini.'}
-                        </p>
+                      {displayedNotifications.length === 0 ? (
+                        <div className="px-4 py-8 text-center">
+                          <Bell className="mx-auto h-6 w-6 text-[#C6A66B]" />
+                          <p className="mt-2 text-xs font-semibold text-foreground">
+                            {notifTab === 'unread'
+                              ? 'Tidak ada notifikasi belum dibaca'
+                              : 'Belum ada riwayat notifikasi'}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-muted-foreground">
+                            {notifTab === 'unread' && notifications.length > 0
+                              ? 'Buka tab Riwayat untuk melihat notifikasi yang sudah dibaca.'
+                              : 'Pembaruan baru akan muncul otomatis secara langsung.'}
+                          </p>
+                        </div>
                       ) : (
-                        alerts.map((t) => {
-                          const badWa =
-                            isAdmin &&
-                            !isValidWhatsAppContact(t.no_wa_wali ?? '');
+                        displayedNotifications.map((item) => {
+                          const Icon = getBellItemIcon(item);
+                          const isRead = readSet.has(item.id);
+                          const dateLabel = item.dateIso
+                            ? formatTanggalIndonesia(item.dateIso)
+                            : '';
+                          const timeLabel = formatWaktuIndonesia(
+                            item.createdAt || item.dateIso
+                          );
+                          const dateTimeText = [dateLabel, timeLabel]
+                            .filter(Boolean)
+                            .join(' · ');
+
                           return (
-                            <button
-                              key={t.id}
-                              type="button"
-                              onClick={() => {
-                                setNotifOpen(false);
-                                if (isAdmin) {
-                                  openSantriDetail(t.santri_id);
-                                } else {
-                                  setActiveRoute('wali-tunggakan');
-                                }
-                              }}
-                              className="flex w-full items-start gap-2.5 px-4 py-3 text-left transition-colors hover:bg-secondary"
+                            <div
+                              key={item.id}
+                              className={`flex items-start gap-2.5 px-4 py-3 transition-colors ${
+                                isRead
+                                  ? 'bg-background/40 opacity-85 hover:bg-secondary/60'
+                                  : item.isUrgent
+                                    ? 'bg-[#762F3B]/[0.05] hover:bg-[#762F3B]/[0.1] dark:bg-[#762F3B]/15'
+                                    : 'bg-[#C6A66B]/[0.06] hover:bg-secondary'
+                              }`}
                             >
-                              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#762F3B] dark:text-[#E89AA6]" />
-                              <div className="min-w-0 flex-1">
-                                <p className="break-words text-xs font-bold text-foreground">
-                                  {t.nama_santri}{' '}
-                                  <span className="font-normal text-muted-foreground">
-                                    ({t.nomor_induk})
-                                  </span>
-                                </p>
-                                <p className="mt-0.5 break-words text-[11px] leading-snug text-muted-foreground">
-                                  {badWa
-                                    ? 'Nomor WA wali tidak valid — perlu perbaikan'
-                                    : `${t.jenis_tagihan} · Sisa ${formatRupiah(Number(t.sisa_nominal))}`}
-                                </p>
-                              </div>
-                            </button>
+                              <button
+                                type="button"
+                                onClick={() => handleSelectNotification(item)}
+                                className="flex min-w-0 flex-1 items-start gap-2.5 text-left"
+                              >
+                                <div
+                                  className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border ${
+                                    item.isUrgent
+                                      ? 'border-[#762F3B]/35 bg-[#762F3B]/12 text-[#762F3B] dark:text-[#F0ABB6]'
+                                      : item.category === 'Pengumuman Pondok'
+                                        ? 'border-[#C6A66B]/45 bg-[#C6A66B]/15 text-[#8B6A2E] dark:text-[#E2C893]'
+                                        : 'border-[#194B3C]/25 bg-[#194B3C]/10 text-[#123D32] dark:text-[#C6A66B]'
+                                  }`}
+                                >
+                                  <Icon className="h-3.5 w-3.5" />
+                                </div>
+
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex flex-wrap items-center justify-between gap-1">
+                                    <div className="flex items-center gap-1.5">
+                                      {!isRead && (
+                                        <span
+                                          aria-label="Belum dibaca"
+                                          className="h-2 w-2 shrink-0 rounded-full bg-[#762F3B] dark:bg-[#C6A66B]"
+                                        />
+                                      )}
+                                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#8B6A2E] dark:text-[#C6A66B]">
+                                        {isAdmin
+                                          ? item.category
+                                          : item.badgeLabel}
+                                      </span>
+                                    </div>
+                                    {dateTimeText && (
+                                      <span className="text-[10px] tabular-nums text-muted-foreground">
+                                        {dateTimeText}
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  <p className="mt-0.5 break-words text-xs font-bold text-foreground">
+                                    {item.title}
+                                  </p>
+                                  <p className="mt-0.5 line-clamp-2 break-words text-[11px] leading-snug text-muted-foreground">
+                                    {item.description}
+                                  </p>
+                                  {item.amountLabel && (
+                                    <p className="mt-1 text-[11px] font-bold tabular-nums text-primary">
+                                      {item.amountLabel}
+                                    </p>
+                                  )}
+                                </div>
+                              </button>
+
+                              {!isRead ? (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    void markNotificationsRead([item.id]);
+                                  }}
+                                  title="Tandai sudah dibaca"
+                                  aria-label={`Tandai notifikasi ${item.title} sudah dibaca`}
+                                  className="mt-0.5 shrink-0 rounded-md border border-border bg-background p-1.5 text-muted-foreground transition-colors hover:border-[#194B3C]/40 hover:text-primary"
+                                >
+                                  <Check className="h-3 w-3" />
+                                </button>
+                              ) : (
+                                <span
+                                  title="Sudah dibaca"
+                                  className="mt-1 shrink-0 text-[10px] font-medium text-muted-foreground"
+                                >
+                                  Dibaca
+                                </span>
+                              )}
+                            </div>
                           );
                         })
                       )}
@@ -595,8 +747,8 @@ export function Topbar({ user, activeRoute, onQuickPay }: TopbarProps) {
                         className="text-xs font-bold text-primary hover:underline"
                       >
                         {isAdmin
-                          ? 'Buka Daftar Tunggakan'
-                          : 'Lihat Rincian Tagihan'}
+                          ? 'Buka Daftar Tunggakan & Verifikasi'
+                          : 'Lihat Rincian Tagihan Anak'}
                       </button>
                     </div>
                   </motion.div>

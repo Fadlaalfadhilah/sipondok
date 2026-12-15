@@ -2,9 +2,19 @@ import type {
   AuthUser,
   DbUserRole,
   GoogleAuthStatus,
+  LogPengirimanRow,
+  MetodePembayaran,
+  NotificationFeedResponse,
+  PembayaranRow,
+  RekeningBsiSetting,
   SupabaseStatus,
   WaliLinkRequest,
   WaliSantriOption,
+  WhatsAppEnqueueResponse,
+  WhatsAppIntegrationStatus,
+  WhatsAppProcessQueueResponse,
+  WhatsAppRetryResponse,
+  WhatsAppSettingsConfig,
 } from '../types/sipondok';
 
 async function requestJson<T>(
@@ -375,4 +385,185 @@ export const supabaseServerApi = {
         },
       }
     ),
+
+  getPaymentSettings: (accessToken: string) =>
+    requestJson<RekeningBsiSetting>('/payment-settings', {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    }),
+
+  updatePaymentSettings: (
+    accessToken: string,
+    payload: {
+      nama_bank: string;
+      nomor_rekening: string;
+      atas_nama: string;
+      keterangan: string;
+    }
+  ) =>
+    requestJson<RekeningBsiSetting>('/admin/payment-settings', {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify(payload),
+    }),
+
+  submitWaliPembayaran: (
+    accessToken: string,
+    payload: {
+      santri_id: number;
+      tunggakan_id: number;
+      metode_pembayaran: Extract<MetodePembayaran, 'Tunai' | 'Transfer BSI'>;
+      nominal: number;
+      tanggal_bayar: string;
+      catatan_wali?: string;
+      proof?: {
+        fileBase64: string;
+        fileName?: string;
+        mimeType?: string;
+      } | null;
+    }
+  ) =>
+    requestJson<PembayaranRow>('/wali/pembayaran', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify(payload),
+    }),
+
+  verifyPembayaran: (
+    accessToken: string,
+    pembayaranId: number,
+    payload: {
+      decision: 'sah' | 'ditolak';
+      alasan_penolakan?: string;
+    }
+  ) =>
+    requestJson<PembayaranRow>(`/admin/pembayaran/${pembayaranId}/verify`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify(payload),
+    }),
+
+  getPembayaranProofUrl: (accessToken: string, pembayaranId: number) =>
+    requestJson<{ signedUrl: string; path: string }>(
+      `/pembayaran/${pembayaranId}/proof-url`,
+      {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      }
+    ),
+
+  getNotifications: (accessToken: string) =>
+    requestJson<NotificationFeedResponse>('/notifications', {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    }),
+
+  markNotificationsRead: (accessToken: string, notificationIds: string[]) =>
+    requestJson<{
+      ok: boolean;
+      persisted: boolean;
+      migrationRequired?: boolean;
+      markedCount: number;
+      readIds?: string[];
+    }>('/notifications/read', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({ notificationIds }),
+    }),
+
+  getWhatsAppStatus: (accessToken: string, liveCheck = false) =>
+    requestJson<WhatsAppIntegrationStatus>(
+      `/admin/whatsapp/status${liveCheck ? '?live=1' : ''}`,
+      {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      }
+    ),
+
+  updateWhatsAppSettings: (
+    accessToken: string,
+    payload: {
+      template_name: string;
+      template_language: string;
+      catatan_kepatuhan: string;
+      batch_size: number;
+    }
+  ) =>
+    requestJson<WhatsAppSettingsConfig>('/admin/whatsapp/settings', {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify(payload),
+    }),
+
+  enqueueWhatsAppReminders: (
+    accessToken: string,
+    payload: {
+      tunggakan_ids: number[];
+      tipe_pesan: 'informasi_bulanan' | 'pengingat_otomatis';
+      opt_in_confirmed: boolean;
+    }
+  ) =>
+    requestJson<WhatsAppEnqueueResponse>('/admin/whatsapp/enqueue', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify(payload),
+    }),
+
+  processWhatsAppQueue: (
+    accessToken: string,
+    payload?: { batch_id?: string; limit?: number }
+  ) =>
+    requestJson<WhatsAppProcessQueueResponse>(
+      '/admin/whatsapp/process-queue',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify(payload ?? {}),
+      }
+    ),
+
+  getWhatsAppLogs: (
+    accessToken: string,
+    params?: { status?: string; limit?: number }
+  ) => {
+    const qs = new URLSearchParams();
+    if (params?.status) qs.set('status', params.status);
+    if (params?.limit) qs.set('limit', String(params.limit));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return requestJson<{ logs: LogPengirimanRow[] }>(
+      `/admin/whatsapp/logs${suffix}`,
+      {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      }
+    );
+  },
+
+  retryWhatsAppLog: (accessToken: string, logId: number) =>
+    requestJson<WhatsAppRetryResponse>(`/admin/whatsapp/retry/${logId}`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    }),
 };
+

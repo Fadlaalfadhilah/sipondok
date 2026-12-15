@@ -68,6 +68,7 @@ import {
   buildMonthlySavingsSeries,
   buildSantriDistribution,
   formatTanggalIndonesia,
+  isBsiMethod,
 } from '../../utils/sipondokLogic';
 
 interface AdminDashboardPageProps {
@@ -194,16 +195,21 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
 
   const paymentChannels = useMemo(() => {
     let tunai = 0;
-    let vaBsi = 0;
+    let bsi = 0;
+    let pending = 0;
     for (const p of pembayaranList) {
-      if (p.status_verifikasi === 'ditolak') continue;
-      if (p.metode_pembayaran === 'Virtual Account BSI') {
-        vaBsi += 1;
+      if (p.status_verifikasi === 'menunggu_verifikasi') {
+        pending += 1;
+        continue;
+      }
+      if (p.status_verifikasi !== 'sah') continue;
+      if (isBsiMethod(p.metode_pembayaran)) {
+        bsi += 1;
       } else {
         tunai += 1;
       }
     }
-    return { tunai, vaBsi };
+    return { tunai, bsi, pending };
   }, [pembayaranList]);
 
   const firstName = user?.nama_lengkap ?? 'Admin';
@@ -571,26 +577,31 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
               Pembayaran &amp; Verifikasi
             </h3>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-              Proporsi kuitansi Tunai satu pintu vs transfer Virtual Account BSI.
+              Proporsi pembayaran sah Tunai satu pintu vs Transfer / VA Bank BSI.
             </p>
           </div>
 
-          <div className="mt-4 flex items-center justify-between border-t border-border pt-3.5">
-            <div className="text-xs tabular-nums">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3.5">
+            <div className="flex flex-wrap items-center gap-1.5 text-xs tabular-nums">
               <span className="font-bold text-foreground">
                 {paymentChannels.tunai} Tunai
               </span>
-              <span className="mx-1.5 text-muted-foreground">·</span>
+              <span className="text-muted-foreground">·</span>
               <span className="font-bold text-primary">
-                {paymentChannels.vaBsi} VA BSI
+                {paymentChannels.bsi} Bank BSI
               </span>
+              {paymentChannels.pending > 0 && (
+                <Badge variant="gold">
+                  {paymentChannels.pending} Menunggu
+                </Badge>
+              )}
             </div>
             <Button
               variant="outline"
               size="sm"
               onClick={() => onNavigate('pembayaran')}
             >
-              Catat
+              {paymentChannels.pending > 0 ? 'Verifikasi' : 'Catat'}
             </Button>
           </div>
         </div>

@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -14,6 +15,7 @@ import {
   uploadAvatarToSupabase,
 } from '../services/profileStorage';
 import { supabaseServerApi } from '../services/supabaseApi';
+import { useToast } from '../components/ui/ToastProvider';
 import type {
   AdminDashboardStats,
   AppRoute,
@@ -25,15 +27,22 @@ import type {
   MetodePembayaran,
   PembayaranRow,
   PengumumanPondok,
+  RekeningBsiSetting,
   SantriRow,
   StatusAktifSantri,
   StatusVerifikasi,
   TabunganSummaryRow,
   TabunganTxRow,
   TunggakanRow,
+  UnifiedNotificationItem,
   WaliAnakSummary,
 } from '../types/sipondok';
-import { isPastDueDate } from '../utils/sipondokLogic';
+import {
+  computeNotificationReadSummary,
+  isPastDueDate,
+  validatePaymentNominalAgainstRemaining,
+} from '../utils/sipondokLogic';
+import { saveRecognizedWaliDevice } from '../utils/waliDeviceStorage';
 
 export interface RouteIntent {
   santriId?: number;
@@ -212,6 +221,27 @@ interface SipondokDataContextValue {
     status_verifikasi?: StatusVerifikasi;
     alasan_penolakan?: string;
   }) => Promise<PembayaranRow>;
+  getPaymentSettings: () => Promise<RekeningBsiSetting>;
+  updatePaymentSettings: (payload: {
+    nama_bank: string;
+    nomor_rekening: string;
+    atas_nama: string;
+    keterangan: string;
+  }) => Promise<RekeningBsiSetting>;
+  submitWaliPembayaran: (payload: {
+    santri_id: number;
+    tunggakan_id: number;
+    metode_pembayaran: Extract<MetodePembayaran, 'Tunai' | 'Transfer BSI'>;
+    nominal: number;
+    tanggal_bayar: string;
+    catatan_wali?: string;
+    proofFile?: File | null;
+  }) => Promise<PembayaranRow>;
+  verifyPembayaran: (
+    pembayaranId: number,
+    payload: { decision: 'sah' | 'ditolak'; alasan_penolakan?: string }
+  ) => Promise<PembayaranRow>;
+  getPembayaranProofUrl: (pembayaranId: number) => Promise<string>;
   listTabungan: (q?: string) => Promise<TabunganSummaryRow[]>;
   listAllTabunganTx: (limit?: number) => Promise<TabunganTxRow[]>;
   getTabunganRiwayat: (santriId: number) => Promise<TabunganTxRow[]>;
@@ -236,6 +266,15 @@ interface SipondokDataContextValue {
     payload: Omit<PengumumanPondok, 'id'>
   ) => Promise<void>;
   deletePengumuman: (id: string) => Promise<void>;
+
+  notifications: UnifiedNotificationItem[];
+  readNotificationIds: string[];
+  unreadNotificationCount: number;
+  notificationsLoading: boolean;
+  notificationsError: string;
+  refreshNotifications: (options?: { silent?: boolean }) => Promise<void>;
+  markNotificationsRead: (ids: string[]) => Promise<void>;
+  markAllNotificationsRead: () => Promise<void>;
 }
 
 const SipondokDataContext = createContext<SipondokDataContextValue | null>(null);
@@ -252,15 +291,177 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
   const [selectedWaliSantriId, setSelectedWaliSantriId] = useState<number | null>(
     null
   );
+  const { showToast } = useToast();
   const [darkMode, setDarkMode] = useState(false);
   const [detailSantriId, setDetailSantriId] = useState<number | null>(null);
   const [showAdminLoginNotif, setShowAdminLoginNotif] = useState(false);
   const [showWaliLoginNotif, setShowWaliLoginNotif] = useState(false);
   const [pengumumanList, setPengumumanList] = useState<PengumumanPondok[]>([]);
+  const [notifications, setNotifications] = useState<UnifiedNotificationItem[]>([]);
+  const [readNotificationIds, setReadNotificationIds] = useState<string[]>([]);
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
+  const [notificationsError, setNotificationsError] = useState('');
+  const [ownedWaliSantriIds, setOwnedWaliSantriIds] = useState<number[]>([]);
+  const hasLoadedNotifsRef = useRef(false);
+  const knownNotifIdsRef = useRef<Set<string>>(new Set());
+  const readNotifIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
   }, [darkMode]);
+
+  const readLocalNotifCache = useCallback((userId: string): string[] => {
+    try {
+      const raw = window.localStorage.getItem(`sipondok_read_notifs_${userId}`);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed)
+        ? parsed.filter((x): x is string => typeof x === 'string' && x.length > 0)
+        : [];
+    } catch {
+      return [];
+    }
+  }, []);
+
+  const writeLocalNotifCache = useCallback((userId: string, ids: string[]) => {
+    try {
+      window.localStorage.setItem(
+        `sipondok_read_notifs_${userId}`,
+        JSON.stringify(ids.slice(0, 400))
+      );
+    } catch {
+      // Abaikan jika storage penuh
+    }
+  }, []);
+
+  const refreshNotifications = useCallback(
+    async (options?: { silent?: boolean }) => {
+      if (!user) return;
+      if (user.role === 'wali_santri' && waliHasPin === false) return;
+
+      const silent = Boolean(options?.silent);
+      if (!silent) {
+        setNotificationsLoading(true);
+      }
+
+      try {
+        let token = accessToken;
+        if (!token && supabase) {
+          const { data: sess } = await supabase.auth.getSession();
+          token = sess.session?.access_token ?? null;
+        }
+        if (!token) {
+          throw new Error('Sesi autentikasi belum aktif.');
+        }
+
+        const feed = await supabaseServerApi.getNotifications(token);
+        if (feed.role !== user.role) {
+          return;
+        }
+
+        const localCached = readLocalNotifCache(user.id);
+        const mergedRead = Array.from(
+          new Set([...feed.readIds, ...localCached, ...readNotifIdsRef.current])
+        );
+        readNotifIdsRef.current = new Set(mergedRead);
+        writeLocalNotifCache(user.id, mergedRead);
+
+        if (hasLoadedNotifsRef.current) {
+          const newlyArrivedUnread = feed.items.filter(
+            (item) =>
+              !knownNotifIdsRef.current.has(item.id) &&
+              !readNotifIdsRef.current.has(item.id)
+          );
+          if (newlyArrivedUnread.length > 0) {
+            const first = newlyArrivedUnread[0]!;
+            showToast({
+              variant: first.isUrgent ? 'error' : 'info',
+              title:
+                newlyArrivedUnread.length > 1
+                  ? `${newlyArrivedUnread.length} Notifikasi Baru`
+                  : 'Notifikasi Baru',
+              message: `${first.badgeLabel}: ${first.title}`,
+            });
+          }
+        }
+
+        for (const item of feed.items) {
+          knownNotifIdsRef.current.add(item.id);
+        }
+        hasLoadedNotifsRef.current = true;
+
+        setNotifications(feed.items);
+        setReadNotificationIds(mergedRead);
+        setNotificationsError('');
+      } catch (err) {
+        if (!silent) {
+          setNotificationsError(
+            err instanceof Error
+              ? err.message
+              : 'Gagal memuat daftar notifikasi.'
+          );
+        }
+      } finally {
+        if (!silent) {
+          setNotificationsLoading(false);
+        }
+      }
+    },
+    [
+      user,
+      waliHasPin,
+      accessToken,
+      readLocalNotifCache,
+      writeLocalNotifCache,
+      showToast,
+    ]
+  );
+
+  const markNotificationsRead = useCallback(
+    async (ids: string[]) => {
+      if (!user) return;
+      const cleanIds = Array.from(
+        new Set(ids.map((id) => id.trim()).filter((id) => id.length > 0))
+      );
+      if (cleanIds.length === 0) return;
+
+      const merged = Array.from(
+        new Set([...cleanIds, ...readNotifIdsRef.current])
+      );
+      readNotifIdsRef.current = new Set(merged);
+      setReadNotificationIds(merged);
+      writeLocalNotifCache(user.id, merged);
+
+      try {
+        let token = accessToken;
+        if (!token && supabase) {
+          const { data: sess } = await supabase.auth.getSession();
+          token = sess.session?.access_token ?? null;
+        }
+        if (token) {
+          await supabaseServerApi.markNotificationsRead(token, cleanIds);
+        }
+      } catch {
+        // Status baca lokal per user tetap terjaga bila server sementara sibuk
+      }
+    },
+    [user, accessToken, writeLocalNotifCache]
+  );
+
+  const markAllNotificationsRead = useCallback(async () => {
+    const unreadIds = notifications
+      .filter((item) => !readNotifIdsRef.current.has(item.id))
+      .map((item) => item.id);
+    if (unreadIds.length === 0) return;
+    await markNotificationsRead(unreadIds);
+  }, [notifications, markNotificationsRead]);
+
+  const unreadNotificationCount = useMemo(
+    () =>
+      computeNotificationReadSummary(notifications, readNotificationIds)
+        .unreadItemsCount,
+    [notifications, readNotificationIds]
+  );
 
   const loadPengumumanFromSupabase = useCallback(async () => {
     if (!supabase) return [];
@@ -423,6 +624,9 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
           .catch(() => null);
         if (pinRes) {
           setWaliHasPin(pinRes.hasPin);
+          if (pinRes.hasPin) {
+            saveRecognizedWaliDevice(mapped);
+          }
         } else {
           setWaliHasPin((prev) => (prev === true ? true : false));
         }
@@ -519,6 +723,13 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
           setWaliHasPin(null);
           setPendingAdminSetup(null);
           setPengumumanList([]);
+          setNotifications([]);
+          setReadNotificationIds([]);
+          setNotificationsError('');
+          setOwnedWaliSantriIds([]);
+          hasLoadedNotifsRef.current = false;
+          knownNotifIdsRef.current = new Set();
+          readNotifIdsRef.current = new Set();
           setSelectedWaliSantriId(null);
           setDetailSantriId(null);
           setShowAdminLoginNotif(false);
@@ -541,6 +752,219 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
       listener.subscription.unsubscribe();
     };
   }, [syncUserFromSupabaseSession]);
+
+  // Reset cache notifikasi ketika pengguna berganti akun
+  useEffect(() => {
+    hasLoadedNotifsRef.current = false;
+    knownNotifIdsRef.current = new Set();
+    if (!user) {
+      readNotifIdsRef.current = new Set();
+      setNotifications([]);
+      setReadNotificationIds([]);
+      setOwnedWaliSantriIds([]);
+      return;
+    }
+    const localIds = readLocalNotifCache(user.id);
+    readNotifIdsRef.current = new Set(localIds);
+    setReadNotificationIds(localIds);
+  }, [user?.id, readLocalNotifCache]);
+
+  // Sinkronisasi daftar ID anak milik Wali Santri untuk membatasi listener Realtime
+  useEffect(() => {
+    if (!user || user.role !== 'wali_santri' || !supabase) {
+      setOwnedWaliSantriIds([]);
+      return;
+    }
+    let active = true;
+    const client = supabase;
+    void client
+      .from('santri')
+      .select('id')
+      .eq('wali_user_id', user.id)
+      .then(({ data }) => {
+        if (!active || !data) return;
+        setOwnedWaliSantriIds(data.map((r) => Number(r.id)));
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?.id, user?.role]);
+
+  // Muat notifikasi awal + Realtime WebSocket (Supabase) + sinkronisasi latar saat tab aktif
+  useEffect(() => {
+    if (!user) return;
+    if (user.role === 'wali_santri' && waliHasPin !== true) return;
+
+    void refreshNotifications({ silent: false });
+
+    let debounceTimer: number | null = null;
+    const scheduleSilentRefresh = () => {
+      if (debounceTimer) window.clearTimeout(debounceTimer);
+      debounceTimer = window.setTimeout(() => {
+        void refreshNotifications({ silent: true });
+      }, 300);
+    };
+
+    const ownedSet = new Set(ownedWaliSantriIds);
+    const client = supabase;
+    let channel: ReturnType<NonNullable<typeof supabase>['channel']> | null =
+      null;
+
+    if (client) {
+      channel = client.channel(`sipondok-notifs-${user.role}-${user.id}`);
+
+      // Pengumuman resmi pondok berlaku untuk Admin & Wali Santri
+      channel.on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'pengumuman' },
+        () => {
+          void loadPengumumanFromSupabase();
+          scheduleSilentRefresh();
+        }
+      );
+
+      // Sinkronisasi status sudah dibaca lintas tab / perangkat untuk akun ini saja
+      channel.on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'notifikasi_dibaca',
+          filter: `user_id=eq.${user.id}`,
+        },
+        () => scheduleSilentRefresh()
+      );
+
+      if (user.role === 'admin') {
+        channel
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'data_tunggakan' },
+            scheduleSilentRefresh
+          )
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'data_pembayaran' },
+            scheduleSilentRefresh
+          )
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'pengajuan_wali_santri' },
+            scheduleSilentRefresh
+          )
+          .on(
+            'postgres_changes',
+            {
+              event: 'INSERT',
+              schema: 'public',
+              table: 'profiles',
+              filter: 'role=eq.wali_santri',
+            },
+            scheduleSilentRefresh
+          );
+      } else if (user.role === 'wali_santri') {
+        // PRIVASI: Wali Santri tidak pernah berlangganan tabel pengajuan_wali_santri atau profiles lain
+        channel
+          .on(
+            'postgres_changes',
+            {
+              event: '*',
+              schema: 'public',
+              table: 'santri',
+              filter: `wali_user_id=eq.${user.id}`,
+            },
+            () => {
+              void client
+                .from('santri')
+                .select('id')
+                .eq('wali_user_id', user.id)
+                .then(({ data }) => {
+                  if (data) {
+                    setOwnedWaliSantriIds(data.map((r) => Number(r.id)));
+                  }
+                });
+              scheduleSilentRefresh();
+            }
+          )
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'data_tunggakan' },
+            (payload) => {
+              const sid = Number(
+                (payload.new as { santri_id?: unknown } | null)?.santri_id ??
+                  (payload.old as { santri_id?: unknown } | null)?.santri_id ??
+                  0
+              );
+              if (ownedSet.size === 0 || ownedSet.has(sid)) {
+                scheduleSilentRefresh();
+              }
+            }
+          )
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'data_pembayaran' },
+            (payload) => {
+              const sid = Number(
+                (payload.new as { santri_id?: unknown } | null)?.santri_id ??
+                  (payload.old as { santri_id?: unknown } | null)?.santri_id ??
+                  0
+              );
+              if (ownedSet.size === 0 || ownedSet.has(sid)) {
+                scheduleSilentRefresh();
+              }
+            }
+          )
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'data_tabungan' },
+            (payload) => {
+              const sid = Number(
+                (payload.new as { santri_id?: unknown } | null)?.santri_id ??
+                  (payload.old as { santri_id?: unknown } | null)?.santri_id ??
+                  0
+              );
+              if (ownedSet.size === 0 || ownedSet.has(sid)) {
+                scheduleSilentRefresh();
+              }
+            }
+          );
+      }
+
+      channel.subscribe();
+    }
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        scheduleSilentRefresh();
+      }
+    };
+
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+
+    const pollInterval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void refreshNotifications({ silent: true });
+      }
+    }, 20_000);
+
+    return () => {
+      if (debounceTimer) window.clearTimeout(debounceTimer);
+      window.clearInterval(pollInterval);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      if (client && channel) {
+        void client.removeChannel(channel);
+      }
+    };
+  }, [
+    user?.id,
+    user?.role,
+    waliHasPin,
+    ownedWaliSantriIds,
+    refreshNotifications,
+    loadPengumumanFromSupabase,
+  ]);
 
   const toggleDarkMode = useCallback(() => {
     setDarkMode((prev) => !prev);
@@ -586,11 +1010,17 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
 
   const markWaliPinConfigured = useCallback(() => {
     setWaliHasPin(true);
-    setUser((prev) => (prev ? { ...prev, has_pin: true } : prev));
+    setUser((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev, has_pin: true };
+      saveRecognizedWaliDevice(next);
+      return next;
+    });
   }, []);
 
   const markWaliOnboardingComplete = useCallback((updatedUser: AuthUser) => {
     setWaliHasPin(true);
+    saveRecognizedWaliDevice(updatedUser);
     setUser((prev) => ({
       ...(prev ?? updatedUser),
       ...updatedUser,
@@ -655,6 +1085,10 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
         resolvedUser.role === 'admin' ? 'dashboard' : 'wali-dashboard'
       );
 
+      if (resolvedUser.role === 'wali_santri' && resolvedHasPin === true) {
+        saveRecognizedWaliDevice(resolvedUser);
+      }
+
       if (supabase && nextAccessToken && refreshToken) {
         await supabase.auth.setSession({
           access_token: nextAccessToken,
@@ -665,7 +1099,12 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
       if (resolvedUser.role === 'wali_santri' && resolvedHasPin === null && nextAccessToken) {
         void supabaseServerApi
           .getWaliPinStatus(nextAccessToken)
-          .then((r) => setWaliHasPin(r.hasPin))
+          .then((r) => {
+            setWaliHasPin(r.hasPin);
+            if (r.hasPin) {
+              saveRecognizedWaliDevice(resolvedUser);
+            }
+          })
           .catch(() => setWaliHasPin(false));
       }
 
@@ -683,6 +1122,13 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
     setAccessToken(null);
     setWaliHasPin(null);
     setPengumumanList([]);
+    setNotifications([]);
+    setReadNotificationIds([]);
+    setNotificationsError('');
+    setOwnedWaliSantriIds([]);
+    hasLoadedNotifsRef.current = false;
+    knownNotifIdsRef.current = new Set();
+    readNotifIdsRef.current = new Set();
     setRouteIntent(null);
     setSelectedWaliSantriId(null);
     setActiveRoute('dashboard');
@@ -811,7 +1257,7 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
       const { data, error } = await client
         .from('data_pembayaran')
         .select(
-          '*, santri:santri(nomor_induk, nama_santri, kelas), petugas:profiles(nama_lengkap)'
+          '*, santri:santri(nomor_induk, nama_santri, kelas), petugas:profiles!data_pembayaran_dicatat_oleh_fkey(nama_lengkap)'
         )
         .order('tanggal_bayar', { ascending: false })
         .order('id', { ascending: false });
@@ -845,6 +1291,10 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
             tanggal_bayar: String(row.tanggal_bayar).slice(0, 10),
             status_verifikasi: row.status_verifikasi as StatusVerifikasi,
             alasan_penolakan: (row.alasan_penolakan as string | null) ?? null,
+            bukti_transfer: (row.bukti_transfer as string | null) ?? null,
+            catatan_wali: (row.catatan_wali as string | null) ?? null,
+            diverifikasi_oleh: (row.diverifikasi_oleh as string | null) ?? null,
+            diverifikasi_pada: (row.diverifikasi_pada as string | null) ?? null,
             dicatat_oleh: String(row.dicatat_oleh),
             nama_petugas: p?.nama_lengkap ?? 'Staf Administrasi',
             nomor_induk: s?.nomor_induk ?? '-',
@@ -1101,7 +1551,7 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
             total_aktif: santriList.filter((s) => s.status_aktif === 'aktif')
               .length,
             total_saldo_tabungan: totalSaldo,
-            total_transaksi_pembayaran: pembayaranList.length,
+            total_transaksi_pembayaran: pembayaranSah.length,
             total_pembayaran_sah: totalPembayaran,
             jumlah_tunggakan_aktif: tunggakanAktif.length,
             jumlah_lewat_batas: lewatBatas.length,
@@ -1356,6 +1806,8 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
           | null
           | undefined;
 
+        void refreshNotifications({ silent: true });
+
         return {
           id: Number(inserted.id),
           santri_id: Number(inserted.santri_id),
@@ -1394,6 +1846,8 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
           total_diproses?: number;
         };
 
+        void refreshNotifications({ silent: true });
+
         return {
           terkirim: Number(result.terkirim ?? 0),
           gagal: Number(result.gagal ?? 0),
@@ -1406,7 +1860,7 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
         const { data, error } = await client
           .from('log_pengiriman_tunggakan')
           .select(
-            '*, santri:santri(nomor_induk, nama_santri), tunggakan:data_tunggakan(jenis_tagihan)'
+            '*, santri:santri(nomor_induk, nama_santri, kelas), tunggakan:data_tunggakan(jenis_tagihan)'
           )
           .order('dikirim_pada', { ascending: false })
           .order('id', { ascending: false });
@@ -1419,7 +1873,7 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
 
         return (data ?? []).map((row) => {
           const s = row.santri as
-            | { nomor_induk?: string; nama_santri?: string }
+            | { nomor_induk?: string; nama_santri?: string; kelas?: string }
             | null
             | undefined;
           const t = row.tunggakan as
@@ -1434,10 +1888,28 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
             tipe_pesan: row.tipe_pesan as LogPengirimanRow['tipe_pesan'],
             isi_pesan: String(row.isi_pesan),
             status_kirim: row.status_kirim as LogPengirimanRow['status_kirim'],
+            delivery_status: (row.delivery_status ??
+              (row.status_kirim === 'gagal'
+                ? 'failed'
+                : 'legacy')) as LogPengirimanRow['delivery_status'],
+            meta_message_id:
+              typeof row.meta_message_id === 'string'
+                ? row.meta_message_id
+                : null,
+            template_name:
+              typeof row.template_name === 'string' ? row.template_name : null,
+            batch_id:
+              typeof row.batch_id === 'string' ? row.batch_id : null,
+            sent_at: typeof row.sent_at === 'string' ? row.sent_at : null,
+            delivered_at:
+              typeof row.delivered_at === 'string' ? row.delivered_at : null,
+            read_at: typeof row.read_at === 'string' ? row.read_at : null,
+            failed_at: typeof row.failed_at === 'string' ? row.failed_at : null,
             catatan_error: (row.catatan_error as string | null) ?? null,
             dikirim_pada: String(row.dikirim_pada).slice(0, 10),
             nomor_induk: s?.nomor_induk ?? '-',
             nama_santri: s?.nama_santri ?? '-',
+            kelas: s?.kelas ?? '-',
             jenis_tagihan: t?.jenis_tagihan ?? '-',
           };
         });
@@ -1447,6 +1919,22 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
 
       async createPembayaran(payload) {
         const client = requireSupabase();
+        if (payload.tunggakan_id) {
+          const { data: tagRow } = await client
+            .from('data_tunggakan')
+            .select('sisa_nominal, status_lunas')
+            .eq('id', payload.tunggakan_id)
+            .maybeSingle();
+          if (tagRow) {
+            const check = validatePaymentNominalAgainstRemaining({
+              nominal: payload.nominal,
+              sisaNominal: Number(tagRow.sisa_nominal ?? 0),
+            });
+            if (!check.ok) {
+              throw new Error(check.error);
+            }
+          }
+        }
         const { data, error } = await client.rpc('record_pembayaran', {
           p_santri_id: payload.santri_id,
           p_tunggakan_id: payload.tunggakan_id ?? null,
@@ -1464,7 +1952,101 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
           );
         }
 
+        void refreshNotifications({ silent: true });
         return data as PembayaranRow;
+      },
+
+      async getPaymentSettings() {
+        const client = requireSupabase();
+        const { data: sessionRes } = await client.auth.getSession();
+        const token = sessionRes.session?.access_token;
+        if (!token) {
+          throw new Error('Sesi autentikasi tidak aktif. Silakan login ulang.');
+        }
+        return supabaseServerApi.getPaymentSettings(token);
+      },
+
+      async updatePaymentSettings(payload) {
+        const client = requireSupabase();
+        const { data: sessionRes } = await client.auth.getSession();
+        const token = sessionRes.session?.access_token;
+        if (!token) {
+          throw new Error('Sesi autentikasi Admin tidak aktif.');
+        }
+        return supabaseServerApi.updatePaymentSettings(token, payload);
+      },
+
+      async submitWaliPembayaran(payload) {
+        const client = requireSupabase();
+        const { data: sessionRes } = await client.auth.getSession();
+        const token = sessionRes.session?.access_token;
+        if (!token) {
+          throw new Error('Sesi autentikasi Wali tidak aktif. Silakan login ulang.');
+        }
+
+        let proof:
+          | { fileBase64: string; fileName: string; mimeType: string }
+          | null = null;
+        if (payload.proofFile) {
+          const file = payload.proofFile;
+          if (file.size > 5 * 1024 * 1024) {
+            throw new Error('Ukuran file bukti transfer maksimal 5 MB.');
+          }
+          const fileBase64 = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result ?? ''));
+            reader.onerror = () =>
+              reject(new Error('Gagal membaca file bukti transfer.'));
+            reader.readAsDataURL(file);
+          });
+          proof = {
+            fileBase64,
+            fileName: file.name,
+            mimeType: file.type,
+          };
+        }
+
+        const created = await supabaseServerApi.submitWaliPembayaran(token, {
+          santri_id: payload.santri_id,
+          tunggakan_id: payload.tunggakan_id,
+          metode_pembayaran: payload.metode_pembayaran,
+          nominal: payload.nominal,
+          tanggal_bayar: payload.tanggal_bayar,
+          catatan_wali: payload.catatan_wali,
+          proof,
+        });
+        void refreshNotifications({ silent: true });
+        return created;
+      },
+
+      async verifyPembayaran(pembayaranId, payload) {
+        const client = requireSupabase();
+        const { data: sessionRes } = await client.auth.getSession();
+        const token = sessionRes.session?.access_token;
+        if (!token) {
+          throw new Error('Sesi autentikasi Admin tidak aktif.');
+        }
+        const verified = await supabaseServerApi.verifyPembayaran(
+          token,
+          pembayaranId,
+          payload
+        );
+        void refreshNotifications({ silent: true });
+        return verified;
+      },
+
+      async getPembayaranProofUrl(pembayaranId) {
+        const client = requireSupabase();
+        const { data: sessionRes } = await client.auth.getSession();
+        const token = sessionRes.session?.access_token;
+        if (!token) {
+          throw new Error('Sesi autentikasi tidak aktif.');
+        }
+        const res = await supabaseServerApi.getPembayaranProofUrl(
+          token,
+          pembayaranId
+        );
+        return res.signedUrl;
       },
 
       async listTabungan(q = '') {
@@ -1621,6 +2203,7 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
           transaksi: TabunganTxRow;
           saldo_baru: number;
         };
+        void refreshNotifications({ silent: true });
         return {
           transaksi: parsed.transaksi,
           saldo_baru: Number(parsed.saldo_baru),
@@ -1761,6 +2344,7 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
             typeof data.created_at === 'string' ? data.created_at : undefined,
         };
         setPengumumanList((prev) => [created, ...prev]);
+        void refreshNotifications({ silent: true });
         return created;
       },
 
@@ -1795,6 +2379,7 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
         setPengumumanList((prev) =>
           prev.map((item) => (item.id === id ? updated : item))
         );
+        void refreshNotifications({ silent: true });
       },
 
       async deletePengumuman(id) {
@@ -1809,7 +2394,17 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
         }
 
         setPengumumanList((prev) => prev.filter((item) => item.id !== id));
+        void refreshNotifications({ silent: true });
       },
+
+      notifications,
+      readNotificationIds,
+      unreadNotificationCount,
+      notificationsLoading,
+      notificationsError,
+      refreshNotifications,
+      markNotificationsRead,
+      markAllNotificationsRead,
     };
   }, [
     user,
@@ -1818,6 +2413,7 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
     waliHasPin,
     refreshWaliPinStatus,
     markWaliPinConfigured,
+    markWaliOnboardingComplete,
     pendingAdminSetup,
     activeRoute,
     routeIntent,
@@ -1837,6 +2433,14 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
     logout,
     pengumumanList,
     loadPengumumanFromSupabase,
+    notifications,
+    readNotificationIds,
+    unreadNotificationCount,
+    notificationsLoading,
+    notificationsError,
+    refreshNotifications,
+    markNotificationsRead,
+    markAllNotificationsRead,
   ]);
 
   return (

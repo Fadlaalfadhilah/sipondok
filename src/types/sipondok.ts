@@ -13,6 +13,7 @@ export type AdminRoute =
   | 'tentang-pondok'
   | 'pengguna'
   | 'profil'
+  | 'pengaturan-whatsapp'
   | 'pengaturan-supabase'
   | 'panduan-supabase'
   | 'rencana-apsi';
@@ -175,7 +176,11 @@ export type JenisTagihan =
   | 'Lainnya';
 
 export type StatusLunas = 'belum_lunas' | 'sebagian' | 'lunas';
-export type StatusPengiriman = 'belum_dikirim' | 'terkirim' | 'gagal_kontak';
+export type StatusPengiriman =
+  | 'belum_dikirim'
+  | 'antrean'
+  | 'terkirim'
+  | 'gagal_kontak';
 
 export interface TunggakanRow {
   id: number;
@@ -198,8 +203,20 @@ export interface TunggakanRow {
   updated_at?: string;
 }
 
-export type MetodePembayaran = 'Tunai' | 'Virtual Account BSI';
-export type StatusVerifikasi = 'sah' | 'ditolak';
+export type MetodePembayaran =
+  | 'Tunai'
+  | 'Transfer BSI'
+  | 'Virtual Account BSI';
+export type StatusVerifikasi = 'menunggu_verifikasi' | 'sah' | 'ditolak';
+
+export interface RekeningBsiSetting {
+  nama_bank: string;
+  nomor_rekening: string;
+  atas_nama: string;
+  keterangan: string;
+  updated_at?: string | null;
+  migrationRequired?: boolean;
+}
 
 export interface PembayaranRow {
   id: number;
@@ -212,6 +229,10 @@ export interface PembayaranRow {
   tanggal_bayar: string;
   status_verifikasi: StatusVerifikasi;
   alasan_penolakan: string | null;
+  bukti_transfer?: string | null;
+  catatan_wali?: string | null;
+  diverifikasi_oleh?: string | null;
+  diverifikasi_pada?: string | null;
   dicatat_oleh: string;
   nama_petugas?: string;
   nomor_induk: string;
@@ -250,6 +271,14 @@ export interface TabunganTxRow {
   created_at?: string;
 }
 
+export type WhatsAppDeliveryStatus =
+  | 'queued'
+  | 'sent'
+  | 'delivered'
+  | 'read'
+  | 'failed'
+  | 'legacy';
+
 export interface LogPengirimanRow {
   id: number;
   tunggakan_id: number;
@@ -257,12 +286,103 @@ export interface LogPengirimanRow {
   no_wa_tujuan: string;
   tipe_pesan: 'informasi_bulanan' | 'pengingat_otomatis';
   isi_pesan: string;
-  status_kirim: 'terkirim' | 'gagal';
+  status_kirim: 'antrean' | 'terkirim' | 'gagal';
+  delivery_status?: WhatsAppDeliveryStatus;
+  meta_message_id?: string | null;
+  template_name?: string | null;
+  batch_id?: string | null;
+  sent_at?: string | null;
+  delivered_at?: string | null;
+  read_at?: string | null;
+  failed_at?: string | null;
   catatan_error: string | null;
   dikirim_pada: string;
   nomor_induk: string;
   nama_santri: string;
+  kelas?: string;
   jenis_tagihan: string;
+}
+
+export interface WhatsAppSettingsConfig {
+  template_name: string;
+  template_language: string;
+  catatan_kepatuhan: string;
+  batch_size: number;
+  updated_at?: string | null;
+}
+
+export interface WhatsAppIntegrationStatus {
+  configured: boolean;
+  readyToSend: boolean;
+  webhookVerifyReady: boolean;
+  webhookSignatureProtected: boolean;
+  apiVersion: string;
+  defaultTemplateName: string;
+  defaultTemplateLanguage: string;
+  hasAccessToken: boolean;
+  hasPhoneNumberId: boolean;
+  hasBusinessAccountId: boolean;
+  hasAppSecret: boolean;
+  hasVerifyToken: boolean;
+  maskedPhoneNumberId: string | null;
+  maskedBusinessAccountId: string | null;
+  webhookCallbackUrl: string;
+  missingSecrets: string[];
+  migrationRequired: boolean;
+  settings: WhatsAppSettingsConfig;
+  stats: {
+    queued: number;
+    sent: number;
+    delivered: number;
+    read: number;
+    failed: number;
+    legacy: number;
+  };
+  liveHealth?: {
+    ok: boolean;
+    displayPhoneNumber?: string;
+    verifiedName?: string;
+    qualityRating?: string;
+    status?: string;
+    error?: string;
+  };
+}
+
+export interface WhatsAppEnqueueResponse {
+  ok: boolean;
+  batchId: string;
+  readyToSend: boolean;
+  missingSecrets: string[];
+  queuedCount: number;
+  invalidContactCount: number;
+  skippedDuplicateCount: number;
+  skippedPaidCount: number;
+  queuedLogIds: number[];
+}
+
+export interface WhatsAppProcessQueueResponse {
+  ok: boolean;
+  processedCount: number;
+  sentCount: number;
+  failedCount: number;
+  remainingQueued: number;
+  results: Array<{
+    logId: number;
+    status: 'sent' | 'failed';
+    metaMessageId?: string;
+    error?: string;
+  }>;
+}
+
+export interface WhatsAppRetryResponse {
+  ok: boolean;
+  dispatched: boolean;
+  status?: 'sent' | 'failed';
+  metaMessageId?: string;
+  queuedLogId: number;
+  missingSecrets?: string[];
+  message?: string;
+  error?: string;
 }
 
 export interface AdminDashboardStats {
@@ -342,3 +462,28 @@ export interface GoogleAuthStatus {
   appCallbackUrl: string;
 }
 
+export interface UnifiedNotificationItem {
+  id: string;
+  role: DbUserRole;
+  priority: 1 | 2 | 3;
+  badgeLabel: string;
+  category: string;
+  title: string;
+  description: string;
+  amountLabel?: string;
+  dateIso: string;
+  createdAt?: string;
+  sortTimestamp: string;
+  isUrgent?: boolean;
+  route: AppRoute;
+  santriId?: number;
+  openPengumumanModal?: boolean;
+}
+
+export interface NotificationFeedResponse {
+  role: DbUserRole;
+  items: UnifiedNotificationItem[];
+  readIds: string[];
+  migrationRequired?: boolean;
+  serverTime: string;
+}

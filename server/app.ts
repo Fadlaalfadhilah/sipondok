@@ -9,14 +9,23 @@ import {
   createGoogleAuthApiRouter,
   handleGoogleOAuthCallback,
 } from './routes/googleAuthRoutes.ts';
+import { createWhatsAppWebhookRouter } from './routes/whatsappWebhookRoutes.ts';
 
 export function createApiApp() {
   const app = express();
-  const jsonParser = express.json({ limit: '1mb' });
+  const jsonParser = express.json({
+    limit: '8mb',
+    verify: (req, _res, buf) => {
+      (req as Request & { rawBody?: Buffer }).rawBody = buf;
+    },
+  });
 
   // Mendukung Express standalone maupun serverless Vercel (@vercel/node) yang kadang sudah mem-parsing req.body
   app.use((req, res, next) => {
-    const reqWithFlag = req as Request & { _body?: boolean };
+    const reqWithFlag = req as Request & { _body?: boolean; rawBody?: Buffer };
+    if (Buffer.isBuffer(req.body) && !reqWithFlag.rawBody) {
+      reqWithFlag.rawBody = req.body;
+    }
     if (
       req.body !== undefined &&
       typeof req.body === 'object' &&
@@ -66,6 +75,9 @@ export function createApiApp() {
   // Google OAuth routes & popup callback handler
   app.use('/api/auth/google', createGoogleAuthApiRouter());
   app.get(['/auth/callback', '/auth/callback/'], handleGoogleOAuthCallback);
+
+  // Meta WhatsApp Business Platform Cloud API Webhook (GET verification & POST status updates)
+  app.use('/api/whatsapp', createWhatsAppWebhookRouter());
 
   // Supabase Server Admin & Status Routes
   app.use('/api/supabase', createSupabaseAdminRouter());

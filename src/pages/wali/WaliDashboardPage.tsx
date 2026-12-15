@@ -70,6 +70,7 @@ import {
   calculateWaliPaymentProgress,
   formatRupiah,
   formatTanggalIndonesia,
+  getStatusVerifikasiLabel,
   isPastDueDate,
 } from '../../utils/sipondokLogic';
 
@@ -905,8 +906,8 @@ export function WaliDashboardPage({
                 Tagihan Berjalan &amp; Jatuh Tempo
               </CardTitle>
               <CardDescription className="mt-0.5">
-                Daftar tagihan aktif beserta akses panduan transfer Virtual
-                Account BSI
+                Daftar tagihan aktif beserta akses pembayaran &amp; rekening
+                transfer Bank BSI
               </CardDescription>
             </div>
             <CardAction>
@@ -973,14 +974,14 @@ export function WaliDashboardPage({
             )}
           </div>
 
-          {/* Riwayat Pembayaran Sah & Kuitansi */}
+          {/* Riwayat Pembayaran & Kuitansi */}
           <CardHeader className="border-b border-border">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#C6A66B]">
                 Arsip Kuitansi
               </p>
               <CardTitle className="mt-0.5">
-                Pembayaran Resmi Terbaru
+                Riwayat Pembayaran Terbaru
               </CardTitle>
             </div>
             <CardAction>
@@ -998,7 +999,7 @@ export function WaliDashboardPage({
           <div className="flex-1 divide-y divide-border">
             {allPembayaranAnak.length === 0 ? (
               <p className="px-5 py-8 text-center text-xs text-muted-foreground">
-                Belum ada catatan pembayaran sah untuk santri ini.
+                Belum ada catatan pembayaran untuk santri ini.
               </p>
             ) : (
               allPembayaranAnak.slice(0, 4).map((p) => (
@@ -1007,9 +1008,22 @@ export function WaliDashboardPage({
                   className="flex items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-secondary/60"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-bold text-foreground sm:text-sm">
-                      {p.jenis_pembayaran}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="truncate text-xs font-bold text-foreground sm:text-sm">
+                        {p.jenis_pembayaran}
+                      </p>
+                      <Badge
+                        variant={
+                          p.status_verifikasi === 'sah'
+                            ? 'emerald'
+                            : p.status_verifikasi === 'menunggu_verifikasi'
+                              ? 'gold'
+                              : 'destructive'
+                        }
+                      >
+                        {getStatusVerifikasiLabel(p.status_verifikasi)}
+                      </Badge>
+                    </div>
                     <p className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
                       {formatTanggalIndonesia(p.tanggal_bayar)} ·{' '}
                       {p.metode_pembayaran} · {p.nomor_kuitansi}
@@ -1025,7 +1039,7 @@ export function WaliDashboardPage({
                       onClick={() => setSelectedPembayaran(p)}
                       className="h-7 px-2.5 text-[11px]"
                     >
-                      Kuitansi
+                      {p.status_verifikasi === 'sah' ? 'Kuitansi' : 'Rincian'}
                     </Button>
                   </div>
                 </div>
@@ -1211,7 +1225,7 @@ export function WaliDashboardPage({
             onClick={() => onNavigate('wali-tunggakan')}
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
-            <span>Tagihan &amp; VA BSI</span>
+            <span>Tagihan &amp; Transfer BSI</span>
           </Button>
           <Button
             variant="outline"
@@ -1370,9 +1384,22 @@ export function WaliDashboardPage({
                   className="flex flex-col gap-2 py-3 text-xs sm:flex-row sm:items-center sm:justify-between sm:gap-3"
                 >
                   <div className="min-w-0">
-                    <p className="font-bold text-foreground">
-                      {p.jenis_pembayaran}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="font-bold text-foreground">
+                        {p.jenis_pembayaran}
+                      </p>
+                      <Badge
+                        variant={
+                          p.status_verifikasi === 'sah'
+                            ? 'emerald'
+                            : p.status_verifikasi === 'menunggu_verifikasi'
+                              ? 'gold'
+                              : 'destructive'
+                        }
+                      >
+                        {getStatusVerifikasiLabel(p.status_verifikasi)}
+                      </Badge>
+                    </div>
                     <p className="mt-0.5 break-words text-muted-foreground">
                       {p.metode_pembayaran} ·{' '}
                       {formatTanggalIndonesia(p.tanggal_bayar)} ·{' '}
@@ -1394,7 +1421,7 @@ export function WaliDashboardPage({
                       }}
                       className="h-7 px-2.5 text-[11px]"
                     >
-                      Kuitansi
+                      {p.status_verifikasi === 'sah' ? 'Kuitansi' : 'Rincian'}
                     </Button>
                   </div>
                 </li>
@@ -1417,7 +1444,7 @@ export function WaliDashboardPage({
         title="Rincian Kuitansi Pembayaran"
         subtitle={
           selectedPembayaran
-            ? `No. Kuitansi ${selectedPembayaran.nomor_kuitansi}`
+            ? `No. Referensi ${selectedPembayaran.nomor_kuitansi}`
             : undefined
         }
         variant="modal"
@@ -1425,13 +1452,33 @@ export function WaliDashboardPage({
         {selectedPembayaran && (
           <div className="space-y-4">
             <div className="border border-[#C6A66B]/45 bg-[#123D32] p-4 text-[#FFFDF8]">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#C6A66B]">
-                Nominal Dibayarkan
-              </p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#C6A66B]">
+                  Nominal Pembayaran
+                </p>
+                <span className="rounded bg-[#FFFDF8]/15 px-2 py-0.5 text-[11px] font-bold">
+                  {getStatusVerifikasiLabel(selectedPembayaran.status_verifikasi)}
+                </span>
+              </div>
               <p className="mt-1 text-2xl font-bold text-[#FFFDF8] tabular-nums">
                 {formatRupiah(Number(selectedPembayaran.nominal))}
               </p>
             </div>
+
+            {selectedPembayaran.status_verifikasi === 'menunggu_verifikasi' && (
+              <p className="border border-[#C6A66B]/45 bg-[#C6A66B]/10 px-3 py-2 text-xs text-foreground">
+                Pembayaran ini sedang menunggu verifikasi Admin pondok. Sisa
+                tagihan akan otomatis berkurang setelah disetujui.
+              </p>
+            )}
+
+            {selectedPembayaran.status_verifikasi === 'ditolak' && (
+              <p className="border border-[#762F3B]/45 bg-[#762F3B]/10 px-3 py-2 text-xs text-[#762F3B] dark:text-[#E89AA6]">
+                <strong>Ditolak Admin:</strong>{' '}
+                {selectedPembayaran.alasan_penolakan ||
+                  'Nominal tidak dihitung sebagai pembayaran sah.'}
+              </p>
+            )}
 
             <dl className="divide-y divide-border text-xs">
               <div className="flex justify-between gap-4 py-2.5">
@@ -1460,22 +1507,41 @@ export function WaliDashboardPage({
                 </dd>
               </div>
               <div className="flex justify-between gap-4 py-2.5">
+                <dt className="text-muted-foreground">Status Verifikasi</dt>
+                <dd className="font-bold text-foreground">
+                  {getStatusVerifikasiLabel(selectedPembayaran.status_verifikasi)}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4 py-2.5">
                 <dt className="text-muted-foreground">Petugas Administrasi</dt>
                 <dd className="text-foreground">
-                  {selectedPembayaran.nama_petugas ?? 'Staf Administrasi'}
+                  {selectedPembayaran.nama_petugas ?? 'Pengajuan Wali Santri'}
                 </dd>
               </div>
             </dl>
 
             <div className="flex items-center justify-between gap-2 border-t border-border pt-4">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => window.print()}
-              >
-                <Printer className="h-3.5 w-3.5 text-[#C6A66B]" />
-                <span>Cetak Kuitansi</span>
-              </Button>
+              {selectedPembayaran.status_verifikasi === 'sah' ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => window.print()}
+                >
+                  <Printer className="h-3.5 w-3.5 text-[#C6A66B]" />
+                  <span>Cetak Kuitansi</span>
+                </Button>
+              ) : (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setSelectedPembayaran(null);
+                    onNavigate('wali-tunggakan');
+                  }}
+                >
+                  <span>Kelola Tagihan</span>
+                </Button>
+              )}
               <Button size="sm" onClick={() => setSelectedPembayaran(null)}>
                 Tutup
               </Button>
@@ -1551,9 +1617,9 @@ export function WaliDashboardPage({
               </dd>
             </div>
             <div className="flex justify-between gap-4 py-2.5">
-              <dt className="text-muted-foreground">Pembayaran Otomatis</dt>
+              <dt className="text-muted-foreground">Pembayaran Transfer</dt>
               <dd className="text-right font-bold text-primary">
-                Virtual Account Bank Syariah Indonesia (BSI)
+                Transfer &amp; Virtual Account Bank Syariah Indonesia (BSI)
               </dd>
             </div>
             <div className="flex justify-between gap-4 py-2.5">

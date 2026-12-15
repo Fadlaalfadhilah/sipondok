@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   LogOut,
   Megaphone,
+  MessageSquareText,
   ReceiptText,
   ShieldCheck,
   User,
@@ -87,6 +88,11 @@ const ADMIN_GROUPS: Array<{
     items: [
       { id: 'pengguna', label: 'Manajemen Pengguna', icon: ShieldCheck },
       { id: 'profil', label: 'Profil Saya', icon: User },
+      {
+        id: 'pengaturan-whatsapp',
+        label: 'Integrasi WhatsApp',
+        icon: MessageSquareText,
+      },
       { id: 'pengaturan-supabase', label: 'Status Supabase', icon: Database },
       { id: 'panduan-supabase', label: 'Panduan Supabase', icon: BookOpen },
       { id: 'rencana-apsi', label: 'Analisis & Rencana APSI', icon: FileText },

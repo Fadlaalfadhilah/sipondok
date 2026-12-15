@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
   BellRing,
+  CheckCheck,
   CheckCircle2,
   FileSpreadsheet,
   Megaphone,
@@ -10,47 +11,15 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useSipondokData } from '../../context/SipondokDataContext';
-import { supabase } from '../../lib/supabase';
-import type {
-  JenisTagihan,
-  JenisTransaksiTabungan,
-  MetodePembayaran,
-  PembayaranRow,
-  PengumumanPondok,
-  StatusLunas,
-  StatusPengiriman,
-  StatusVerifikasi,
-  TabunganTxRow,
-  TunggakanRow,
-} from '../../types/sipondok';
+import type { UnifiedNotificationItem } from '../../types/sipondok';
 import {
-  buildWaliLoginNotifications,
   formatTanggalIndonesia,
   formatWaktuIndonesia,
-  type WaliLoginNotification,
 } from '../../utils/sipondokLogic';
 import { Button } from '../ui/button';
 import { ModalDrawer } from '../ui/ModalDrawer';
 
-function withTimeout<T>(promise: PromiseLike<T>, ms = 8000): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = window.setTimeout(() => {
-      reject(new Error('Permintaan ke Supabase melebihi batas waktu.'));
-    }, ms);
-    Promise.resolve(promise).then(
-      (val) => {
-        window.clearTimeout(timer);
-        resolve(val);
-      },
-      (err) => {
-        window.clearTimeout(timer);
-        reject(err);
-      }
-    );
-  });
-}
-
-function getWaliNotifIcon(item: WaliLoginNotification) {
+function getWaliNotifIcon(item: UnifiedNotificationItem) {
   switch (item.category) {
     case 'Pengumuman Pondok':
       return Megaphone;
@@ -65,7 +34,7 @@ function getWaliNotifIcon(item: WaliLoginNotification) {
   }
 }
 
-function getWaliNotifStyles(item: WaliLoginNotification) {
+function getWaliNotifStyles(item: UnifiedNotificationItem) {
   if (item.isUrgent) {
     return {
       card: 'border-[#762F3B]/45 bg-[#762F3B]/[0.05] hover:border-[#762F3B]/75 hover:bg-[#762F3B]/[0.09] dark:bg-[#762F3B]/15 dark:hover:bg-[#762F3B]/25',
@@ -100,253 +69,65 @@ export function WaliLoginNotificationsModal() {
     user,
     showWaliLoginNotif,
     dismissWaliLoginNotif,
-    setActiveRoute,
     navigateWithIntent,
+    setSelectedWaliSantriId,
+    notifications,
+    readNotificationIds,
+    unreadNotificationCount,
+    notificationsLoading,
+    notificationsError,
+    refreshNotifications,
+    markNotificationsRead,
+    markAllNotificationsRead,
   } = useSipondokData();
 
-  const [loading, setLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
-  const [reloadTick, setReloadTick] = useState(0);
-  const [announcements, setAnnouncements] = useState<PengumumanPondok[]>([]);
-  const [tunggakan, setTunggakan] = useState<TunggakanRow[]>([]);
-  const [pembayaran, setPembayaran] = useState<PembayaranRow[]>([]);
-  const [tabungan, setTabungan] = useState<TabunganTxRow[]>([]);
-
+  const [tab, setTab] = useState<'all' | 'unread'>('all');
   const open = Boolean(showWaliLoginNotif && user?.role === 'wali_santri');
 
-  useEffect(() => {
-    if (!open || !user || user.role !== 'wali_santri') return;
+  const readSet = useMemo(
+    () => new Set(readNotificationIds),
+    [readNotificationIds]
+  );
 
-    const client = supabase;
-    if (!client) {
-      setErrorMsg('Konfigurasi Supabase belum tersedia.');
-      setLoading(false);
-      return;
-    }
+  // Privasi ketat: modal Wali hanya memproses item ber-role 'wali_santri'
+  const waliNotifications = useMemo(
+    () => notifications.filter((item) => item.role === 'wali_santri'),
+    [notifications]
+  );
 
-    let active = true;
-    setLoading(true);
-    setErrorMsg('');
-
-    async function fetchWaliNotifications() {
-      if (!client || !user || user.role !== 'wali_santri') return;
-
-      // 1. Ambil pengumuman umum dari Admin + daftar santri milik wali ini saja (RLS + filter wali_user_id)
-      //    CATATAN PRIVASI: Jangan pernah mengambil tabel pengajuan_wali_santri (khusus Admin).
-      const [annRes, santriRes] = await Promise.all([
-        withTimeout(
-          client
-            .from('pengumuman')
-            .select('id, tanggal, judul, isi, kategori, created_at')
-            .order('created_at', { ascending: false })
-            .order('id', { ascending: false })
-            .limit(12)
-        ),
-        withTimeout(
-          client
-            .from('santri')
-            .select('id, nama_santri, nomor_induk, kelas')
-            .eq('wali_user_id', user.id)
-        ),
-      ]);
-
-      if (!active) return;
-
-      if (annRes.error && santriRes.error) {
-        throw new Error(
-          annRes.error.message ||
-            santriRes.error.message ||
-            'Gagal mengambil informasi terbaru dari Supabase.'
-        );
-      }
-
-      const mappedAnn: PengumumanPondok[] = (annRes.data ?? []).map((row) => ({
-        id: String(row.id),
-        tanggal: String(row.tanggal ?? '').slice(0, 10),
-        judul: String(row.judul ?? ''),
-        isi: String(row.isi ?? ''),
-        kategori: (row.kategori ?? 'Informasi') as PengumumanPondok['kategori'],
-        created_at:
-          typeof row.created_at === 'string' ? row.created_at : undefined,
-      }));
-
-      const ownedSantri = (santriRes.data ?? []).map((s) => ({
-        id: Number(s.id),
-        nama_santri: String(s.nama_santri ?? ''),
-        nomor_induk: String(s.nomor_induk ?? ''),
-        kelas: String(s.kelas ?? ''),
-      }));
-      const ownedIds = ownedSantri.map((s) => s.id);
-      const santriMap = new Map(ownedSantri.map((s) => [s.id, s]));
-
-      let mappedTag: TunggakanRow[] = [];
-      let mappedPay: PembayaranRow[] = [];
-      let mappedTab: TabunganTxRow[] = [];
-
-      // 2. Data pribadi (tagihan, pembayaran, tabungan) hanya diambil untuk santri milik wali yang login
-      if (ownedIds.length > 0) {
-        const [tagRes, payRes, tabRes] = await Promise.all([
-          withTimeout(
-            client
-              .from('data_tunggakan')
-              .select(
-                'id, santri_id, jenis_tagihan, keterangan, nominal_tagihan, sisa_nominal, batas_pembayaran, status_lunas, status_pengiriman, terakhir_dikirim, created_at, updated_at'
-              )
-              .in('santri_id', ownedIds)
-              .neq('status_lunas', 'lunas')
-              .order('updated_at', { ascending: false })
-              .order('id', { ascending: false })
-              .limit(12)
-          ),
-          withTimeout(
-            client
-              .from('data_pembayaran')
-              .select(
-                'id, nomor_kuitansi, santri_id, tunggakan_id, jenis_pembayaran, metode_pembayaran, nominal, tanggal_bayar, status_verifikasi, alasan_penolakan, dicatat_oleh, created_at'
-              )
-              .in('santri_id', ownedIds)
-              .order('created_at', { ascending: false })
-              .order('id', { ascending: false })
-              .limit(12)
-          ),
-          withTimeout(
-            client
-              .from('data_tabungan')
-              .select(
-                'id, santri_id, jenis_transaksi, nominal, saldo_sebelumnya, saldo_baru, tanggal_transaksi, keterangan, dicatat_oleh, created_at'
-              )
-              .in('santri_id', ownedIds)
-              .order('created_at', { ascending: false })
-              .order('id', { ascending: false })
-              .limit(10)
-          ),
-        ]);
-
-        if (!active) return;
-
-        mappedTag = (tagRes.data ?? []).map((row) => {
-          const info = santriMap.get(Number(row.santri_id));
-          return {
-            id: Number(row.id),
-            santri_id: Number(row.santri_id),
-            jenis_tagihan: row.jenis_tagihan as JenisTagihan,
-            keterangan: String(row.keterangan ?? ''),
-            nominal_tagihan: Number(row.nominal_tagihan ?? 0),
-            sisa_nominal: Number(row.sisa_nominal ?? 0),
-            batas_pembayaran: String(row.batas_pembayaran ?? '').slice(0, 10),
-            status_lunas: row.status_lunas as StatusLunas,
-            status_pengiriman: row.status_pengiriman as StatusPengiriman,
-            terakhir_dikirim: row.terakhir_dikirim
-              ? String(row.terakhir_dikirim).slice(0, 10)
-              : null,
-            nomor_induk: info?.nomor_induk ?? '',
-            nama_santri: info?.nama_santri ?? `Santri #${row.santri_id}`,
-            kelas: info?.kelas ?? '',
-            created_at:
-              typeof row.created_at === 'string' ? row.created_at : undefined,
-            updated_at:
-              typeof row.updated_at === 'string' ? row.updated_at : undefined,
-          };
-        });
-
-        mappedPay = (payRes.data ?? []).map((row) => {
-          const info = santriMap.get(Number(row.santri_id));
-          return {
-            id: Number(row.id),
-            nomor_kuitansi: String(row.nomor_kuitansi ?? ''),
-            santri_id: Number(row.santri_id),
-            tunggakan_id: row.tunggakan_id ? Number(row.tunggakan_id) : null,
-            jenis_pembayaran: String(row.jenis_pembayaran ?? ''),
-            metode_pembayaran: row.metode_pembayaran as MetodePembayaran,
-            nominal: Number(row.nominal ?? 0),
-            tanggal_bayar: String(row.tanggal_bayar ?? '').slice(0, 10),
-            status_verifikasi: row.status_verifikasi as StatusVerifikasi,
-            alasan_penolakan: row.alasan_penolakan
-              ? String(row.alasan_penolakan)
-              : null,
-            dicatat_oleh: String(row.dicatat_oleh ?? ''),
-            nomor_induk: info?.nomor_induk ?? '',
-            nama_santri: info?.nama_santri ?? `Santri #${row.santri_id}`,
-            kelas: info?.kelas ?? '',
-            created_at: String(row.created_at ?? ''),
-          };
-        });
-
-        mappedTab = (tabRes.data ?? []).map((row) => {
-          const info = santriMap.get(Number(row.santri_id));
-          return {
-            id: Number(row.id),
-            santri_id: Number(row.santri_id),
-            jenis_transaksi: row.jenis_transaksi as JenisTransaksiTabungan,
-            nominal: Number(row.nominal ?? 0),
-            saldo_sebelumnya: Number(row.saldo_sebelumnya ?? 0),
-            saldo_baru: Number(row.saldo_baru ?? 0),
-            tanggal_transaksi: String(row.tanggal_transaksi ?? '').slice(0, 10),
-            keterangan: row.keterangan ? String(row.keterangan) : null,
-            dicatat_oleh: String(row.dicatat_oleh ?? ''),
-            nomor_induk: info?.nomor_induk ?? '',
-            nama_santri: info?.nama_santri ?? `Santri #${row.santri_id}`,
-            kelas: info?.kelas ?? '',
-            created_at:
-              typeof row.created_at === 'string' ? row.created_at : undefined,
-          };
-        });
-      }
-
-      setAnnouncements(mappedAnn);
-      setTunggakan(mappedTag);
-      setPembayaran(mappedPay);
-      setTabungan(mappedTab);
-    }
-
-    void fetchWaliNotifications()
-      .catch((err) => {
-        if (!active) return;
-        setErrorMsg(
-          err instanceof Error
-            ? err.message
-            : 'Gagal memuat informasi terbaru dari Admin pondok.'
-        );
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [open, user?.id, user?.role, reloadTick]);
-
-  const notifications = useMemo(
+  const displayed = useMemo(
     () =>
-      buildWaliLoginNotifications({
-        pengumuman: announcements,
-        tunggakan,
-        pembayaran,
-        tabungan,
-      }),
-    [announcements, tunggakan, pembayaran, tabungan]
+      tab === 'unread'
+        ? waliNotifications.filter((item) => !readSet.has(item.id))
+        : waliNotifications,
+    [tab, waliNotifications, readSet]
   );
 
   const counts = useMemo(() => {
     let pengumumanCount = 0;
     let tagihanCount = 0;
     let keuanganCount = 0;
-    for (const item of notifications) {
+    for (const item of waliNotifications) {
       if (item.category === 'Pengumuman Pondok') pengumumanCount += 1;
       else if (item.category === 'Informasi Tagihan') tagihanCount += 1;
       else keuanganCount += 1;
     }
     return { pengumumanCount, tagihanCount, keuanganCount };
-  }, [notifications]);
+  }, [waliNotifications]);
 
-  function handleSelectNotification(item: WaliLoginNotification) {
+  function handleSelectNotification(item: UnifiedNotificationItem) {
+    void markNotificationsRead([item.id]);
     dismissWaliLoginNotif();
-    if (item.category === 'Pengumuman Pondok') {
+    if (item.openPengumumanModal) {
       navigateWithIntent('wali-dashboard', { openPengumumanModal: true });
       return;
     }
-    setActiveRoute(item.route);
+    if (item.santriId) {
+      setSelectedWaliSantriId(item.santriId);
+      navigateWithIntent(item.route, { santriId: item.santriId });
+      return;
+    }
+    navigateWithIntent(item.route);
   }
 
   function handleLihatSemua() {
@@ -371,7 +152,7 @@ export function WaliLoginNotificationsModal() {
               Pengumuman
             </p>
             <div className="mt-0.5 text-base font-bold tabular-nums text-foreground">
-              {loading ? (
+              {notificationsLoading ? (
                 <>
                   <span className="sr-only">Memuat</span>
                   <span
@@ -389,7 +170,7 @@ export function WaliLoginNotificationsModal() {
               Tagihan Aktif
             </p>
             <div className="mt-0.5 text-base font-bold tabular-nums text-foreground">
-              {loading ? (
+              {notificationsLoading ? (
                 <>
                   <span className="sr-only">Memuat</span>
                   <span
@@ -407,7 +188,7 @@ export function WaliLoginNotificationsModal() {
               Info Keuangan
             </p>
             <div className="mt-0.5 text-base font-bold tabular-nums text-foreground">
-              {loading ? (
+              {notificationsLoading ? (
                 <>
                   <span className="sr-only">Memuat</span>
                   <span
@@ -422,8 +203,45 @@ export function WaliLoginNotificationsModal() {
           </div>
         </div>
 
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex rounded-lg border border-border bg-background/60 p-0.5">
+            <button
+              type="button"
+              onClick={() => setTab('all')}
+              className={`rounded-md px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                tab === 'all'
+                  ? 'bg-[#194B3C] text-[#FFFDF8]'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Riwayat ({waliNotifications.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('unread')}
+              className={`rounded-md px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                tab === 'unread'
+                  ? 'bg-[#194B3C] text-[#FFFDF8]'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Belum Dibaca ({unreadNotificationCount})
+            </button>
+          </div>
+          {unreadNotificationCount > 0 && (
+            <button
+              type="button"
+              onClick={() => void markAllNotificationsRead()}
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
+            >
+              <CheckCheck className="h-3.5 w-3.5" />
+              <span>Tandai semua dibaca</span>
+            </button>
+          )}
+        </div>
+
         {/* Daftar Informasi Terbaru */}
-        {loading ? (
+        {notificationsLoading && waliNotifications.length === 0 ? (
           <div className="space-y-2 py-1">
             {[0, 1, 2].map((idx) => (
               <div
@@ -432,30 +250,33 @@ export function WaliLoginNotificationsModal() {
               />
             ))}
           </div>
-        ) : errorMsg ? (
+        ) : notificationsError && waliNotifications.length === 0 ? (
           <div className="space-y-2.5 rounded-lg border border-[#762F3B]/40 bg-[#762F3B]/10 p-3.5 text-xs text-[#762F3B] dark:text-[#F0ABB6]">
-            <p>{errorMsg}</p>
+            <p>{notificationsError}</p>
             <Button
               type="button"
               size="sm"
               variant="outline"
-              onClick={() => setReloadTick((t) => t + 1)}
+              onClick={() => void refreshNotifications({ silent: false })}
             >
               Muat Ulang Informasi
             </Button>
           </div>
-        ) : notifications.length === 0 ? (
+        ) : displayed.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-lg border border-border bg-background/60 px-4 py-6 text-center">
             <BellRing className="h-7 w-7 text-[#C6A66B]" />
             <p className="mt-2 text-sm font-bold text-foreground">
-              Belum ada notifikasi terbaru
+              {tab === 'unread'
+                ? 'Semua notifikasi sudah dibaca'
+                : 'Belum ada notifikasi terbaru'}
             </p>
           </div>
         ) : (
           <div className="max-h-[36vh] space-y-2 overflow-y-auto pr-1">
-            {notifications.map((item) => {
+            {displayed.map((item) => {
               const Icon = getWaliNotifIcon(item);
               const styles = getWaliNotifStyles(item);
+              const isRead = readSet.has(item.id);
               const dateLabel = item.dateIso
                 ? formatTanggalIndonesia(item.dateIso)
                 : '';
@@ -471,7 +292,9 @@ export function WaliLoginNotificationsModal() {
                   key={item.id}
                   type="button"
                   onClick={() => handleSelectNotification(item)}
-                  className={`group flex w-full items-start gap-2.5 rounded-lg border p-2.5 text-left transition-colors ${styles.card}`}
+                  className={`group flex w-full items-start gap-2.5 rounded-lg border p-2.5 text-left transition-colors ${
+                    styles.card
+                  } ${isRead ? 'opacity-75' : ''}`}
                 >
                   <div
                     className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${styles.iconBox}`}
@@ -481,11 +304,19 @@ export function WaliLoginNotificationsModal() {
 
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center justify-between gap-1">
-                      <span
-                        className={`rounded px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${styles.badge}`}
-                      >
-                        {item.badgeLabel}
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        {!isRead && (
+                          <span
+                            aria-label="Belum dibaca"
+                            className="h-2 w-2 rounded-full bg-[#762F3B] dark:bg-[#C6A66B]"
+                          />
+                        )}
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${styles.badge}`}
+                        >
+                          {item.badgeLabel}
+                        </span>
+                      </div>
                       {dateTimeText && (
                         <span className="text-[10px] tabular-nums text-muted-foreground">
                           {dateTimeText}

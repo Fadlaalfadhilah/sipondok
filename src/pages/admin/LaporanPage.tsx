@@ -26,6 +26,7 @@ import { useToast } from '../../components/ui/ToastProvider';
 import { useSipondokData } from '../../context/SipondokDataContext';
 import type {
   AdminDashboardStats,
+  MetodePembayaran,
   PembayaranRow,
   TunggakanRow,
 } from '../../types/sipondok';
@@ -33,6 +34,7 @@ import {
   buildMonthlyPaymentArrearsSeries,
   formatRupiah,
   formatTanggalIndonesia,
+  isBsiMethod,
 } from '../../utils/sipondokLogic';
 
 export function LaporanPage() {
@@ -42,9 +44,9 @@ export function LaporanPage() {
   const [stats, setStats] = useState<AdminDashboardStats | null>(null);
   const [pembayaranList, setPembayaranList] = useState<PembayaranRow[]>([]);
   const [tunggakanList, setTunggakanList] = useState<TunggakanRow[]>([]);
-  const [metodeFilter, setMetodeFilter] = useState<
-    'semua' | 'Tunai' | 'Virtual Account BSI'
-  >('semua');
+  const [metodeFilter, setMetodeFilter] = useState<'semua' | MetodePembayaran>(
+    'semua'
+  );
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -89,14 +91,12 @@ export function LaporanPage() {
   const rekapMetode = useMemo(() => {
     const sah = pembayaranList.filter((p) => p.status_verifikasi === 'sah');
     const tunai = sah.filter((p) => p.metode_pembayaran === 'Tunai');
-    const vaBsi = sah.filter(
-      (p) => p.metode_pembayaran === 'Virtual Account BSI'
-    );
+    const bsi = sah.filter((p) => isBsiMethod(p.metode_pembayaran));
     return {
       tunaiCount: tunai.length,
       tunaiTotal: tunai.reduce((acc, p) => acc + Number(p.nominal), 0),
-      vaCount: vaBsi.length,
-      vaTotal: vaBsi.reduce((acc, p) => acc + Number(p.nominal), 0),
+      vaCount: bsi.length,
+      vaTotal: bsi.reduce((acc, p) => acc + Number(p.nominal), 0),
     };
   }, [pembayaranList]);
 
@@ -207,7 +207,7 @@ export function LaporanPage() {
             Rekapitulasi Keuangan &amp; Administrasi Pondok
           </h2>
           <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
-            Ringkasan pembayaran tunai, Virtual Account BSI, posisi tunggakan, dan saldo tabungan santri.
+            Ringkasan pembayaran tunai, Transfer / VA BSI, posisi tunggakan, dan saldo tabungan santri.
           </p>
         </div>
         <div className="no-print flex flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
@@ -305,7 +305,7 @@ export function LaporanPage() {
               Penerimaan per Metode
             </h3>
             <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
-              Distribusi pembayaran tunai kantor dan Virtual Account BSI.
+              Distribusi pembayaran sah tunai kantor dan Transfer / VA BSI.
             </p>
           </div>
 
@@ -327,7 +327,7 @@ export function LaporanPage() {
             <div className="luxury-surface-soft rounded-xl p-3.5">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-bold text-[#252822] dark:text-[#FFFDF8]">
-                  Virtual Account BSI
+                  Transfer &amp; VA BSI
                 </span>
                 <span className="text-[#5A5C52] tabular-nums dark:text-[#C9C2B0]">
                   {rekapMetode.vaCount} trx
@@ -380,13 +380,14 @@ export function LaporanPage() {
           <Tabs
             value={metodeFilter}
             onValueChange={(v) =>
-              setMetodeFilter(v as 'semua' | 'Tunai' | 'Virtual Account BSI')
+              setMetodeFilter(v as 'semua' | MetodePembayaran)
             }
             className="no-print"
           >
             <TabsList>
               <TabsTrigger value="semua">Semua Metode</TabsTrigger>
               <TabsTrigger value="Tunai">Tunai</TabsTrigger>
+              <TabsTrigger value="Transfer BSI">Transfer BSI</TabsTrigger>
               <TabsTrigger value="Virtual Account BSI">VA BSI</TabsTrigger>
             </TabsList>
           </Tabs>

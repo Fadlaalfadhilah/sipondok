@@ -9,6 +9,157 @@ import {
   getServerSupabaseEnv,
   REQUIRED_SUPABASE_TABLES,
 } from '../lib/supabaseServer.ts';
+import {
+  buildAdminPriorityNotifications,
+  buildWaliLoginNotifications,
+  mapAdminNotifsToUnified,
+  mapWaliNotifsToUnified,
+  validatePaymentNominalAgainstRemaining,
+} from '../../src/utils/sipondokLogic.ts';
+import { createWhatsAppAdminRouter } from './whatsappAdminRoutes.ts';
+import type {
+  JenisTagihan,
+  JenisTransaksiTabungan,
+  MetodePembayaran,
+  PembayaranRow,
+  PengumumanPondok,
+  StatusAktifSantri,
+  StatusLunas,
+  StatusPengiriman,
+  StatusVerifikasi,
+  TabunganTxRow,
+  TunggakanRow,
+  WaliLinkRequest,
+} from '../../src/types/sipondok.ts';
+
+const BUKTI_TRANSFER_BUCKET = 'bukti-transfer';
+const MAX_PROOF_FILE_BYTES = 5 * 1024 * 1024;
+const DEFAULT_BSI_SETTING = {
+  nama_bank: 'Bank Syariah Indonesia (BSI)',
+  nomor_rekening: '7123456789',
+  atas_nama: "Pondok Pesantren Ulumul Qur'an Putra",
+  keterangan:
+    'Cantumkan Nama Santri & NIS pada berita transfer, lalu unggah bukti transfer melalui portal Wali Santri.',
+  updated_at: null as string | null,
+};
+
+export function detectProofMagicType(buf: Buffer): {
+  mimeType: 'image/jpeg' | 'image/png' | 'image/webp' | 'application/pdf';
+  ext: 'jpg' | 'png' | 'webp' | 'pdf';
+} | null {
+  if (buf.length < 5) return null;
+  // JPEG: FF D8 FF
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return { mimeType: 'image/jpeg', ext: 'jpg' };
+  }
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    buf.length >= 8 &&
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47
+  ) {
+    return { mimeType: 'image/png', ext: 'png' };
+  }
+  // WEBP: RIFF....WEBP
+  if (
+    buf.length >= 12 &&
+    buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buf.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return { mimeType: 'image/webp', ext: 'webp' };
+  }
+  // PDF: %PDF-
+  if (buf.subarray(0, 5).toString('ascii') === '%PDF-') {
+    return { mimeType: 'application/pdf', ext: 'pdf' };
+  }
+  return null;
+}
+
+export function parseProofUploadPayload(raw: unknown): {
+  ok: true;
+  buffer: Buffer;
+  mimeType: string;
+  ext: string;
+} | {
+  ok: false;
+  error: string;
+} {
+  if (!raw || typeof raw !== 'object') {
+    return { ok: false, error: 'Lampiran bukti transfer tidak valid.' };
+  }
+  const obj = raw as { fileBase64?: unknown };
+  const rawStr = typeof obj.fileBase64 === 'string' ? obj.fileBase64.trim() : '';
+  if (!rawStr) {
+    return { ok: false, error: 'File bukti transfer kosong.' };
+  }
+  const base64Clean = rawStr.replace(/^data:[^;]+;base64,/i, '');
+  let buf: Buffer;
+  try {
+    buf = Buffer.from(base64Clean, 'base64');
+  } catch {
+    return { ok: false, error: 'Format data bukti transfer tidak valid.' };
+  }
+  if (!buf.length || buf.length > MAX_PROOF_FILE_BYTES) {
+    return {
+      ok: false,
+      error: 'Ukuran file bukti transfer maksimal 5 MB dan tidak boleh kosong.',
+    };
+  }
+  const detected = detectProofMagicType(buf);
+  if (!detected) {
+    return {
+      ok: false,
+      error:
+        'Format bukti transfer harus berupa JPG, PNG, WEBP, atau PDF yang valid.',
+    };
+  }
+  return {
+    ok: true,
+    buffer: buf,
+    mimeType: detected.mimeType,
+    ext: detected.ext,
+  };
+}
+
+async function ensureBuktiTransferBucket(
+  adminClient: NonNullable<ReturnType<typeof createServerAdminClient>>
+) {
+  const { data: bucket } = await adminClient.storage.getBucket(
+    BUKTI_TRANSFER_BUCKET
+  );
+  if (bucket) return;
+  await adminClient.storage.createBucket(BUKTI_TRANSFER_BUCKET, {
+    public: false,
+    fileSizeLimit: MAX_PROOF_FILE_BYTES,
+    allowedMimeTypes: [
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+      'application/pdf',
+    ],
+  });
+}
+
+function isMissingRelationOrFunctionError(err: {
+  code?: string | null;
+  message?: string | null;
+} | null | undefined): boolean {
+  if (!err) return false;
+  const code = String(err.code ?? '');
+  const msg = String(err.message ?? '').toLowerCase();
+  return (
+    code === '42P01' ||
+    code === '42883' ||
+    code === 'PGRST202' ||
+    code === 'PGRST205' ||
+    msg.includes('does not exist') ||
+    msg.includes('could not find the table') ||
+    msg.includes('could not find the function') ||
+    msg.includes('schema cache')
+  );
+}
 
 function generatePondokVerificationCode(): string {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -334,7 +485,7 @@ function inspectAccessTokenClaims(token: string): DecodedTokenClaims {
   }
 }
 
-async function verifySupabaseAccessToken(
+export async function verifySupabaseAccessToken(
   token: string,
   anonClient: NonNullable<ReturnType<typeof createServerAnonClient>>,
   env: ReturnType<typeof getServerSupabaseEnv>
@@ -3955,5 +4106,1092 @@ export function createSupabaseAdminRouter(): Router {
     }
   });
 
+  // --------------------------------------------------------------------------
+  // Revisi Pembayaran: Rekening BSI, Pengajuan Wali + Bukti Transfer, Verifikasi Admin
+  // --------------------------------------------------------------------------
+
+  // Ambil informasi rekening BSI resmi yang dikelola Admin (Admin & Wali terautentikasi)
+  router.get('/payment-settings', async (req: Request, res: Response) => {
+    const token = extractBearerToken(req);
+    if (!token) {
+      res.status(401).json({ error: 'Token autentikasi dibutuhkan.' });
+      return;
+    }
+
+    const env = getServerSupabaseEnv();
+    const adminClient = createServerAdminClient();
+    const anonClient = createServerAnonClient();
+    if (!adminClient || !anonClient || !env.serviceRoleMeta.validForServerBypass) {
+      res.status(503).json({ error: 'Konfigurasi server Supabase belum lengkap.' });
+      return;
+    }
+
+    const tokenCheck = await verifySupabaseAccessToken(token, anonClient, env);
+    if (!tokenCheck.ok) {
+      res.status(tokenCheck.status).json({ error: tokenCheck.error });
+      return;
+    }
+
+    const { data, error } = await adminClient
+      .from('pengaturan_rekening_pondok')
+      .select('nama_bank, nomor_rekening, atas_nama, keterangan, updated_at')
+      .eq('id', 1)
+      .maybeSingle();
+
+    if (error) {
+      if (isMissingRelationOrFunctionError(error)) {
+        res.json({
+          ...DEFAULT_BSI_SETTING,
+          migrationRequired: true,
+        });
+        return;
+      }
+      res.status(500).json({
+        error: `Gagal memuat informasi rekening BSI: ${error.message}`,
+      });
+      return;
+    }
+
+    res.json({
+      nama_bank: data?.nama_bank ?? DEFAULT_BSI_SETTING.nama_bank,
+      nomor_rekening: data?.nomor_rekening ?? DEFAULT_BSI_SETTING.nomor_rekening,
+      atas_nama: data?.atas_nama ?? DEFAULT_BSI_SETTING.atas_nama,
+      keterangan: data?.keterangan ?? DEFAULT_BSI_SETTING.keterangan,
+      updated_at: data?.updated_at ?? null,
+      migrationRequired: false,
+    });
+  });
+
+  // Simpan pembaruan informasi rekening BSI (khusus Admin)
+  router.put('/admin/payment-settings', async (req: Request, res: Response) => {
+    const token = extractBearerToken(req);
+    if (!token) {
+      res.status(401).json({ error: 'Token autentikasi Admin dibutuhkan.' });
+      return;
+    }
+
+    const env = getServerSupabaseEnv();
+    const adminClient = createServerAdminClient();
+    const anonClient = createServerAnonClient();
+    if (!adminClient || !anonClient || !env.serviceRoleMeta.validForServerBypass) {
+      res.status(503).json({ error: 'Konfigurasi server Supabase belum lengkap.' });
+      return;
+    }
+
+    const tokenCheck = await verifySupabaseAccessToken(token, anonClient, env);
+    if (!tokenCheck.ok) {
+      res.status(tokenCheck.status).json({ error: tokenCheck.error });
+      return;
+    }
+
+    const { data: callerProfile } = await adminClient
+      .from('profiles')
+      .select('id, role')
+      .eq('id', tokenCheck.user.id)
+      .maybeSingle();
+
+    if (!callerProfile || callerProfile.role !== 'admin') {
+      res.status(403).json({
+        error: 'Akses ditolak: hanya Admin Pondok yang dapat mengubah rekening BSI.',
+      });
+      return;
+    }
+
+    const namaBank =
+      String(req.body?.nama_bank ?? '').trim() || DEFAULT_BSI_SETTING.nama_bank;
+    const nomorRekening = String(req.body?.nomor_rekening ?? '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const atasNama = String(req.body?.atas_nama ?? '').trim();
+    const keterangan = String(req.body?.keterangan ?? '').trim();
+
+    if (nomorRekening.replace(/\D/g, '').length < 6) {
+      res.status(400).json({
+        error: 'Nomor rekening BSI wajib diisi minimal 6 digit angka.',
+      });
+      return;
+    }
+    if (atasNama.length < 3) {
+      res.status(400).json({
+        error: 'Nama pemilik rekening (atas nama) wajib diisi minimal 3 karakter.',
+      });
+      return;
+    }
+
+    const { data: saved, error } = await adminClient
+      .from('pengaturan_rekening_pondok')
+      .upsert(
+        {
+          id: 1,
+          nama_bank: namaBank.slice(0, 120),
+          nomor_rekening: nomorRekening.slice(0, 60),
+          atas_nama: atasNama.slice(0, 150),
+          keterangan: keterangan.slice(0, 400),
+          updated_by: callerProfile.id,
+        },
+        { onConflict: 'id' }
+      )
+      .select('nama_bank, nomor_rekening, atas_nama, keterangan, updated_at')
+      .single();
+
+    if (error) {
+      if (isMissingRelationOrFunctionError(error)) {
+        res.status(503).json({
+          error:
+            'Tabel pengaturan_rekening_pondok belum dibuat di Supabase. Jalankan file migrasi supabase/migrations/202612150001_payment_verification_and_bsi.sql di SQL Editor Supabase terlebih dahulu.',
+        });
+        return;
+      }
+      res.status(500).json({
+        error: `Gagal menyimpan rekening BSI: ${error.message}`,
+      });
+      return;
+    }
+
+    res.json({
+      ...saved,
+      migrationRequired: false,
+    });
+  });
+
+  // Pengajuan pembayaran oleh Wali Santri (status selalu 'menunggu_verifikasi', tidak pernah langsung 'sah')
+  router.post('/wali/pembayaran', async (req: Request, res: Response) => {
+    const token = extractBearerToken(req);
+    if (!token) {
+      res.status(401).json({ error: 'Token autentikasi Wali Santri dibutuhkan.' });
+      return;
+    }
+
+    const env = getServerSupabaseEnv();
+    const adminClient = createServerAdminClient();
+    const anonClient = createServerAnonClient();
+    if (!adminClient || !anonClient || !env.serviceRoleMeta.validForServerBypass) {
+      res.status(503).json({ error: 'Konfigurasi server Supabase belum lengkap.' });
+      return;
+    }
+
+    const tokenCheck = await verifySupabaseAccessToken(token, anonClient, env);
+    if (!tokenCheck.ok) {
+      res.status(tokenCheck.status).json({ error: tokenCheck.error });
+      return;
+    }
+
+    const { data: callerProfile, error: profErr } = await adminClient
+      .from('profiles')
+      .select('id, role, nama_lengkap')
+      .eq('id', tokenCheck.user.id)
+      .maybeSingle();
+
+    if (profErr || !callerProfile) {
+      res.status(403).json({
+        error: 'Profil akun Anda tidak ditemukan di database.',
+      });
+      return;
+    }
+
+    if (callerProfile.role !== 'wali_santri') {
+      res.status(403).json({
+        error:
+          'Endpoint ini khusus untuk pengajuan pembayaran oleh Wali Santri.',
+      });
+      return;
+    }
+
+    const santriId = Number(req.body?.santri_id);
+    const tunggakanId = Number(req.body?.tunggakan_id);
+    const metodeRaw = String(req.body?.metode_pembayaran ?? '').trim();
+    const nominal = Number(req.body?.nominal);
+    const tanggalBayarRaw = String(req.body?.tanggal_bayar ?? '')
+      .trim()
+      .slice(0, 10);
+    const tanggalBayar = /^\d{4}-\d{2}-\d{2}$/.test(tanggalBayarRaw)
+      ? tanggalBayarRaw
+      : new Date().toISOString().slice(0, 10);
+    const catatanWali = req.body?.catatan_wali
+      ? String(req.body.catatan_wali).trim().slice(0, 300)
+      : null;
+
+    if (!Number.isInteger(santriId) || santriId <= 0) {
+      res.status(400).json({ error: 'ID santri tidak valid.' });
+      return;
+    }
+    if (!Number.isInteger(tunggakanId) || tunggakanId <= 0) {
+      res.status(400).json({ error: 'Tagihan tunggakan wajib dipilih.' });
+      return;
+    }
+    if (metodeRaw !== 'Tunai' && metodeRaw !== 'Transfer BSI') {
+      res.status(400).json({
+        error:
+          'Metode pembayaran Wali hanya mendukung "Tunai" atau "Transfer BSI".',
+      });
+      return;
+    }
+
+    const { data: santriRow, error: santriErr } = await adminClient
+      .from('santri')
+      .select('id, nomor_induk, nama_santri, kelas, wali_user_id')
+      .eq('id', santriId)
+      .maybeSingle();
+
+    if (santriErr || !santriRow) {
+      res.status(404).json({ error: 'Data santri tidak ditemukan.' });
+      return;
+    }
+
+    if (santriRow.wali_user_id !== callerProfile.id) {
+      res.status(403).json({
+        error:
+          'Akses ditolak: Anda hanya dapat mengirim pembayaran untuk putra yang terhubung dengan akun Anda.',
+      });
+      return;
+    }
+
+    const { data: tunggakanRow, error: tungErr } = await adminClient
+      .from('data_tunggakan')
+      .select('id, santri_id, jenis_tagihan, nominal_tagihan, sisa_nominal, status_lunas')
+      .eq('id', tunggakanId)
+      .maybeSingle();
+
+    if (tungErr || !tunggakanRow) {
+      res.status(404).json({ error: 'Data tagihan tidak ditemukan.' });
+      return;
+    }
+
+    if (Number(tunggakanRow.santri_id) !== santriId) {
+      res.status(400).json({
+        error: 'Tagihan yang dipilih bukan milik santri tersebut.',
+      });
+      return;
+    }
+
+    const { data: pendingRows, error: pendErr } = await adminClient
+      .from('data_pembayaran')
+      .select('nominal')
+      .eq('tunggakan_id', tunggakanId)
+      .eq('status_verifikasi', 'menunggu_verifikasi');
+
+    if (pendErr) {
+      res.status(500).json({
+        error: `Gagal memeriksa antrean pembayaran tagihan: ${pendErr.message}`,
+      });
+      return;
+    }
+
+    const pendingTotal = (pendingRows ?? []).reduce(
+      (sum, row) => sum + Number(row.nominal ?? 0),
+      0
+    );
+    const validation = validatePaymentNominalAgainstRemaining({
+      nominal,
+      sisaNominal: Number(tunggakanRow.sisa_nominal ?? 0),
+      pendingNominal: pendingTotal,
+    });
+
+    if (!validation.ok) {
+      res.status(400).json({ error: validation.error });
+      return;
+    }
+
+    let parsedProof: {
+      buffer: Buffer;
+      mimeType: string;
+      ext: string;
+    } | null = null;
+
+    if (metodeRaw === 'Transfer BSI') {
+      if (!req.body?.proof) {
+        res.status(400).json({
+          error:
+            'Bukti transfer wajib diunggah untuk pembayaran melalui Transfer BSI.',
+        });
+        return;
+      }
+      const checked = parseProofUploadPayload(req.body.proof);
+      if (!checked.ok) {
+        res.status(400).json({ error: checked.error });
+        return;
+      }
+      parsedProof = {
+        buffer: checked.buffer,
+        mimeType: checked.mimeType,
+        ext: checked.ext,
+      };
+    } else if (req.body?.proof) {
+      const checked = parseProofUploadPayload(req.body.proof);
+      if (!checked.ok) {
+        res.status(400).json({ error: checked.error });
+        return;
+      }
+      parsedProof = {
+        buffer: checked.buffer,
+        mimeType: checked.mimeType,
+        ext: checked.ext,
+      };
+    }
+
+    let uploadedProofPath: string | null = null;
+    if (parsedProof) {
+      await ensureBuktiTransferBucket(adminClient);
+      const storagePath = `wali/${callerProfile.id}/${Date.now()}-${crypto.randomUUID()}.${parsedProof.ext}`;
+      const { error: uploadErr } = await adminClient.storage
+        .from(BUKTI_TRANSFER_BUCKET)
+        .upload(storagePath, parsedProof.buffer, {
+          contentType: parsedProof.mimeType,
+          upsert: false,
+        });
+
+      if (uploadErr) {
+        res.status(500).json({
+          error: `Gagal mengunggah bukti transfer: ${uploadErr.message}`,
+        });
+        return;
+      }
+      uploadedProofPath = storagePath;
+    }
+
+    const { data: rpcResult, error: rpcErr } = await adminClient.rpc(
+      'submit_wali_pembayaran',
+      {
+        p_wali_user_id: callerProfile.id,
+        p_santri_id: santriId,
+        p_tunggakan_id: tunggakanId,
+        p_metode_pembayaran: metodeRaw,
+        p_nominal: nominal,
+        p_tanggal_bayar: tanggalBayar,
+        p_bukti_transfer: uploadedProofPath,
+        p_catatan_wali: catatanWali,
+      }
+    );
+
+    if (rpcErr || !rpcResult) {
+      if (uploadedProofPath) {
+        await adminClient.storage
+          .from(BUKTI_TRANSFER_BUCKET)
+          .remove([uploadedProofPath])
+          .catch(() => undefined);
+      }
+
+      if (isMissingRelationOrFunctionError(rpcErr)) {
+        res.status(503).json({
+          error:
+            'Fungsi database submit_wali_pembayaran belum tersedia di Supabase. Jalankan file migrasi supabase/migrations/202612150001_payment_verification_and_bsi.sql melalui SQL Editor Supabase terlebih dahulu.',
+        });
+        return;
+      }
+
+      const msg = rpcErr?.message ?? 'Gagal menyimpan pengajuan pembayaran.';
+      const isValidationErr =
+        /melebihi|wajib|tidak valid|lunas|ditolak/i.test(msg);
+      res.status(isValidationErr ? 400 : 500).json({ error: msg });
+      return;
+    }
+
+    res.status(201).json(rpcResult);
+  });
+
+  // Verifikasi pembayaran oleh Admin (Setujui -> 'sah' + potong sisa tagihan, atau Tolak -> 'ditolak')
+  router.post(
+    '/admin/pembayaran/:id/verify',
+    async (req: Request, res: Response) => {
+      const token = extractBearerToken(req);
+      if (!token) {
+        res.status(401).json({ error: 'Token autentikasi Admin dibutuhkan.' });
+        return;
+      }
+
+      const env = getServerSupabaseEnv();
+      const adminClient = createServerAdminClient();
+      const anonClient = createServerAnonClient();
+      if (!adminClient || !anonClient || !env.serviceRoleMeta.validForServerBypass) {
+        res.status(503).json({ error: 'Konfigurasi server Supabase belum lengkap.' });
+        return;
+      }
+
+      const tokenCheck = await verifySupabaseAccessToken(token, anonClient, env);
+      if (!tokenCheck.ok) {
+        res.status(tokenCheck.status).json({ error: tokenCheck.error });
+        return;
+      }
+
+      const { data: callerProfile } = await adminClient
+        .from('profiles')
+        .select('id, role')
+        .eq('id', tokenCheck.user.id)
+        .maybeSingle();
+
+      if (!callerProfile || callerProfile.role !== 'admin') {
+        res.status(403).json({
+          error:
+            'Akses ditolak: hanya Admin Pondok yang dapat menyetujui atau menolak pembayaran.',
+        });
+        return;
+      }
+
+      const paymentId = Number(req.params.id);
+      const decision = String(req.body?.decision ?? '').trim();
+      const alasanPenolakan = req.body?.alasan_penolakan
+        ? String(req.body.alasan_penolakan).trim().slice(0, 400)
+        : null;
+
+      if (!Number.isInteger(paymentId) || paymentId <= 0) {
+        res.status(400).json({ error: 'ID pembayaran tidak valid.' });
+        return;
+      }
+
+      if (decision !== 'sah' && decision !== 'ditolak') {
+        res.status(400).json({
+          error: 'Keputusan verifikasi harus berupa "sah" atau "ditolak".',
+        });
+        return;
+      }
+
+      if (decision === 'ditolak' && (!alasanPenolakan || alasanPenolakan.length < 3)) {
+        res.status(400).json({
+          error: 'Alasan penolakan wajib diisi minimal 3 karakter.',
+        });
+        return;
+      }
+
+      const { data: verifiedRow, error: rpcErr } = await adminClient.rpc(
+        'verify_pembayaran',
+        {
+          p_pembayaran_id: paymentId,
+          p_decision: decision,
+          p_alasan_penolakan: alasanPenolakan,
+          p_admin_user_id: callerProfile.id,
+        }
+      );
+
+      if (rpcErr || !verifiedRow) {
+        if (isMissingRelationOrFunctionError(rpcErr)) {
+          res.status(503).json({
+            error:
+              'Fungsi database verify_pembayaran belum tersedia di Supabase. Jalankan file migrasi supabase/migrations/202612150001_payment_verification_and_bsi.sql di SQL Editor Supabase terlebih dahulu.',
+          });
+          return;
+        }
+        const msg = rpcErr?.message ?? 'Gagal memproses verifikasi pembayaran.';
+        const isClientErr =
+          /sudah diverifikasi|melebihi|wajib|lunas|tidak ditemukan|tidak valid/i.test(
+            msg
+          );
+        res.status(isClientErr ? 400 : 500).json({ error: msg });
+        return;
+      }
+
+      res.json(verifiedRow);
+    }
+  );
+
+  // Terbitkan signed URL singkat (10 menit) untuk melihat bukti transfer (Admin atau Wali pemilik santri)
+  router.get('/pembayaran/:id/proof-url', async (req: Request, res: Response) => {
+    const token = extractBearerToken(req);
+    if (!token) {
+      res.status(401).json({ error: 'Token autentikasi dibutuhkan.' });
+      return;
+    }
+
+    const env = getServerSupabaseEnv();
+    const adminClient = createServerAdminClient();
+    const anonClient = createServerAnonClient();
+    if (!adminClient || !anonClient || !env.serviceRoleMeta.validForServerBypass) {
+      res.status(503).json({ error: 'Konfigurasi server Supabase belum lengkap.' });
+      return;
+    }
+
+    const tokenCheck = await verifySupabaseAccessToken(token, anonClient, env);
+    if (!tokenCheck.ok) {
+      res.status(tokenCheck.status).json({ error: tokenCheck.error });
+      return;
+    }
+
+    const paymentId = Number(req.params.id);
+    if (!Number.isInteger(paymentId) || paymentId <= 0) {
+      res.status(400).json({ error: 'ID pembayaran tidak valid.' });
+      return;
+    }
+
+    const [{ data: callerProfile }, { data: payRow, error: payErr }] =
+      await Promise.all([
+        adminClient
+          .from('profiles')
+          .select('id, role')
+          .eq('id', tokenCheck.user.id)
+          .maybeSingle(),
+        adminClient
+          .from('data_pembayaran')
+          .select('id, santri_id, bukti_transfer, santri:santri(wali_user_id)')
+          .eq('id', paymentId)
+          .maybeSingle(),
+      ]);
+
+    if (!callerProfile) {
+      res.status(403).json({ error: 'Profil pengguna tidak ditemukan.' });
+      return;
+    }
+
+    if (payErr) {
+      if (isMissingRelationOrFunctionError(payErr) || /bukti_transfer/i.test(payErr.message)) {
+        res.status(404).json({
+          error: 'Kolom bukti transfer belum tersedia pada database.',
+        });
+        return;
+      }
+      res.status(500).json({ error: payErr.message });
+      return;
+    }
+
+    if (!payRow) {
+      res.status(404).json({ error: 'Data pembayaran tidak ditemukan.' });
+      return;
+    }
+
+    const santriRel = payRow.santri as unknown as { wali_user_id?: string | null } | null;
+    const isAdmin = callerProfile.role === 'admin';
+    const isOwnerWali =
+      callerProfile.role === 'wali_santri' &&
+      santriRel?.wali_user_id === callerProfile.id;
+
+    if (!isAdmin && !isOwnerWali) {
+      res.status(403).json({
+        error: 'Akses ditolak: Anda tidak berhak melihat bukti transfer ini.',
+      });
+      return;
+    }
+
+    const proofPath =
+      typeof payRow.bukti_transfer === 'string'
+        ? payRow.bukti_transfer.trim()
+        : '';
+    if (!proofPath) {
+      res.status(404).json({
+        error: 'Transaksi ini tidak memiliki lampiran bukti transfer.',
+      });
+      return;
+    }
+
+    const { data: signedData, error: signErr } = await adminClient.storage
+      .from(BUKTI_TRANSFER_BUCKET)
+      .createSignedUrl(proofPath, 600);
+
+    if (signErr || !signedData?.signedUrl) {
+      res.status(500).json({
+        error:
+          signErr?.message ??
+          'Gagal membuat tautan pratinjau bukti transfer.',
+      });
+      return;
+    }
+
+    res.json({
+      signedUrl: signedData.signedUrl,
+      path: proofPath,
+    });
+  });
+
+  // Muat daftar notifikasi terisolasi per peran & kepemilikan anak, beserta status sudah dibaca
+  router.get('/notifications', async (req: Request, res: Response) => {
+    const token = extractBearerToken(req);
+    if (!token) {
+      res.status(401).json({ error: 'Token autentikasi dibutuhkan.' });
+      return;
+    }
+
+    const env = getServerSupabaseEnv();
+    const adminClient = createServerAdminClient();
+    const anonClient = createServerAnonClient();
+    if (!adminClient || !anonClient || !env.serviceRoleMeta.validForServerBypass) {
+      res.status(503).json({ error: 'Konfigurasi server Supabase belum lengkap.' });
+      return;
+    }
+
+    const tokenCheck = await verifySupabaseAccessToken(token, anonClient, env);
+    if (!tokenCheck.ok) {
+      res.status(tokenCheck.status).json({ error: tokenCheck.error });
+      return;
+    }
+
+    const { data: callerProfile, error: profErr } = await adminClient
+      .from('profiles')
+      .select('id, role')
+      .eq('id', tokenCheck.user.id)
+      .maybeSingle();
+
+    if (profErr || !callerProfile) {
+      res.status(403).json({ error: 'Profil pengguna tidak ditemukan.' });
+      return;
+    }
+
+    // Baca daftar ID notifikasi yang sudah ditandai dibaca oleh pengguna ini saja
+    let readIds: string[] = [];
+    let migrationRequired = false;
+    const { data: readRows, error: readErr } = await adminClient
+      .from('notifikasi_dibaca')
+      .select('notification_id')
+      .eq('user_id', callerProfile.id)
+      .order('read_at', { ascending: false })
+      .limit(500);
+
+    if (readErr) {
+      if (isMissingRelationOrFunctionError(readErr)) {
+        migrationRequired = true;
+        const { data: authMetaRes } = await adminClient.auth.admin
+          .getUserById(callerProfile.id)
+          .catch(() => ({ data: null }));
+        const rawMetaIds = (
+          authMetaRes?.user?.app_metadata as Record<string, unknown> | undefined
+        )?.notif_read_ids;
+        if (Array.isArray(rawMetaIds)) {
+          readIds = rawMetaIds.filter(
+            (x): x is string => typeof x === 'string' && x.trim().length > 0
+          );
+        }
+      } else {
+        res.status(500).json({
+          error: `Gagal memuat status baca notifikasi: ${readErr.message}`,
+        });
+        return;
+      }
+    } else {
+      readIds = (readRows ?? []).map((r) => String(r.notification_id));
+    }
+
+    const nowIso = new Date().toISOString();
+
+    if (callerProfile.role === 'admin') {
+      const [annRes, tagRes, payRes, reqRes, waliProfilesRes] =
+        await Promise.all([
+          adminClient
+            .from('pengumuman')
+            .select('id, tanggal, judul, isi, kategori, created_at')
+            .order('created_at', { ascending: false })
+            .order('id', { ascending: false })
+            .limit(15),
+          adminClient
+            .from('data_tunggakan')
+            .select(
+              'id, santri_id, jenis_tagihan, keterangan, nominal_tagihan, sisa_nominal, batas_pembayaran, status_lunas, status_pengiriman, terakhir_dikirim, created_at, updated_at, santri:santri(nomor_induk, nama_santri, kelas, nama_wali, no_wa_wali, status_aktif)'
+            )
+            .neq('status_lunas', 'lunas')
+            .order('updated_at', { ascending: false })
+            .order('id', { ascending: false })
+            .limit(40),
+          adminClient
+            .from('data_pembayaran')
+            .select(
+              'id, nomor_kuitansi, santri_id, tunggakan_id, jenis_pembayaran, metode_pembayaran, nominal, tanggal_bayar, status_verifikasi, alasan_penolakan, dicatat_oleh, created_at, santri:santri(nomor_induk, nama_santri, kelas)'
+            )
+            .order('created_at', { ascending: false })
+            .order('id', { ascending: false })
+            .limit(30),
+          adminClient
+            .from('pengajuan_wali_santri')
+            .select(
+              'id, wali_user_id, santri_id, nomor_induk_input, metode_verifikasi, kode_terverifikasi, status, catatan_wali, catatan_admin, diproses_oleh, diproses_pada, created_at, updated_at, wali:profiles!pengajuan_wali_santri_wali_user_id_fkey(id, nama_lengkap, username, email, no_wa), santri:santri(id, nomor_induk, nama_santri, kelas, nama_wali, no_wa_wali, wali_user_id)'
+            )
+            .eq('status', 'menunggu')
+            .order('created_at', { ascending: false })
+            .limit(20),
+          adminClient
+            .from('profiles')
+            .select('id, nama_lengkap, username, no_wa, role, created_at')
+            .eq('role', 'wali_santri')
+            .order('created_at', { ascending: false })
+            .limit(15),
+        ]);
+
+      const mappedAnn: PengumumanPondok[] = (annRes.data ?? []).map((row) => ({
+        id: String(row.id),
+        tanggal: String(row.tanggal ?? '').slice(0, 10),
+        judul: String(row.judul ?? ''),
+        isi: String(row.isi ?? ''),
+        kategori: (row.kategori ?? 'Informasi') as PengumumanPondok['kategori'],
+        created_at:
+          typeof row.created_at === 'string' ? row.created_at : undefined,
+      }));
+
+      const mappedTag: TunggakanRow[] = (tagRes.data ?? []).map((row) => {
+        const s = row.santri as unknown as {
+          nomor_induk?: string;
+          nama_santri?: string;
+          kelas?: string;
+          nama_wali?: string;
+          no_wa_wali?: string;
+          status_aktif?: StatusAktifSantri;
+        } | null;
+        return {
+          id: Number(row.id),
+          santri_id: Number(row.santri_id),
+          jenis_tagihan: row.jenis_tagihan as JenisTagihan,
+          keterangan: String(row.keterangan ?? ''),
+          nominal_tagihan: Number(row.nominal_tagihan ?? 0),
+          sisa_nominal: Number(row.sisa_nominal ?? 0),
+          batas_pembayaran: String(row.batas_pembayaran ?? '').slice(0, 10),
+          status_lunas: row.status_lunas as StatusLunas,
+          status_pengiriman: row.status_pengiriman as StatusPengiriman,
+          terakhir_dikirim: row.terakhir_dikirim
+            ? String(row.terakhir_dikirim).slice(0, 10)
+            : null,
+          nomor_induk: s?.nomor_induk ?? '',
+          nama_santri: s?.nama_santri ?? `Santri #${row.santri_id}`,
+          kelas: s?.kelas ?? '',
+          nama_wali: s?.nama_wali ?? '',
+          no_wa_wali: s?.no_wa_wali ?? '',
+          status_aktif: s?.status_aktif ?? 'aktif',
+          created_at:
+            typeof row.created_at === 'string' ? row.created_at : undefined,
+          updated_at:
+            typeof row.updated_at === 'string' ? row.updated_at : undefined,
+        };
+      });
+
+      const mappedPay: PembayaranRow[] = (payRes.data ?? []).map((row) => {
+        const s = row.santri as unknown as {
+          nomor_induk?: string;
+          nama_santri?: string;
+          kelas?: string;
+        } | null;
+        return {
+          id: Number(row.id),
+          nomor_kuitansi: String(row.nomor_kuitansi ?? ''),
+          santri_id: Number(row.santri_id),
+          tunggakan_id: row.tunggakan_id ? Number(row.tunggakan_id) : null,
+          jenis_pembayaran: String(row.jenis_pembayaran ?? ''),
+          metode_pembayaran: row.metode_pembayaran as MetodePembayaran,
+          nominal: Number(row.nominal ?? 0),
+          tanggal_bayar: String(row.tanggal_bayar ?? '').slice(0, 10),
+          status_verifikasi: row.status_verifikasi as StatusVerifikasi,
+          alasan_penolakan: row.alasan_penolakan
+            ? String(row.alasan_penolakan)
+            : null,
+          dicatat_oleh: String(row.dicatat_oleh ?? ''),
+          nomor_induk: s?.nomor_induk ?? '',
+          nama_santri: s?.nama_santri ?? `Santri #${row.santri_id}`,
+          kelas: s?.kelas ?? '',
+          created_at: String(row.created_at ?? ''),
+        };
+      });
+
+      const adminItems = buildAdminPriorityNotifications({
+        tunggakan: mappedTag,
+        pembayaran: mappedPay,
+        pengumuman: mappedAnn,
+        waliRequests: (reqRes.data ?? []) as unknown as WaliLinkRequest[],
+        waliProfiles: (waliProfilesRes.data ?? []).map((w) => ({
+          id: String(w.id),
+          nama_lengkap: String(w.nama_lengkap ?? ''),
+          username: String(w.username ?? ''),
+          no_wa: (w.no_wa as string | null) ?? null,
+          role: 'wali_santri' as const,
+          created_at:
+            typeof w.created_at === 'string' ? w.created_at : undefined,
+        })),
+      });
+
+      res.json({
+        role: 'admin',
+        items: mapAdminNotifsToUnified(adminItems),
+        readIds,
+        migrationRequired,
+        serverTime: nowIso,
+      });
+      return;
+    }
+
+    if (callerProfile.role === 'wali_santri') {
+      // PRIVASI KETAT:
+      // 1. Jangan pernah membaca pengajuan_wali_santri atau akun wali lain.
+      // 2. Hanya ambil santri milik callerProfile.id (wali_user_id = callerProfile.id).
+      const [annRes, santriRes] = await Promise.all([
+        adminClient
+          .from('pengumuman')
+          .select('id, tanggal, judul, isi, kategori, created_at')
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: false })
+          .limit(15),
+        adminClient
+          .from('santri')
+          .select('id, nama_santri, nomor_induk, kelas')
+          .eq('wali_user_id', callerProfile.id),
+      ]);
+
+      const mappedAnn: PengumumanPondok[] = (annRes.data ?? []).map((row) => ({
+        id: String(row.id),
+        tanggal: String(row.tanggal ?? '').slice(0, 10),
+        judul: String(row.judul ?? ''),
+        isi: String(row.isi ?? ''),
+        kategori: (row.kategori ?? 'Informasi') as PengumumanPondok['kategori'],
+        created_at:
+          typeof row.created_at === 'string' ? row.created_at : undefined,
+      }));
+
+      const ownedSantri = (santriRes.data ?? []).map((s) => ({
+        id: Number(s.id),
+        nama_santri: String(s.nama_santri ?? ''),
+        nomor_induk: String(s.nomor_induk ?? ''),
+        kelas: String(s.kelas ?? ''),
+      }));
+      const ownedIds = ownedSantri.map((s) => s.id);
+      const santriMap = new Map(ownedSantri.map((s) => [s.id, s]));
+
+      let mappedTag: TunggakanRow[] = [];
+      let mappedPay: PembayaranRow[] = [];
+      let mappedTab: TabunganTxRow[] = [];
+
+      if (ownedIds.length > 0) {
+        const [tagRes, payRes, tabRes] = await Promise.all([
+          adminClient
+            .from('data_tunggakan')
+            .select(
+              'id, santri_id, jenis_tagihan, keterangan, nominal_tagihan, sisa_nominal, batas_pembayaran, status_lunas, status_pengiriman, terakhir_dikirim, created_at, updated_at'
+            )
+            .in('santri_id', ownedIds)
+            .neq('status_lunas', 'lunas')
+            .order('updated_at', { ascending: false })
+            .order('id', { ascending: false })
+            .limit(20),
+          adminClient
+            .from('data_pembayaran')
+            .select(
+              'id, nomor_kuitansi, santri_id, tunggakan_id, jenis_pembayaran, metode_pembayaran, nominal, tanggal_bayar, status_verifikasi, alasan_penolakan, diverifikasi_pada, dicatat_oleh, created_at'
+            )
+            .in('santri_id', ownedIds)
+            .order('created_at', { ascending: false })
+            .order('id', { ascending: false })
+            .limit(20),
+          adminClient
+            .from('data_tabungan')
+            .select(
+              'id, santri_id, jenis_transaksi, nominal, saldo_sebelumnya, saldo_baru, tanggal_transaksi, keterangan, dicatat_oleh, created_at'
+            )
+            .in('santri_id', ownedIds)
+            .order('created_at', { ascending: false })
+            .order('id', { ascending: false })
+            .limit(12),
+        ]);
+
+        mappedTag = (tagRes.data ?? []).map((row) => {
+          const info = santriMap.get(Number(row.santri_id));
+          return {
+            id: Number(row.id),
+            santri_id: Number(row.santri_id),
+            jenis_tagihan: row.jenis_tagihan as JenisTagihan,
+            keterangan: String(row.keterangan ?? ''),
+            nominal_tagihan: Number(row.nominal_tagihan ?? 0),
+            sisa_nominal: Number(row.sisa_nominal ?? 0),
+            batas_pembayaran: String(row.batas_pembayaran ?? '').slice(0, 10),
+            status_lunas: row.status_lunas as StatusLunas,
+            status_pengiriman: row.status_pengiriman as StatusPengiriman,
+            terakhir_dikirim: row.terakhir_dikirim
+              ? String(row.terakhir_dikirim).slice(0, 10)
+              : null,
+            nomor_induk: info?.nomor_induk ?? '',
+            nama_santri: info?.nama_santri ?? `Santri #${row.santri_id}`,
+            kelas: info?.kelas ?? '',
+            created_at:
+              typeof row.created_at === 'string' ? row.created_at : undefined,
+            updated_at:
+              typeof row.updated_at === 'string' ? row.updated_at : undefined,
+          };
+        });
+
+        mappedPay = (payRes.data ?? []).map((row) => {
+          const info = santriMap.get(Number(row.santri_id));
+          return {
+            id: Number(row.id),
+            nomor_kuitansi: String(row.nomor_kuitansi ?? ''),
+            santri_id: Number(row.santri_id),
+            tunggakan_id: row.tunggakan_id ? Number(row.tunggakan_id) : null,
+            jenis_pembayaran: String(row.jenis_pembayaran ?? ''),
+            metode_pembayaran: row.metode_pembayaran as MetodePembayaran,
+            nominal: Number(row.nominal ?? 0),
+            tanggal_bayar: String(row.tanggal_bayar ?? '').slice(0, 10),
+            status_verifikasi: row.status_verifikasi as StatusVerifikasi,
+            alasan_penolakan: row.alasan_penolakan
+              ? String(row.alasan_penolakan)
+              : null,
+            diverifikasi_pada:
+              typeof row.diverifikasi_pada === 'string'
+                ? row.diverifikasi_pada
+                : null,
+            dicatat_oleh: String(row.dicatat_oleh ?? ''),
+            nomor_induk: info?.nomor_induk ?? '',
+            nama_santri: info?.nama_santri ?? `Santri #${row.santri_id}`,
+            kelas: info?.kelas ?? '',
+            created_at: String(row.created_at ?? ''),
+          };
+        });
+
+        mappedTab = (tabRes.data ?? []).map((row) => {
+          const info = santriMap.get(Number(row.santri_id));
+          return {
+            id: Number(row.id),
+            santri_id: Number(row.santri_id),
+            jenis_transaksi: row.jenis_transaksi as JenisTransaksiTabungan,
+            nominal: Number(row.nominal ?? 0),
+            saldo_sebelumnya: Number(row.saldo_sebelumnya ?? 0),
+            saldo_baru: Number(row.saldo_baru ?? 0),
+            tanggal_transaksi: String(row.tanggal_transaksi ?? '').slice(0, 10),
+            keterangan: row.keterangan ? String(row.keterangan) : null,
+            dicatat_oleh: String(row.dicatat_oleh ?? ''),
+            nomor_induk: info?.nomor_induk ?? '',
+            nama_santri: info?.nama_santri ?? `Santri #${row.santri_id}`,
+            kelas: info?.kelas ?? '',
+            created_at:
+              typeof row.created_at === 'string' ? row.created_at : undefined,
+          };
+        });
+      }
+
+      const waliItems = buildWaliLoginNotifications({
+        pengumuman: mappedAnn,
+        tunggakan: mappedTag,
+        pembayaran: mappedPay,
+        tabungan: mappedTab,
+      });
+
+      res.json({
+        role: 'wali_santri',
+        items: mapWaliNotifsToUnified(waliItems),
+        readIds,
+        migrationRequired,
+        serverTime: nowIso,
+      });
+      return;
+    }
+
+    res.status(403).json({ error: 'Peran pengguna tidak valid.' });
+  });
+
+  // Tandai notifikasi sebagai sudah dibaca per user (persisten di PostgreSQL)
+  router.post('/notifications/read', async (req: Request, res: Response) => {
+    const token = extractBearerToken(req);
+    if (!token) {
+      res.status(401).json({ error: 'Token autentikasi dibutuhkan.' });
+      return;
+    }
+
+    const parsedIds = validateNotificationIdsPayload(req.body?.notificationIds);
+    if (!parsedIds.ok) {
+      res.status(400).json({ error: parsedIds.error });
+      return;
+    }
+
+    const env = getServerSupabaseEnv();
+    const adminClient = createServerAdminClient();
+    const anonClient = createServerAnonClient();
+    if (!adminClient || !anonClient || !env.serviceRoleMeta.validForServerBypass) {
+      res.status(503).json({ error: 'Konfigurasi server Supabase belum lengkap.' });
+      return;
+    }
+
+    const tokenCheck = await verifySupabaseAccessToken(token, anonClient, env);
+    if (!tokenCheck.ok) {
+      res.status(tokenCheck.status).json({ error: tokenCheck.error });
+      return;
+    }
+
+    const { data: callerProfile } = await adminClient
+      .from('profiles')
+      .select('id, role')
+      .eq('id', tokenCheck.user.id)
+      .maybeSingle();
+
+    if (!callerProfile) {
+      res.status(403).json({ error: 'Profil pengguna tidak ditemukan.' });
+      return;
+    }
+
+    const rows = parsedIds.ids.map((notificationId) => ({
+      user_id: callerProfile.id,
+      notification_id: notificationId,
+    }));
+
+    const { error: upsertErr } = await adminClient
+      .from('notifikasi_dibaca')
+      .upsert(rows, {
+        onConflict: 'user_id,notification_id',
+        ignoreDuplicates: true,
+      });
+
+    if (upsertErr) {
+      if (isMissingRelationOrFunctionError(upsertErr)) {
+        // Fallback aman di metadata Auth user bila migrasi SQL tabel notifikasi_dibaca belum dijalankan
+        const { data: authMetaRes } = await adminClient.auth.admin
+          .getUserById(callerProfile.id)
+          .catch(() => ({ data: null }));
+        const currentMeta =
+          (authMetaRes?.user?.app_metadata as Record<string, unknown> | undefined) ??
+          {};
+        const prevIds = Array.isArray(currentMeta.notif_read_ids)
+          ? currentMeta.notif_read_ids.filter(
+              (x): x is string => typeof x === 'string' && x.trim().length > 0
+            )
+          : [];
+        const mergedIds = Array.from(
+          new Set([...parsedIds.ids, ...prevIds])
+        ).slice(0, 300);
+
+        const { error: metaUpdateErr } = await adminClient.auth.admin
+          .updateUserById(callerProfile.id, {
+            app_metadata: {
+              ...currentMeta,
+              notif_read_ids: mergedIds,
+            },
+          })
+          .catch((e) => ({ error: e as { message?: string } }));
+
+        res.json({
+          ok: true,
+          persisted: !metaUpdateErr,
+          migrationRequired: true,
+          markedCount: parsedIds.ids.length,
+          readIds: mergedIds,
+        });
+        return;
+      }
+
+      res.status(500).json({
+        error: `Gagal menyimpan status baca notifikasi: ${upsertErr.message}`,
+      });
+      return;
+    }
+
+    res.json({
+      ok: true,
+      persisted: true,
+      migrationRequired: false,
+      markedCount: parsedIds.ids.length,
+    });
+  });
+
+  // Integrasi WhatsApp Business Platform Cloud API (Admin)
+  router.use('/admin/whatsapp', createWhatsAppAdminRouter(verifySupabaseAccessToken));
+
   return router;
 }
+
+export function validateNotificationIdsPayload(raw: unknown):
+  | { ok: true; ids: string[] }
+  | { ok: false; error: string } {
+  if (!Array.isArray(raw)) {
+    return { ok: false, error: 'Daftar ID notifikasi wajib berupa array.' };
+  }
+  const unique = new Set<string>();
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim();
+    if (trimmed.length >= 1 && trimmed.length <= 128) {
+      unique.add(trimmed);
+    }
+    if (unique.size >= 200) break;
+  }
+  if (unique.size === 0) {
+    return {
+      ok: false,
+      error: 'Minimal satu ID notifikasi yang valid diperlukan.',
+    };
+  }
+  return { ok: true, ids: Array.from(unique) };
+}
+

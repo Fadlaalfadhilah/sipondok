@@ -26,6 +26,7 @@ import {
   extractSortedKelasOptions,
   formatRupiah,
   formatTanggalIndonesia,
+  getStatusVerifikasiLabel,
 } from '../../utils/sipondokLogic';
 
 type RiwayatTab = 'pembayaran' | 'tabungan' | 'pengiriman';
@@ -37,6 +38,7 @@ export function RiwayatPage() {
     listTunggakanLogs,
     listSantri,
     getTabunganRiwayat,
+    getPembayaranProofUrl,
     openSantriDetail,
   } = useSipondokData();
 
@@ -58,6 +60,9 @@ export function RiwayatPage() {
 
   const [selectedPembayaran, setSelectedPembayaran] =
     useState<PembayaranRow | null>(null);
+  const [proofPreviewUrl, setProofPreviewUrl] = useState<string | null>(null);
+  const [proofLoading, setProofLoading] = useState(false);
+  const [proofError, setProofError] = useState('');
   const [selectedTabungan, setSelectedTabungan] =
     useState<TabunganTxRow | null>(null);
   const [selectedLog, setSelectedLog] = useState<LogPengirimanRow | null>(null);
@@ -123,7 +128,11 @@ export function RiwayatPage() {
       p.nomor_kuitansi.toLowerCase().includes(term) ||
       p.jenis_pembayaran.toLowerCase().includes(term);
     const matchF =
-      subFilter === 'semua' || p.metode_pembayaran === subFilter;
+      subFilter === 'semua'
+        ? true
+        : subFilter.startsWith('status:')
+          ? p.status_verifikasi === subFilter.slice(7)
+          : p.metode_pembayaran === subFilter;
     return matchKelas && matchQ && matchF;
   });
 
@@ -202,7 +211,7 @@ export function RiwayatPage() {
                 Riwayat Terpadu Administrasi Pondok
               </h2>
               <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
-                Telusuri seluruh catatan pembayaran sah, mutasi tabungan santri, dan log pengiriman info tunggakan.
+                Telusuri seluruh catatan pembayaran, mutasi tabungan santri, dan log pengiriman info tunggakan.
               </p>
             </div>
 
@@ -290,9 +299,15 @@ export function RiwayatPage() {
               {tab === 'pembayaran' && (
                 <>
                   <option value="Tunai">Metode: Tunai</option>
+                  <option value="Transfer BSI">Metode: Transfer BSI</option>
                   <option value="Virtual Account BSI">
                     Metode: Virtual Account BSI
                   </option>
+                  <option value="status:menunggu_verifikasi">
+                    Status: Menunggu Verifikasi
+                  </option>
+                  <option value="status:sah">Status: Sah</option>
+                  <option value="status:ditolak">Status: Ditolak</option>
                 </>
               )}
               {tab === 'tabungan' && (
@@ -345,7 +360,18 @@ export function RiwayatPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
                     <div className="min-w-0">
                       <p className="font-semibold text-[#252822] dark:text-[#FFFDF8]">
-                        {p.jenis_pembayaran}
+                        {p.jenis_pembayaran}{' '}
+                        <span
+                          className={`ml-1 inline-block rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                            p.status_verifikasi === 'sah'
+                              ? 'bg-[#194B3C]/12 text-[#123D32] dark:bg-[#194B3C]/40 dark:text-[#D5EFE4]'
+                              : p.status_verifikasi === 'menunggu_verifikasi'
+                                ? 'bg-[#C6A66B]/20 text-[#8B6A2E] dark:text-[#E2C893]'
+                                : 'bg-[#762F3B]/15 text-[#762F3B] dark:text-[#E89AA6]'
+                          }`}
+                        >
+                          {getStatusVerifikasiLabel(p.status_verifikasi)}
+                        </span>
                       </p>
                       <p className="tabular-nums">
                         {p.metode_pembayaran} ·{' '}
@@ -354,11 +380,17 @@ export function RiwayatPage() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => setSelectedPembayaran(p)}
+                      onClick={() => {
+                        setProofPreviewUrl(null);
+                        setProofError('');
+                        setSelectedPembayaran(p);
+                      }}
                       className="luxury-btn-outline inline-flex shrink-0 items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold"
                     >
                       <ReceiptText className="h-3.5 w-3.5 text-[#C6A66B]" />
-                      <span>Kuitansi</span>
+                      <span>
+                        {p.status_verifikasi === 'sah' ? 'Kuitansi' : 'Detail'}
+                      </span>
                     </button>
                   </div>
                 </div>
@@ -538,11 +570,24 @@ export function RiwayatPage() {
                         </p>
                       </td>
                       <td className="px-4 py-3.5">
-                        <p className="text-[#252822] dark:text-[#E5DCCB]">
-                          {p.jenis_pembayaran}
-                        </p>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="text-[#252822] dark:text-[#E5DCCB]">
+                            {p.jenis_pembayaran}
+                          </p>
+                          <span
+                            className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                              p.status_verifikasi === 'sah'
+                                ? 'bg-[#194B3C]/12 text-[#123D32] dark:bg-[#194B3C]/40 dark:text-[#D5EFE4]'
+                                : p.status_verifikasi === 'menunggu_verifikasi'
+                                  ? 'bg-[#C6A66B]/20 text-[#8B6A2E] dark:text-[#E2C893]'
+                                  : 'bg-[#762F3B]/15 text-[#762F3B] dark:text-[#E89AA6]'
+                            }`}
+                          >
+                            {getStatusVerifikasiLabel(p.status_verifikasi)}
+                          </span>
+                        </div>
                         <p className="text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
-                          {p.metode_pembayaran} · {p.nama_petugas ?? '-'}
+                          {p.metode_pembayaran} · {p.nama_petugas ?? 'Pengajuan Wali'}
                         </p>
                       </td>
                       <td className="px-4 py-3.5 text-right font-bold text-[#123D32] tabular-nums dark:text-[#C6A66B]">
@@ -551,11 +596,17 @@ export function RiwayatPage() {
                       <td className="px-5 py-3.5 text-right">
                         <button
                           type="button"
-                          onClick={() => setSelectedPembayaran(p)}
+                          onClick={() => {
+                            setProofPreviewUrl(null);
+                            setProofError('');
+                            setSelectedPembayaran(p);
+                          }}
                           className="luxury-btn-outline inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold whitespace-nowrap"
                         >
                           <ReceiptText className="h-3.5 w-3.5 text-[#C6A66B]" />
-                          <span>Kuitansi</span>
+                          <span>
+                            {p.status_verifikasi === 'sah' ? 'Kuitansi' : 'Detail'}
+                          </span>
                         </button>
                       </td>
                     </tr>
@@ -754,11 +805,15 @@ export function RiwayatPage() {
       {/* Modal Detail Transaksi & Kuitansi Pembayaran */}
       <ModalDrawer
         open={selectedPembayaran !== null}
-        onClose={() => setSelectedPembayaran(null)}
-        title="Detail Transaksi & Kuitansi"
+        onClose={() => {
+          setSelectedPembayaran(null);
+          setProofPreviewUrl(null);
+          setProofError('');
+        }}
+        title="Detail Transaksi & Verifikasi"
         subtitle={
           selectedPembayaran
-            ? `No. Kuitansi ${selectedPembayaran.nomor_kuitansi}`
+            ? `No. Referensi ${selectedPembayaran.nomor_kuitansi}`
             : undefined
         }
         variant="modal"
@@ -766,9 +821,14 @@ export function RiwayatPage() {
         {selectedPembayaran && (
           <div className="space-y-4">
             <div className="rounded-xl border border-[#C6A66B]/55 bg-[#123D32] p-4 text-[#FFFDF8]">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#C6A66B]">
-                Nominal Pembayaran
-              </p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#C6A66B]">
+                  Nominal Pembayaran
+                </p>
+                <span className="rounded bg-[#FFFDF8]/15 px-2 py-0.5 text-[11px] font-bold">
+                  {getStatusVerifikasiLabel(selectedPembayaran.status_verifikasi)}
+                </span>
+              </div>
               <p className="mt-1 text-2xl font-bold text-[#FFFDF8] tabular-nums">
                 {formatRupiah(Number(selectedPembayaran.nominal))}
               </p>
@@ -811,29 +871,115 @@ export function RiwayatPage() {
               </div>
               <div className="flex justify-between gap-4 py-2.5">
                 <dt className="shrink-0 text-[#5A5C52] dark:text-[#C9C2B0]">
-                  Petugas Pencatat
+                  Status Verifikasi
+                </dt>
+                <dd className="text-right font-bold text-[#252822] dark:text-[#FFFDF8]">
+                  {getStatusVerifikasiLabel(selectedPembayaran.status_verifikasi)}
+                </dd>
+              </div>
+              {selectedPembayaran.catatan_wali && (
+                <div className="flex justify-between gap-4 py-2.5">
+                  <dt className="shrink-0 text-[#5A5C52] dark:text-[#C9C2B0]">
+                    Catatan Wali
+                  </dt>
+                  <dd className="text-right text-[#252822] dark:text-[#FFFDF8]">
+                    {selectedPembayaran.catatan_wali}
+                  </dd>
+                </div>
+              )}
+              {selectedPembayaran.alasan_penolakan && (
+                <div className="flex justify-between gap-4 py-2.5">
+                  <dt className="shrink-0 text-[#762F3B] dark:text-[#E89AA6]">
+                    Alasan Penolakan
+                  </dt>
+                  <dd className="text-right font-semibold text-[#762F3B] dark:text-[#E89AA6]">
+                    {selectedPembayaran.alasan_penolakan}
+                  </dd>
+                </div>
+              )}
+              <div className="flex justify-between gap-4 py-2.5">
+                <dt className="shrink-0 text-[#5A5C52] dark:text-[#C9C2B0]">
+                  Pencatat
                 </dt>
                 <dd className="text-right text-[#252822] dark:text-[#FFFDF8]">
-                  {selectedPembayaran.nama_petugas ?? 'Sistem / Staf Admin'}
+                  {selectedPembayaran.nama_petugas ?? 'Pengajuan Wali Santri'}
                 </dd>
               </div>
             </dl>
 
+            {selectedPembayaran.bukti_transfer && (
+              <div className="space-y-2 rounded-xl border border-[#E5DCCB] bg-[#F8F5ED] p-3 text-xs dark:border-[#C6A66B]/20 dark:bg-[#0B261F]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-[#123D32] dark:text-[#C6A66B]">
+                    Lampiran Bukti Transfer
+                  </span>
+                  {!proofPreviewUrl && (
+                    <button
+                      type="button"
+                      disabled={proofLoading}
+                      onClick={() => {
+                        setProofLoading(true);
+                        setProofError('');
+                        void getPembayaranProofUrl(selectedPembayaran.id)
+                          .then((url) => setProofPreviewUrl(url))
+                          .catch((err) =>
+                            setProofError(
+                              err instanceof Error
+                                ? err.message
+                                : 'Gagal membuka bukti transfer.'
+                            )
+                          )
+                          .finally(() => setProofLoading(false));
+                      }}
+                      className="luxury-btn-outline rounded-lg px-2.5 py-1 text-xs font-semibold"
+                    >
+                      {proofLoading ? 'Memuat...' : 'Lihat Bukti'}
+                    </button>
+                  )}
+                </div>
+                {proofError && (
+                  <p className="text-[#762F3B] dark:text-[#E89AA6]">
+                    {proofError}
+                  </p>
+                )}
+                {proofPreviewUrl &&
+                  (/\.pdf(\?|$)/i.test(proofPreviewUrl) ? (
+                    <a
+                      href={proofPreviewUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex font-bold text-primary underline"
+                    >
+                      Buka Dokumen Bukti Transfer (PDF)
+                    </a>
+                  ) : (
+                    <img
+                      src={proofPreviewUrl}
+                      alt={`Bukti transfer ${selectedPembayaran.nomor_kuitansi}`}
+                      className="max-h-60 w-full rounded-lg border border-border object-contain bg-background"
+                    />
+                  ))}
+              </div>
+            )}
+
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5DCCB] pt-4 dark:border-[#C6A66B]/20">
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="luxury-btn-outline inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold"
-                >
-                  <Printer className="h-3.5 w-3.5 text-[#C6A66B]" />
-                  <span>Cetak Kuitansi</span>
-                </button>
+                {selectedPembayaran.status_verifikasi === 'sah' && (
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="luxury-btn-outline inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold"
+                  >
+                    <Printer className="h-3.5 w-3.5 text-[#C6A66B]" />
+                    <span>Cetak Kuitansi</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
                     const id = selectedPembayaran.santri_id;
                     setSelectedPembayaran(null);
+                    setProofPreviewUrl(null);
                     openSantriDetail(id);
                   }}
                   className="luxury-btn-outline inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold"
@@ -844,7 +990,10 @@ export function RiwayatPage() {
               </div>
               <button
                 type="button"
-                onClick={() => setSelectedPembayaran(null)}
+                onClick={() => {
+                  setSelectedPembayaran(null);
+                  setProofPreviewUrl(null);
+                }}
                 className="luxury-btn-emerald rounded-xl px-4 py-2 text-xs font-bold"
               >
                 Tutup

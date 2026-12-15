@@ -27,6 +27,7 @@ import { ManajemenPenggunaPage } from './pages/admin/ManajemenPenggunaPage';
 import { PanduanXamppPage } from './pages/admin/PanduanXamppPage';
 import { PembayaranPage } from './pages/admin/PembayaranPage';
 import { PengaturanDatabasePage } from './pages/admin/PengaturanDatabasePage';
+import { PengaturanWhatsappPage } from './pages/admin/PengaturanWhatsappPage';
 import { PengumumanPage } from './pages/admin/PengumumanPage';
 import { RencanaApsiPage } from './pages/admin/RencanaApsiPage';
 import { RiwayatPage } from './pages/admin/RiwayatPage';
@@ -133,6 +134,9 @@ function SipondokShell() {
                     )}
                     {activeRoute === 'pengguna' && <ManajemenPenggunaPage />}
                     {activeRoute === 'profil' && <UserProfileView />}
+                    {activeRoute === 'pengaturan-whatsapp' && (
+                      <PengaturanWhatsappPage />
+                    )}
                     {activeRoute === 'pengaturan-supabase' && (
                       <PengaturanDatabasePage />
                     )}

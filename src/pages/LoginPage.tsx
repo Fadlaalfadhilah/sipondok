@@ -4,11 +4,13 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Delete,
   Eye,
   EyeOff,
   KeyRound,
   Lock,
   Moon,
+  RotateCcw,
   ShieldCheck,
   Sun,
   UserCheck,
@@ -38,7 +40,16 @@ import type {
   SupabaseStatus,
   WaliSantriOption,
 } from '../types/sipondok';
-import { isValidSixDigitPin } from '../utils/sipondokLogic';
+import {
+  appendPinDigit,
+  isValidSixDigitPin,
+  removeLastPinDigit,
+} from '../utils/sipondokLogic';
+import {
+  clearRecognizedWaliDevice,
+  readRecognizedWaliDevice,
+  type RecognizedWaliDevice,
+} from '../utils/waliDeviceStorage';
 
 type AuthTab = 'login' | 'register-wali' | 'setup-admin';
 
@@ -92,6 +103,9 @@ export function LoginPage() {
   const [status, setStatus] = useState<SupabaseStatus | null>(null);
   const [diag, setDiag] = useState<ClientSupabaseDiagnostics | null>(null);
   const [loadingStatus, setLoadingStatus] = useState(true);
+
+  const [recognizedWali, setRecognizedWali] =
+    useState<RecognizedWaliDevice | null>(() => readRecognizedWaliDevice());
 
   // Login form (default ke PIN 6 angka untuk Wali Santri; Password khusus Staf Admin)
   const [loginMethod, setLoginMethod] = useState<'pin' | 'password'>(() => {
@@ -274,12 +288,26 @@ export function LoginPage() {
     }
   }
 
-  async function handlePinLogin(e: FormEvent) {
-    e.preventDefault();
+  const isRecognizedWaliPinView = Boolean(
+    recognizedWali && supabaseReady && !pendingAdminSetup
+  );
+
+  function handleResetRecognizedDevice() {
+    clearRecognizedWaliDevice();
+    setRecognizedWali(null);
+    setForgotPinOpen(false);
+    setVerifiedGoogleReset(null);
+    setPinInput('');
+    setErrorMsg('');
+    setInfoMsg('');
+    setAuthTab('login');
+  }
+
+  async function submitPinLogin(overridePin?: string) {
     setErrorMsg('');
     setInfoMsg('');
 
-    const cleanPin = pinInput.replace(/\D/g, '').slice(0, 6);
+    const cleanPin = (overridePin ?? pinInput).replace(/\D/g, '').slice(0, 6);
 
     if (!isValidSixDigitPin(cleanPin)) {
       setErrorMsg('Masukkan PIN Login berupa tepat 6 digit angka.');
@@ -290,6 +318,9 @@ export function LoginPage() {
     try {
       const res = await supabaseServerApi.loginWithWaliPin({
         pin: cleanPin,
+        identifier: isRecognizedWaliPinView
+          ? recognizedWali?.identifier
+          : undefined,
       });
 
       try {
@@ -311,6 +342,7 @@ export function LoginPage() {
         message: 'Login PIN Wali Santri berhasil.',
       });
     } catch (err) {
+      setPinInput('');
       setErrorMsg(
         err instanceof Error
           ? err.message
@@ -320,6 +352,64 @@ export function LoginPage() {
       setSubmitting(false);
     }
   }
+
+  async function handlePinLogin(e: FormEvent) {
+    e.preventDefault();
+    await submitPinLogin();
+  }
+
+  // Dukungan keyboard fisik (angka 0-9, Backspace, Enter) saat panel PIN aktif
+  useEffect(() => {
+    const pinKeypadActive =
+      !pendingAdminSetup &&
+      supabaseReady &&
+      !forgotPinOpen &&
+      (isRecognizedWaliPinView ||
+        (authTab === 'login' && loginMethod === 'pin'));
+
+    if (!pinKeypadActive) return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (submitting || googleLoading) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName ?? '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+      if (/^\d$/.test(e.key)) {
+        e.preventDefault();
+        setErrorMsg('');
+        setPinInput((prev) => appendPinDigit(prev, e.key));
+        return;
+      }
+      if (e.key === 'Backspace' || e.key === 'Delete') {
+        e.preventDefault();
+        setPinInput((prev) => removeLastPinDigit(prev));
+        return;
+      }
+      if (e.key === 'Escape') {
+        setPinInput('');
+        return;
+      }
+      if (e.key === 'Enter' && pinInput.length === 6) {
+        e.preventDefault();
+        void submitPinLogin(pinInput);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    authTab,
+    forgotPinOpen,
+    googleLoading,
+    isRecognizedWaliPinView,
+    loginMethod,
+    pendingAdminSetup,
+    pinInput,
+    submitting,
+    supabaseReady,
+  ]);
 
   async function handleSubmitResetPin(e: FormEvent) {
     e.preventDefault();
@@ -1411,13 +1501,29 @@ export function LoginPage() {
           </div>
         </section>
 
-        {/* RIGHT AUTH CANVAS — Borderless Form Directly on Institutional Surface */}
+        {/* RIGHT AUTH CANVAS — Preserving Institutional Surface with Subtle Ambient Backdrop for Translucent PIN Panel */}
         <section
           aria-label="Formulir masuk dan pendaftaran akun"
-          className="flex flex-col justify-between bg-card px-6 py-6 text-card-foreground sm:px-10 sm:py-8 lg:col-span-6 lg:px-14 lg:py-10"
+          className="relative flex flex-col justify-between overflow-hidden bg-card px-5 py-6 text-card-foreground sm:px-10 sm:py-8 lg:col-span-6 lg:px-14 lg:py-10"
         >
+          {/* Ambient Background Layer (tetap memperlihatkan foto & gradasi saat panel PIN transparan tampil) */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+          >
+            <img
+              src={PONDOK_MEDIA.loginBackdrop.src}
+              alt=""
+              referrerPolicy="no-referrer"
+              className="h-full w-full scale-105 object-cover object-center opacity-[0.16] dark:opacity-[0.18]"
+            />
+            <div className="absolute inset-0 bg-gradient-to-br from-[#F8F5ED]/88 via-[#FFFDF8]/78 to-[#EAE0CC]/88 dark:from-[#0B261F]/88 dark:via-[#123D32]/78 dark:to-[#081C17]/92" />
+            <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-[#C6A66B]/15 blur-3xl" />
+            <div className="absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-[#123D32]/12 blur-3xl dark:bg-[#C6A66B]/10" />
+          </div>
+
           {/* Minimal Top Utility Bar */}
-          <div className="flex items-center justify-between gap-2 border-b border-border pb-4">
+          <div className="relative z-10 flex items-center justify-between gap-2 border-b border-border/80 pb-4">
             <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#C6A66B]">
               <ShieldCheck className="h-3.5 w-3.5 text-primary" />
               <span>Portal Resmi Wali Santri &amp; Staf</span>
@@ -1441,8 +1547,8 @@ export function LoginPage() {
             </Button>
           </div>
 
-          {/* Centered Borderless Auth Container */}
-          <div className="mx-auto my-auto w-full max-w-md py-6">
+          {/* Centered Auth Container */}
+          <div className="relative z-10 mx-auto my-auto w-full max-w-md py-6">
             {loadingStatus ? (
               <div className="mb-6 border-b border-border pb-4">
                 <p className="text-xs text-muted-foreground">
@@ -1583,6 +1689,362 @@ export function LoginPage() {
                     </Button>
                   </div>
                 </form>
+              </div>
+            ) : isRecognizedWaliPinView && recognizedWali ? (
+              <div className="rounded-2xl border border-[#C6A66B]/45 bg-[#FFFDF8]/72 p-5 shadow-[0_14px_38px_-18px_rgba(18,61,50,0.32)] backdrop-blur-md dark:bg-[#123D32]/72 sm:p-6">
+                {forgotPinOpen ? (
+                  <div className="space-y-4">
+                    <div className="flex items-start justify-between gap-2 border-b border-border/70 pb-3">
+                      <div>
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#C6A66B]">
+                          Pemulihan Keamanan Wali
+                        </p>
+                        <h2 className="text-base font-bold text-foreground">
+                          Lupa PIN Login Wali Santri
+                        </h2>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setForgotPinOpen(false);
+                          setVerifiedGoogleReset(null);
+                          setErrorMsg('');
+                          setInfoMsg('');
+                        }}
+                        className="text-xs font-bold text-primary hover:underline"
+                      >
+                        Kembali ke PIN
+                      </button>
+                    </div>
+
+                    {infoMsg && (
+                      <div className="flex items-start gap-2 rounded-xl border border-primary/40 bg-background/80 px-3 py-2.5 text-xs text-primary">
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                        <span>{infoMsg}</span>
+                      </div>
+                    )}
+
+                    {errorMsg && (
+                      <div
+                        role="alert"
+                        className="flex items-start gap-2 rounded-xl border border-[#762F3B]/40 bg-[#762F3B]/10 px-3 py-2.5 text-xs text-[#762F3B] dark:text-[#E89AA6]"
+                      >
+                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                        <span>{errorMsg}</span>
+                      </div>
+                    )}
+
+                    {!verifiedGoogleReset ? (
+                      <div className="space-y-3">
+                        <p className="text-xs leading-relaxed text-muted-foreground">
+                          Verifikasikan akun Google yang Anda gunakan saat
+                          mendaftar untuk langsung mengatur PIN baru 6 angka.
+                        </p>
+                        <div className="flex gap-2">
+                          <Button
+                            type="button"
+                            size="lg"
+                            variant="outline"
+                            disabled={googleLoading || submitting}
+                            onClick={() => void handleGoogleAuth('reset-pin')}
+                            className="flex-1 border-[#C6A66B]/60 bg-card/85 font-bold"
+                          >
+                            <GoogleIconSvg />
+                            <span>
+                              {googleLoading
+                                ? 'Memverifikasi Google...'
+                                : 'Verifikasi Google & Buat PIN Baru'}
+                            </span>
+                          </Button>
+                          {googleLoading && (
+                            <Button
+                              type="button"
+                              size="lg"
+                              variant="outline"
+                              onClick={() => cancelGoogleAuth(true)}
+                              className="shrink-0 border-[#762F3B]/50 text-[#762F3B] dark:text-[#E89AA6]"
+                            >
+                              Batal
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <form
+                        onSubmit={handleSubmitResetPin}
+                        className="space-y-3"
+                      >
+                        <div>
+                          <div className="mb-1 flex items-center justify-between">
+                            <Label
+                              htmlFor="recognized-reset-pin-new"
+                              className="text-xs"
+                            >
+                              PIN Baru (6 Angka)
+                            </Label>
+                            <button
+                              type="button"
+                              onClick={() => setShowResetPin((v) => !v)}
+                              className="text-[11px] font-semibold text-primary hover:underline"
+                            >
+                              {showResetPin ? 'Sembunyikan' : 'Lihat Angka'}
+                            </button>
+                          </div>
+                          <Input
+                            id="recognized-reset-pin-new"
+                            type={showResetPin ? 'text' : 'password'}
+                            inputMode="numeric"
+                            maxLength={6}
+                            value={resetNewPin}
+                            onChange={(e) =>
+                              setResetNewPin(
+                                e.target.value.replace(/\D/g, '').slice(0, 6)
+                              )
+                            }
+                            placeholder="••••••"
+                            className="text-center font-bold tracking-[0.4em] tabular-nums"
+                          />
+                        </div>
+
+                        <div>
+                          <Label
+                            htmlFor="recognized-reset-pin-confirm"
+                            className="mb-1 block text-xs"
+                          >
+                            Ulangi PIN Baru
+                          </Label>
+                          <Input
+                            id="recognized-reset-pin-confirm"
+                            type={showResetPin ? 'text' : 'password'}
+                            inputMode="numeric"
+                            maxLength={6}
+                            value={resetConfirmPin}
+                            onChange={(e) =>
+                              setResetConfirmPin(
+                                e.target.value.replace(/\D/g, '').slice(0, 6)
+                              )
+                            }
+                            placeholder="••••••"
+                            className="text-center font-bold tracking-[0.4em] tabular-nums"
+                          />
+                        </div>
+
+                        <Button
+                          type="submit"
+                          size="lg"
+                          disabled={submitting}
+                          className="w-full"
+                        >
+                          {submitting
+                            ? 'Menyimpan PIN Baru...'
+                            : 'Simpan PIN Baru & Masuk'}
+                        </Button>
+                      </form>
+                    )}
+
+                    <p className="border-t border-border/70 pt-2.5 text-[11px] leading-relaxed text-muted-foreground">
+                      Tidak bisa mengakses akun Google atau daftar tanpa
+                      Google? Hubungi Staf Admin Pondok agar menekan tombol{' '}
+                      <strong>Reset PIN</strong> pada akun Anda.
+                    </p>
+                  </div>
+                ) : (
+                  <form onSubmit={handlePinLogin} className="space-y-4">
+                    <div className="flex items-start justify-between gap-3 border-b border-border/70 pb-3.5">
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#C6A66B]">
+                          Akses Cepat Wali Santri
+                        </p>
+                        <h2 className="mt-0.5 truncate text-lg font-bold text-foreground sm:text-xl">
+                          Assalamu&apos;alaikum, {recognizedWali.nama_lengkap}
+                        </h2>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          Masukkan PIN 6 angka untuk masuk ke portal Wali
+                          Santri.
+                        </p>
+                      </div>
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#C6A66B]/45 bg-[#123D32]/90 text-[#C6A66B]">
+                        <KeyRound className="h-5 w-5" />
+                      </div>
+                    </div>
+
+                    {infoMsg && (
+                      <div className="flex items-start gap-2 rounded-xl border border-primary/40 bg-background/80 px-3 py-2 text-xs text-primary">
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                        <span>{infoMsg}</span>
+                      </div>
+                    )}
+
+                    {errorMsg && (
+                      <div
+                        role="alert"
+                        className="flex items-start gap-2 rounded-xl border border-[#762F3B]/40 bg-[#762F3B]/10 px-3 py-2 text-xs text-[#762F3B] dark:text-[#E89AA6]"
+                      >
+                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                        <span>{errorMsg}</span>
+                      </div>
+                    )}
+
+                    {/* 6 Kotak PIN Horizontal */}
+                    <div>
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-foreground">
+                          Masukkan PIN (6 Angka)
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setShowPinInput((v) => !v)}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                        >
+                          {showPinInput ? (
+                            <>
+                              <EyeOff className="h-3.5 w-3.5" />
+                              <span>Sembunyikan</span>
+                            </>
+                          ) : (
+                            <>
+                              <Eye className="h-3.5 w-3.5" />
+                              <span>Lihat PIN</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+
+                      <div
+                        role="group"
+                        aria-label="Enam kotak PIN 6 angka"
+                        className="grid grid-cols-6 gap-2 sm:gap-2.5"
+                      >
+                        {Array.from({ length: 6 }).map((_, idx) => {
+                          const digit = pinInput[idx] ?? '';
+                          const isFilled = Boolean(digit);
+                          const isActive = idx === Math.min(pinInput.length, 5);
+                          return (
+                            <div
+                              key={idx}
+                              aria-hidden="true"
+                              className={`flex h-12 items-center justify-center rounded-xl border text-xl font-bold tabular-nums transition-all sm:h-14 ${
+                                isFilled
+                                  ? 'border-[#123D32] bg-[#FFFDF8]/90 text-[#123D32] shadow-xs dark:border-[#C6A66B] dark:bg-[#0B261F]/80 dark:text-[#FFFDF8]'
+                                  : isActive
+                                    ? 'border-[#C6A66B] bg-[#FFFDF8]/75 ring-2 ring-[#C6A66B]/30 dark:bg-[#0B261F]/65'
+                                    : 'border-border/80 bg-[#FFFDF8]/55 text-muted-foreground dark:bg-[#0B261F]/50'
+                              }`}
+                            >
+                              {isFilled ? (
+                                showPinInput ? (
+                                  <span>{digit}</span>
+                                ) : (
+                                  <span className="h-3 w-3 rounded-full bg-[#123D32] dark:bg-[#C6A66B]" />
+                                )
+                              ) : (
+                                <span className="text-sm opacity-35">•</span>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Keypad Numerik 0-9 + Bersihkan + Hapus */}
+                    <div
+                      role="group"
+                      aria-label="Keypad numerik PIN"
+                      className="grid grid-cols-3 gap-2.5"
+                    >
+                      {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(
+                        (num) => (
+                          <button
+                            key={num}
+                            type="button"
+                            disabled={submitting}
+                            onClick={() => {
+                              setErrorMsg('');
+                              setPinInput((prev) => appendPinDigit(prev, num));
+                            }}
+                            className="flex min-h-[48px] items-center justify-center rounded-xl border border-[#C6A66B]/40 bg-[#FFFDF8]/80 text-lg font-bold text-[#123D32] tabular-nums shadow-xs backdrop-blur-xs transition-all hover:border-[#C6A66B] hover:bg-[#F2ECE0]/95 active:scale-[0.97] disabled:opacity-50 dark:bg-[#0B261F]/70 dark:text-[#FFFDF8] dark:hover:bg-[#194B3C]/85 sm:min-h-[52px]"
+                          >
+                            {num}
+                          </button>
+                        )
+                      )}
+
+                      <button
+                        type="button"
+                        disabled={submitting || pinInput.length === 0}
+                        onClick={() => {
+                          setErrorMsg('');
+                          setPinInput('');
+                        }}
+                        aria-label="Bersihkan semua digit PIN"
+                        className="flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl border border-border/80 bg-[#FFFDF8]/65 px-2 text-xs font-bold text-muted-foreground backdrop-blur-xs transition-all hover:border-[#C6A66B]/60 hover:text-foreground active:scale-[0.97] disabled:opacity-40 dark:bg-[#0B261F]/55 sm:min-h-[52px]"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        <span>Reset</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => {
+                          setErrorMsg('');
+                          setPinInput((prev) => appendPinDigit(prev, '0'));
+                        }}
+                        className="flex min-h-[48px] items-center justify-center rounded-xl border border-[#C6A66B]/40 bg-[#FFFDF8]/80 text-lg font-bold text-[#123D32] tabular-nums shadow-xs backdrop-blur-xs transition-all hover:border-[#C6A66B] hover:bg-[#F2ECE0]/95 active:scale-[0.97] disabled:opacity-50 dark:bg-[#0B261F]/70 dark:text-[#FFFDF8] dark:hover:bg-[#194B3C]/85 sm:min-h-[52px]"
+                      >
+                        0
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={submitting || pinInput.length === 0}
+                        onClick={() =>
+                          setPinInput((prev) => removeLastPinDigit(prev))
+                        }
+                        aria-label="Hapus 1 digit PIN"
+                        className="flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl border border-[#762F3B]/35 bg-[#FFFDF8]/70 px-2 text-xs font-bold text-[#762F3B] backdrop-blur-xs transition-all hover:bg-[#762F3B]/10 active:scale-[0.97] disabled:opacity-40 dark:bg-[#0B261F]/60 dark:text-[#E89AA6] sm:min-h-[52px]"
+                      >
+                        <Delete className="h-4 w-4" />
+                        <span>Hapus</span>
+                      </button>
+                    </div>
+
+                    <Button
+                      type="submit"
+                      size="lg"
+                      disabled={submitting || pinInput.length < 6}
+                      className="h-12 w-full rounded-xl text-sm font-bold"
+                    >
+                      {submitting
+                        ? 'Memverifikasi PIN...'
+                        : pinInput.length === 6
+                          ? 'Konfirmasi & Masuk'
+                          : `Masukkan PIN (${pinInput.length}/6)`}
+                    </Button>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setForgotPinOpen(true);
+                          setVerifiedGoogleReset(null);
+                          setErrorMsg('');
+                          setInfoMsg('');
+                        }}
+                        className="font-bold text-[#762F3B] hover:underline dark:text-[#C6A66B]"
+                      >
+                        Lupa PIN?
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleResetRecognizedDevice}
+                        className="font-semibold text-muted-foreground hover:text-primary hover:underline"
+                      >
+                        Ganti akun / Masuk cara lain
+                      </button>
+                    </div>
+                  </form>
+                )}
               </div>
             ) : (
               <div>
@@ -2120,30 +2582,34 @@ export function LoginPage() {
                             <div className="flex-grow border-t border-border" />
                           </div>
 
-                          <div className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-background p-1">
+                          <div className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-background/85 p-1 backdrop-blur-xs">
                             <button
                               type="button"
                               onClick={() => switchLoginMethod('pin')}
-                              className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors ${
+                              className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold transition-colors ${
                                 loginMethod === 'pin'
                                   ? 'bg-[#123D32] text-[#FFFDF8] dark:bg-[#194B3C] dark:text-[#C6A66B]'
                                   : 'text-muted-foreground hover:text-foreground'
                               }`}
                             >
-                              <KeyRound className="h-3.5 w-3.5" />
-                              <span>Wali Santri (PIN)</span>
+                              <KeyRound className="h-3.5 w-3.5 shrink-0" />
+                              <span className="truncate">
+                                Masuk sebagai Wali Santri
+                              </span>
                             </button>
                             <button
                               type="button"
                               onClick={() => switchLoginMethod('password')}
-                              className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors ${
+                              className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold transition-colors ${
                                 loginMethod === 'password'
                                   ? 'bg-[#123D32] text-[#FFFDF8] dark:bg-[#194B3C] dark:text-[#C6A66B]'
                                   : 'text-muted-foreground hover:text-foreground'
                               }`}
                             >
-                              <Lock className="h-3.5 w-3.5" />
-                              <span>Admin (Password)</span>
+                              <Lock className="h-3.5 w-3.5 shrink-0" />
+                              <span className="truncate">
+                                Masuk sebagai Admin
+                              </span>
                             </button>
                           </div>
                         </div>
@@ -2297,74 +2763,178 @@ export function LoginPage() {
                           </p>
                         </div>
                       ) : loginMethod === 'pin' && supabaseReady ? (
-                        <form onSubmit={handlePinLogin} className="space-y-4">
+                        <form
+                          onSubmit={handlePinLogin}
+                          className="space-y-4 rounded-2xl border border-[#C6A66B]/40 bg-[#FFFDF8]/72 p-4 shadow-sm backdrop-blur-md dark:bg-[#123D32]/65 sm:p-5"
+                        >
                           <div>
-                            <div className="mb-1.5 flex items-center justify-between gap-2">
-                              <Label htmlFor="login-pin-code">
+                            <div className="mb-2 flex items-center justify-between gap-2">
+                              <span className="text-xs font-bold text-foreground">
                                 Masukkan PIN Login (6 Angka)
-                              </Label>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setForgotPinOpen(true);
-                                  setVerifiedGoogleReset(null);
-                                  setErrorMsg('');
-                                  setInfoMsg('');
-                                }}
-                                className="text-xs font-bold text-[#762F3B] hover:underline dark:text-[#C6A66B]"
-                              >
-                                Lupa PIN?
-                              </button>
+                              </span>
+                              <div className="flex items-center gap-3">
+                                <button
+                                  type="button"
+                                  onClick={() => setShowPinInput((v) => !v)}
+                                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
+                                >
+                                  {showPinInput ? (
+                                    <>
+                                      <EyeOff className="h-3.5 w-3.5" />
+                                      <span>Tutup</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Eye className="h-3.5 w-3.5" />
+                                      <span>Lihat</span>
+                                    </>
+                                  )}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setForgotPinOpen(true);
+                                    setVerifiedGoogleReset(null);
+                                    setErrorMsg('');
+                                    setInfoMsg('');
+                                  }}
+                                  className="text-xs font-bold text-[#762F3B] hover:underline dark:text-[#C6A66B]"
+                                >
+                                  Lupa PIN?
+                                </button>
+                              </div>
                             </div>
-                            <div className="relative">
-                              <Input
-                                id="login-pin-code"
-                                type={showPinInput ? 'text' : 'password'}
-                                inputMode="numeric"
-                                autoComplete="one-time-code"
-                                maxLength={6}
-                                value={pinInput}
-                                onChange={(e) =>
-                                  setPinInput(
-                                    e.target.value
-                                      .replace(/\D/g, '')
-                                      .slice(0, 6)
-                                  )
-                                }
-                                placeholder="••••••"
-                                className="h-12 pr-10 text-center text-xl font-bold tracking-[0.55em] tabular-nums"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => setShowPinInput((v) => !v)}
-                                aria-label={
-                                  showPinInput
-                                    ? 'Sembunyikan PIN'
-                                    : 'Lihat PIN'
-                                }
-                                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
-                              >
-                                {showPinInput ? (
-                                  <EyeOff className="h-4 w-4" />
-                                ) : (
-                                  <Eye className="h-4 w-4" />
-                                )}
-                              </button>
+
+                            <div
+                              role="group"
+                              aria-label="Enam kotak PIN 6 angka"
+                              className="grid grid-cols-6 gap-2"
+                            >
+                              {Array.from({ length: 6 }).map((_, idx) => {
+                                const digit = pinInput[idx] ?? '';
+                                const isFilled = Boolean(digit);
+                                const isActive =
+                                  idx === Math.min(pinInput.length, 5);
+                                return (
+                                  <div
+                                    key={idx}
+                                    aria-hidden="true"
+                                    className={`flex h-11 items-center justify-center rounded-xl border text-lg font-bold tabular-nums transition-all sm:h-12 ${
+                                      isFilled
+                                        ? 'border-[#123D32] bg-[#FFFDF8]/90 text-[#123D32] dark:border-[#C6A66B] dark:bg-[#0B261F]/80 dark:text-[#FFFDF8]'
+                                        : isActive
+                                          ? 'border-[#C6A66B] bg-[#FFFDF8]/75 ring-2 ring-[#C6A66B]/30 dark:bg-[#0B261F]/65'
+                                          : 'border-border/80 bg-[#FFFDF8]/55 text-muted-foreground dark:bg-[#0B261F]/50'
+                                    }`}
+                                  >
+                                    {isFilled ? (
+                                      showPinInput ? (
+                                        <span>{digit}</span>
+                                      ) : (
+                                        <span className="h-2.5 w-2.5 rounded-full bg-[#123D32] dark:bg-[#C6A66B]" />
+                                      )
+                                    ) : (
+                                      <span className="text-sm opacity-35">
+                                        •
+                                      </span>
+                                    )}
+                                  </div>
+                                );
+                              })}
                             </div>
-                            <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
-                              Cukup masukkan <strong>PIN 6 angka</strong> Anda (tanpa username/email). Baru pertama kali? Klik <strong>Masuk dengan Google</strong> di atas lalu pilih kelas, nama anak, dan buat PIN Anda.
+
+                            <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+                              Masukkan <strong>PIN 6 angka</strong> Anda. Baru
+                              pertama kali? Klik{' '}
+                              <strong>Masuk dengan Google</strong> di atas lalu
+                              pilih kelas, nama anak, dan buat PIN Anda.
                             </p>
+                          </div>
+
+                          <div
+                            role="group"
+                            aria-label="Keypad numerik PIN"
+                            className="grid grid-cols-3 gap-2"
+                          >
+                            {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(
+                              (num) => (
+                                <button
+                                  key={num}
+                                  type="button"
+                                  disabled={submitting || googleLoading}
+                                  onClick={() => {
+                                    setErrorMsg('');
+                                    setPinInput((prev) =>
+                                      appendPinDigit(prev, num)
+                                    );
+                                  }}
+                                  className="flex min-h-[44px] items-center justify-center rounded-xl border border-[#C6A66B]/35 bg-[#FFFDF8]/80 text-base font-bold text-[#123D32] tabular-nums transition-all hover:border-[#C6A66B] hover:bg-[#F2ECE0]/95 active:scale-[0.97] disabled:opacity-50 dark:bg-[#0B261F]/70 dark:text-[#FFFDF8] dark:hover:bg-[#194B3C]/85"
+                                >
+                                  {num}
+                                </button>
+                              )
+                            )}
+                            <button
+                              type="button"
+                              disabled={
+                                submitting ||
+                                googleLoading ||
+                                pinInput.length === 0
+                              }
+                              onClick={() => {
+                                setErrorMsg('');
+                                setPinInput('');
+                              }}
+                              className="flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-border/80 bg-[#FFFDF8]/65 px-2 text-xs font-bold text-muted-foreground transition-all hover:text-foreground active:scale-[0.97] disabled:opacity-40 dark:bg-[#0B261F]/55"
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" />
+                              <span>Reset</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={submitting || googleLoading}
+                              onClick={() => {
+                                setErrorMsg('');
+                                setPinInput((prev) =>
+                                  appendPinDigit(prev, '0')
+                                );
+                              }}
+                              className="flex min-h-[44px] items-center justify-center rounded-xl border border-[#C6A66B]/35 bg-[#FFFDF8]/80 text-base font-bold text-[#123D32] tabular-nums transition-all hover:border-[#C6A66B] hover:bg-[#F2ECE0]/95 active:scale-[0.97] disabled:opacity-50 dark:bg-[#0B261F]/70 dark:text-[#FFFDF8] dark:hover:bg-[#194B3C]/85"
+                            >
+                              0
+                            </button>
+                            <button
+                              type="button"
+                              disabled={
+                                submitting ||
+                                googleLoading ||
+                                pinInput.length === 0
+                              }
+                              onClick={() =>
+                                setPinInput((prev) => removeLastPinDigit(prev))
+                              }
+                              className="flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-[#762F3B]/35 bg-[#FFFDF8]/70 px-2 text-xs font-bold text-[#762F3B] transition-all hover:bg-[#762F3B]/10 active:scale-[0.97] disabled:opacity-40 dark:bg-[#0B261F]/60 dark:text-[#E89AA6]"
+                            >
+                              <Delete className="h-4 w-4" />
+                              <span>Hapus</span>
+                            </button>
                           </div>
 
                           <Button
                             type="submit"
                             size="lg"
-                            disabled={submitting || googleLoading}
+                            disabled={
+                              submitting ||
+                              googleLoading ||
+                              pinInput.length < 6
+                            }
                             className="w-full"
                           >
                             {submitting
                               ? 'Memverifikasi PIN...'
-                              : 'Masuk dengan PIN Wali'}
+                              : pinInput.length === 6
+                                ? 'Konfirmasi & Masuk'
+                                : `Masukkan PIN (${pinInput.length}/6)`}
                           </Button>
 
                           <p className="text-center text-xs text-muted-foreground">
@@ -2483,7 +3053,7 @@ export function LoginPage() {
           </div>
 
           {/* Institutional Footer */}
-          <p className="border-t border-border pt-4 text-center text-[11px] text-muted-foreground">
+          <p className="relative z-10 border-t border-border/80 pt-4 text-center text-[11px] text-muted-foreground">
             Pondok Pesantren Ulumul Qur&apos;an Putra · Sistem Informasi
             Keuangan &amp; Tabungan Santri
           </p>
