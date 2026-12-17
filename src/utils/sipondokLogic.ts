@@ -160,6 +160,100 @@ export function isValidWhatsAppContact(phone: string): boolean {
   );
 }
 
+export interface WhatsAppTunggakanValidation {
+  ok: boolean;
+  digits: string;
+  warning?: string;
+}
+
+/**
+ * Validasi nomor WhatsApp pengiriman informasi tunggakan:
+ * wajib tepat 12 angka dan diawali 08. Jika kurang dari 12 angka atau format tidak sesuai,
+ * mengembalikan peringatan yang jelas.
+ */
+export function validateTunggakanWhatsAppNumber(
+  phone: string | null | undefined
+): WhatsAppTunggakanValidation {
+  const raw = String(phone ?? '').trim();
+  const digits = raw.replace(/\D/g, '');
+  if (!digits) {
+    return {
+      ok: false,
+      digits: '',
+      warning:
+        'Peringatan: Nomor WhatsApp wali santri belum diisi. Nomor wajib terdiri dari 12 angka yang diawali 08.',
+    };
+  }
+  if (!digits.startsWith('08')) {
+    return {
+      ok: false,
+      digits,
+      warning: `Peringatan: Nomor "${raw}" tidak diawali 08. Nomor wajib terdiri dari 12 angka dan diawali 08.`,
+    };
+  }
+  if (digits.length < 12) {
+    return {
+      ok: false,
+      digits,
+      warning: `Peringatan: Nomor WhatsApp baru ${digits.length} angka (kurang dari 12 angka). Nomor wajib 12 angka yang diawali 08.`,
+    };
+  }
+  if (digits.length > 12) {
+    return {
+      ok: false,
+      digits,
+      warning: `Peringatan: Nomor WhatsApp berjumlah ${digits.length} angka (melebihi 12 angka). Nomor wajib tepat 12 angka yang diawali 08.`,
+    };
+  }
+  return {
+    ok: true,
+    digits,
+  };
+}
+
+/**
+ * Menyusun teks pesan pengingat tunggakan otomatis (tanpa tautan wa.me).
+ * Memuat nama wali, nama santri, kelas, jenis tagihan, nominal tunggakan, dan tanggal jatuh tempo.
+ */
+export function buildTunggakanWhatsAppMessage(params: {
+  namaWali?: string | null;
+  namaSantri: string;
+  kelas: string;
+  jenisTagihan: string;
+  keterangan?: string | null;
+  sisaNominal: number;
+  batasPembayaran: string;
+  tipePesan?: 'informasi_bulanan' | 'pengingat_otomatis';
+}): string {
+  const wali = (params.namaWali ?? '').trim() || 'Bapak/Ibu Wali Santri';
+  const santri = params.namaSantri.trim() || '-';
+  const kelas = params.kelas.trim() || '-';
+  const jenis = params.jenisTagihan.trim() || 'Tagihan Pondok';
+  const ket = (params.keterangan ?? '').trim();
+  const nominalText = formatRupiah(Math.max(0, Number(params.sisaNominal) || 0));
+  const jatuhTempoText = formatTanggalIndonesia(params.batasPembayaran);
+  const header =
+    params.tipePesan === 'pengingat_otomatis'
+      ? '*Pengingat Jatuh Tempo Tagihan Pondok*'
+      : '*Informasi Tagihan Administrasi Santri*';
+
+  const lines = [
+    header,
+    '',
+    `Assalamu'alaikum ${wali},`,
+    `Berikut kami sampaikan rincian tagihan ananda *${santri}* (Kelas *${kelas}*):`,
+    `- Jenis Tagihan: *${jenis}*`,
+    ...(ket ? [`- Keterangan: ${ket}`] : []),
+    `- Nominal Tunggakan: *${nominalText}*`,
+    `- Tanggal Jatuh Tempo: *${jatuhTempoText}*`,
+    '',
+    'Mohon berkenan menyelesaikan atau mengonfirmasi pembayaran melalui portal RANIA Pondok Pesantren Ulumul Qur\'an. Terima kasih.',
+    'Wassalamu\'alaikum wr. wb.',
+  ];
+
+  return lines.join('\n');
+}
+
 export interface SavingsCalculationResult {
   ok: boolean;
   saldoBaru?: number;

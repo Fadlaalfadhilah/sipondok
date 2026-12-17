@@ -134,12 +134,6 @@ const ROUTE_TITLES: Record<
     shortTitle: 'Profil Saya',
     keywords: 'password sandi foto wa',
   },
-  'pengaturan-whatsapp': {
-    section: 'Sistem & Konfigurasi',
-    title: 'Integrasi WhatsApp Cloud API',
-    shortTitle: 'Integrasi WhatsApp',
-    keywords: 'whatsapp meta cloud api webhook template antrean',
-  },
   'pengaturan-supabase': {
     section: 'Sistem & Konfigurasi',
     title: 'Status & Koneksi Supabase',
@@ -203,7 +197,6 @@ const ADMIN_SEARCH_ROUTES: AppRoute[] = [
   'tentang-pondok',
   'pengguna',
   'profil',
-  'pengaturan-whatsapp',
   'pengaturan-supabase',
   'panduan-supabase',
   'rencana-apsi',

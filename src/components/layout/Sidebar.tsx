@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   BarChart3,
   BellRing,
@@ -13,7 +13,6 @@ import {
   LayoutDashboard,
   LogOut,
   Megaphone,
-  MessageSquareText,
   ReceiptText,
   ShieldCheck,
   User,
@@ -88,11 +87,6 @@ const ADMIN_GROUPS: Array<{
     items: [
       { id: 'pengguna', label: 'Manajemen Pengguna', icon: ShieldCheck },
       { id: 'profil', label: 'Profil Saya', icon: User },
-      {
-        id: 'pengaturan-whatsapp',
-        label: 'Integrasi WhatsApp',
-        icon: MessageSquareText,
-      },
       { id: 'pengaturan-supabase', label: 'Status Supabase', icon: Database },
       { id: 'panduan-supabase', label: 'Panduan Supabase', icon: BookOpen },
       { id: 'rencana-apsi', label: 'Analisis & Rencana APSI', icon: FileText },
@@ -122,9 +116,20 @@ export function Sidebar({
 
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
     lembaga: true,
-    keuangan: true,
-    sistem: true,
+    keuangan: false,
+    sistem: false,
   });
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    const activeGroup = ADMIN_GROUPS.find((g) =>
+      g.items.some((i) => i.id === activeRoute)
+    );
+    if (!activeGroup) return;
+    setOpenGroups((prev) =>
+      prev[activeGroup.key] ? prev : { ...prev, [activeGroup.key]: true }
+    );
+  }, [activeRoute, isAdmin]);
 
   function toggleGroup(key: string) {
     setOpenGroups((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -181,10 +186,7 @@ export function Sidebar({
         {isAdmin ? (
           <div className="space-y-3">
             {ADMIN_GROUPS.map((group) => {
-              const isOpen = openGroups[group.key] ?? true;
-              const hasActiveChild = group.items.some(
-                (i) => i.id === activeRoute
-              );
+              const isOpen = Boolean(openGroups[group.key]);
 
               return (
                 <SidebarGroup key={group.key} className="py-0.5">
@@ -193,7 +195,7 @@ export function Sidebar({
                       type="button"
                       onClick={() => toggleGroup(group.key)}
                       aria-expanded={isOpen}
-                      className="flex w-full items-center justify-between px-2.5 pb-1.5 text-left"
+                      className="flex w-full items-center justify-between px-2.5 pb-1.5 text-left cursor-pointer"
                     >
                       <SidebarGroupLabel className="p-0">
                         {group.label}
@@ -213,7 +215,7 @@ export function Sidebar({
                   )}
 
                   <AnimatePresence initial={false}>
-                    {(isCompact || isOpen || hasActiveChild) && (
+                    {(isCompact || isOpen) && (
                       <motion.ul
                         initial={
                           shouldReduceMotion ? false : { opacity: 0, height: 0 }

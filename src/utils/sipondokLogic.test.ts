@@ -8,6 +8,7 @@ import {
   buildMonthlyPaymentArrearsSeries,
   buildMonthlySavingsSeries,
   buildSantriDistribution,
+  buildTunggakanWhatsAppMessage,
   buildWaliLoginNotifications,
   calculateNewSavingsBalance,
   calculateWaliPaymentProgress,
@@ -29,6 +30,7 @@ import {
   removeLastPinDigit,
   searchSantri,
   validatePaymentNominalAgainstRemaining,
+  validateTunggakanWhatsAppNumber,
 } from './sipondokLogic';
 import {
   clearRecognizedWaliDevice,
@@ -42,7 +44,6 @@ import {
   isDirectImageUrl,
   validateProfilePhotoFile,
 } from '../services/profileStorage';
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -61,16 +62,6 @@ import {
   parseProofUploadPayload,
   validateNotificationIdsPayload,
 } from '../../server/routes/supabaseAdminRoutes';
-import {
-  buildReminderTemplatePayload,
-  buildWhatsAppReminderIdempotencyKey,
-  extractWebhookStatusUpdates,
-  getWhatsAppIntegrationConfig,
-  normalizeIndonesianWhatsAppE164,
-  resolveNextDeliveryStatus,
-  sendWhatsAppTemplateMessage,
-  verifyMetaWebhookSignature,
-} from '../../server/services/whatsappCloudService';
 import { createApiApp } from '../../server/app';
 import { normalizeVercelRequestUrl } from '../../api/index';
 
@@ -1450,171 +1441,84 @@ test('penyimpanan pengenalan perangkat hanya mencatat akun wali_santri tanpa PIN
   assert.equal(readRecognizedWaliDevice(mockStorage), null);
 });
 
-test('normalisasi nomor WhatsApp wali santri ke E.164 tanpa tanda +', () => {
-  assert.deepEqual(normalizeIndonesianWhatsAppE164('0812-3456-7890'), {
-    ok: true,
-    e164Digits: '6281234567890',
-  });
-  assert.deepEqual(normalizeIndonesianWhatsAppE164('+62 857 1122 3344'), {
-    ok: true,
-    e164Digits: '6285711223344',
-  });
-  assert.equal(normalizeIndonesianWhatsAppE164('0215551234').ok, false);
-  assert.equal(normalizeIndonesianWhatsAppE164('').ok, false);
-  assert.equal(normalizeIndonesianWhatsAppE164('08123').ok, false);
+test('validasi nomor WhatsApp tunggakan mewajibkan tepat 12 angka diawali 08 dan memberi peringatan jika kurang/tidak sesuai', () => {
+  const validPlain = validateTunggakanWhatsAppNumber('081234567890');
+  assert.equal(validPlain.ok, true);
+  assert.equal(validPlain.digits, '081234567890');
+
+  const validFormatted = validateTunggakanWhatsAppNumber('0812-3456-7890');
+  assert.equal(validFormatted.ok, true);
+  assert.equal(validFormatted.digits, '081234567890');
+
+  const tooShort11 = validateTunggakanWhatsAppNumber('08123456789');
+  assert.equal(tooShort11.ok, false);
+  assert.match(tooShort11.warning ?? '', /kurang dari 12 angka/i);
+
+  const tooShort5 = validateTunggakanWhatsAppNumber('08123');
+  assert.equal(tooShort5.ok, false);
+  assert.match(tooShort5.warning ?? '', /kurang dari 12 angka/i);
+
+  const tooLong13 = validateTunggakanWhatsAppNumber('0812345678901');
+  assert.equal(tooLong13.ok, false);
+  assert.match(tooLong13.warning ?? '', /melebihi 12 angka/i);
+
+  const wrongPrefix62 = validateTunggakanWhatsAppNumber('628123456789');
+  assert.equal(wrongPrefix62.ok, false);
+  assert.match(wrongPrefix62.warning ?? '', /tidak diawali 08/i);
+
+  const wrongPrefix021 = validateTunggakanWhatsAppNumber('021555123456');
+  assert.equal(wrongPrefix021.ok, false);
+  assert.match(wrongPrefix021.warning ?? '', /tidak diawali 08/i);
+
+  const emptyNum = validateTunggakanWhatsAppNumber('');
+  assert.equal(emptyNum.ok, false);
+  assert.match(emptyNum.warning ?? '', /belum diisi/i);
 });
 
-test('idempotency key & payload template Utility Meta memuat nama santri, kelas, nominal, dan jatuh tempo', () => {
-  const keyA = buildWhatsAppReminderIdempotencyKey({
-    tunggakanId: 42,
-    tipePesan: 'informasi_bulanan',
-    dateIso: '2026-12-15',
-  });
-  const keyB = buildWhatsAppReminderIdempotencyKey({
-    tunggakanId: 42,
-    tipePesan: 'informasi_bulanan',
-    dateIso: '2026-12-15',
-  });
-  const keyRetry = buildWhatsAppReminderIdempotencyKey({
-    tunggakanId: 42,
-    tipePesan: 'informasi_bulanan',
-    dateIso: '2026-12-15',
-    retryToken: '101',
-  });
-  assert.equal(keyA, keyB);
-  assert.notEqual(keyA, keyRetry);
-
-  const built = buildReminderTemplatePayload({
-    templateName: 'pengingat_tagihan_santri',
-    templateLanguage: 'id',
-    toDigits: '6281234567890',
+test('pesan pengingat tagihan memuat nama wali, nama santri, kelas, jenis tagihan, nominal, dan jatuh tempo', () => {
+  const msg = buildTunggakanWhatsAppMessage({
     namaWali: 'Bpk. Ahmad',
     namaSantri: 'Muhammad Zaid',
     kelas: 'Kelas 7A',
     jenisTagihan: 'Pembayaran 4 Bulanan',
-    nominalTagihan: 350000,
+    keterangan: 'Periode Agustus - November',
+    sisaNominal: 350000,
     batasPembayaran: '2026-12-20',
     tipePesan: 'pengingat_otomatis',
   });
 
-  assert.equal(built.graphPayload.messaging_product, 'whatsapp');
-  assert.equal(built.graphPayload.type, 'template');
-  assert.equal(built.graphPayload.to, '6281234567890');
-  assert.equal(built.graphPayload.template.name, 'pengingat_tagihan_santri');
-  assert.equal(built.graphPayload.template.language.code, 'id');
-  assert.equal(built.graphPayload.template.components[0]?.parameters.length, 5);
-  assert.match(built.previewText, /Muhammad Zaid \(Kelas 7A\)/);
-  assert.match(built.previewText, /350\.000/);
-  assert.match(built.previewText, /20 Des 2026/);
+  assert.match(msg, /Bpk\. Ahmad/);
+  assert.match(msg, /Muhammad Zaid/);
+  assert.match(msg, /Kelas 7A/);
+  assert.match(msg, /Pembayaran 4 Bulanan/);
+  assert.match(msg, /350\.000/);
+  assert.match(msg, /20 Des 2026/);
+  assert.match(msg, /Periode Agustus - November/);
+
+  const fallbackWaliMsg = buildTunggakanWhatsAppMessage({
+    namaWali: '   ',
+    namaSantri: 'Aisyah Putri',
+    kelas: 'Kelas 8B',
+    jenisTagihan: 'Syahriah',
+    sisaNominal: 500000,
+    batasPembayaran: '2026-12-25',
+  });
+  assert.match(fallbackWaliMsg, /Bapak\/Ibu Wali Santri/);
+  assert.match(fallbackWaliMsg, /Aisyah Putri/);
 });
 
-test('verifikasi HMAC-SHA256 X-Hub-Signature-256 dan ekstraksi status webhook Meta', () => {
-  const appSecret = 'meta-test-secret-key-123';
-  const payloadObj = {
-    object: 'whatsapp_business_account',
-    entry: [
-      {
-        id: '11223344',
-        changes: [
-          {
-            field: 'messages',
-            value: {
-              statuses: [
-                {
-                  id: 'wamid.HBgNNjI4MTIzNDU2Nzg5MAUCABEYEkE=',
-                  status: 'delivered',
-                  timestamp: '1765780000',
-                  recipient_id: '6281234567890',
-                },
-                {
-                  id: 'wamid.FAILED_MSG_2',
-                  status: 'failed',
-                  timestamp: '1765780010',
-                  recipient_id: '6281234567899',
-                  errors: [
-                    {
-                      code: 131026,
-                      title: 'Message undeliverable',
-                      error_data: { details: 'Recipient not on WhatsApp' },
-                    },
-                  ],
-                },
-              ],
-            },
-          },
-        ],
-      },
-    ],
-  };
-
-  const rawBuf = Buffer.from(JSON.stringify(payloadObj), 'utf8');
-  const validSig = `sha256=${crypto
-    .createHmac('sha256', appSecret)
-    .update(rawBuf)
-    .digest('hex')}`;
-
-  assert.equal(verifyMetaWebhookSignature(rawBuf, validSig, appSecret), true);
-  assert.equal(
-    verifyMetaWebhookSignature(rawBuf, `${validSig.slice(0, -2)}00`, appSecret),
-    false
+test('halaman Tunggakan tidak menautkan ke wa.me dan menampilkan status Berhasil terkirim', () => {
+  const tunggakanPagePath = path.resolve(
+    process.cwd(),
+    'src/pages/admin/TunggakanPage.tsx'
   );
-  assert.equal(
-    verifyMetaWebhookSignature(Buffer.from('tampered'), validSig, appSecret),
-    false
-  );
-  assert.equal(verifyMetaWebhookSignature(rawBuf, undefined, appSecret), false);
-
-  const updates = extractWebhookStatusUpdates(payloadObj);
-  assert.equal(updates.length, 2);
-  assert.equal(updates[0]?.status, 'delivered');
-  assert.equal(updates[1]?.status, 'failed');
-  assert.equal(updates[1]?.errorCode, '131026');
-  assert.match(updates[1]?.errorMessage ?? '', /131026/);
-
-  // Urutan status monotonik tidak boleh turun dari read kembali ke sent
-  assert.equal(resolveNextDeliveryStatus('read', 'sent'), 'read');
-  assert.equal(resolveNextDeliveryStatus('sent', 'delivered'), 'delivered');
-  assert.equal(resolveNextDeliveryStatus('sent', 'failed'), 'failed');
+  const content = fs.readFileSync(tunggakanPagePath, 'utf8');
+  assert.equal(content.includes('https://wa.me/'), false);
+  assert.equal(content.includes('buildTunggakanWhatsAppUrl'), false);
+  assert.equal(content.includes('Berhasil terkirim'), true);
 });
 
-test('pengiriman Cloud API tanpa secret menolak dengan jujur dan tidak mengembalikan wamid palsu', async () => {
-  const prevToken = process.env.WHATSAPP_ACCESS_TOKEN;
-  const prevPhoneId = process.env.WHATSAPP_PHONE_NUMBER_ID;
-  delete process.env.WHATSAPP_ACCESS_TOKEN;
-  delete process.env.WHATSAPP_PHONE_NUMBER_ID;
-
-  try {
-    const cfg = getWhatsAppIntegrationConfig('https://rania.example.com');
-    assert.equal(cfg.readyToSend, false);
-    assert.equal(cfg.webhookCallbackUrl, 'https://rania.example.com/api/whatsapp/webhook');
-
-    const built = buildReminderTemplatePayload({
-      toDigits: '6281234567890',
-      namaSantri: 'Zaid',
-      kelas: '7A',
-      jenisTagihan: 'Syahriah',
-      nominalTagihan: 500000,
-      batasPembayaran: '2026-12-25',
-      tipePesan: 'informasi_bulanan',
-    });
-
-    const sendRes = await sendWhatsAppTemplateMessage(built.graphPayload);
-    assert.equal(sendRes.ok, false);
-    if (!sendRes.ok) {
-      assert.equal(sendRes.errorCode, 'MISSING_SECRETS');
-    }
-  } finally {
-    if (prevToken !== undefined) process.env.WHATSAPP_ACCESS_TOKEN = prevToken;
-    if (prevPhoneId !== undefined) process.env.WHATSAPP_PHONE_NUMBER_ID = prevPhoneId;
-  }
-});
-
-test('endpoint webhook Meta dan admin WhatsApp memvalidasi token, HMAC signature, dan akses Bearer Admin', async () => {
-  const prevVerify = process.env.WHATSAPP_VERIFY_TOKEN;
-  const prevSecret = process.env.WHATSAPP_APP_SECRET;
-  process.env.WHATSAPP_VERIFY_TOKEN = 'verify-token-rania-test';
-  process.env.WHATSAPP_APP_SECRET = 'app-secret-rania-test';
-
+test('endpoint Cloud API & webhook Meta WhatsApp sudah dihapus dari server Express', async () => {
   const app = createApiApp();
   const server = await new Promise<import('node:http').Server>((resolve) => {
     const s = app.listen(0, '127.0.0.1', () => resolve(s));
@@ -1625,84 +1529,29 @@ test('endpoint webhook Meta dan admin WhatsApp memvalidasi token, HMAC signature
     assert.ok(addr && typeof addr === 'object');
     const baseUrl = `http://127.0.0.1:${addr.port}`;
 
-    // 1. Challenge verification GET /api/whatsapp/webhook
-    const badChallenge = await fetch(
-      `${baseUrl}/api/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=salah&hub.challenge=991122`
-    );
-    assert.equal(badChallenge.status, 403);
+    const [webhookGet, webhookPost, waAdminStatus] = await Promise.all([
+      fetch(`${baseUrl}/api/whatsapp/webhook`),
+      fetch(`${baseUrl}/api/whatsapp/webhook`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      }),
+      fetch(`${baseUrl}/api/supabase/admin/whatsapp/status`),
+    ]);
 
-    const okChallenge = await fetch(
-      `${baseUrl}/api/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=verify-token-rania-test&hub.challenge=991122`
-    );
-    assert.equal(okChallenge.status, 200);
-    assert.equal(await okChallenge.text(), '991122');
-
-    // 2. Signature protection POST /api/whatsapp/webhook
-    const bodyStr = JSON.stringify({ object: 'whatsapp_business_account', entry: [] });
-    const badWebhookPost = await fetch(`${baseUrl}/api/whatsapp/webhook`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-hub-signature-256': 'sha256=0000000000000000000000000000000000000000000000000000000000000000',
-      },
-      body: bodyStr,
-    });
-    assert.equal(badWebhookPost.status, 401);
-
-    const goodSig = `sha256=${crypto
-      .createHmac('sha256', 'app-secret-rania-test')
-      .update(bodyStr)
-      .digest('hex')}`;
-    const okWebhookPost = await fetch(`${baseUrl}/api/whatsapp/webhook`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-hub-signature-256': goodSig,
-      },
-      body: bodyStr,
-    });
-    assert.equal(okWebhookPost.status, 200);
-
-    // 3. Admin endpoints reject unauthenticated requests (401)
-    const [statusUnauth, enqueueUnauth, processUnauth, settingsUnauth] =
-      await Promise.all([
-        fetch(`${baseUrl}/api/supabase/admin/whatsapp/status`),
-        fetch(`${baseUrl}/api/supabase/admin/whatsapp/enqueue`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ tunggakan_ids: [1], opt_in_confirmed: true }),
-        }),
-        fetch(`${baseUrl}/api/supabase/admin/whatsapp/process-queue`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({}),
-        }),
-        fetch(`${baseUrl}/api/supabase/admin/whatsapp/settings`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ template_name: 'test_tpl' }),
-        }),
-      ]);
-
-    assert.equal(statusUnauth.status, 401);
-    assert.equal(enqueueUnauth.status, 401);
-    assert.equal(processUnauth.status, 401);
-    assert.equal(settingsUnauth.status, 401);
+    assert.equal(webhookGet.status, 404);
+    assert.equal(webhookPost.status, 404);
+    assert.equal(waAdminStatus.status, 404);
   } finally {
-    if (prevVerify === undefined) delete process.env.WHATSAPP_VERIFY_TOKEN;
-    else process.env.WHATSAPP_VERIFY_TOKEN = prevVerify;
-    if (prevSecret === undefined) delete process.env.WHATSAPP_APP_SECRET;
-    else process.env.WHATSAPP_APP_SECRET = prevSecret;
-
     await new Promise<void>((resolve, reject) => {
       server.close((err) => (err ? reject(err) : resolve()));
     });
   }
 });
 
-test('token dan secret Meta WhatsApp tidak pernah muncul di kode frontend src/', () => {
-  const srcRoot = path.resolve(process.cwd(), 'src');
+test('tidak ada ketergantungan Meta Cloud API, Graph API, atau token WhatsApp API di src/ dan server/', () => {
   const walk = (dir: string): string[] => {
+    if (!fs.existsSync(dir)) return [];
     const entries = fs.readdirSync(dir, { withFileTypes: true });
     return entries.flatMap((entry) => {
       const full = path.join(dir, entry.name);
@@ -1710,21 +1559,26 @@ test('token dan secret Meta WhatsApp tidak pernah muncul di kode frontend src/',
     });
   };
 
-  const clientFiles = walk(srcRoot).filter(
+  const sourceFiles = [
+    ...walk(path.resolve(process.cwd(), 'src')),
+    ...walk(path.resolve(process.cwd(), 'server')),
+  ].filter(
     (f) => !f.endsWith('.test.ts') && (f.endsWith('.ts') || f.endsWith('.tsx'))
   );
 
-  for (const file of clientFiles) {
+  for (const file of sourceFiles) {
     const content = fs.readFileSync(file, 'utf8');
     assert.equal(
-      content.includes('VITE_WHATSAPP_ACCESS_TOKEN') ||
-        content.includes('VITE_WHATSAPP_APP_SECRET') ||
-        content.includes('graph.facebook.com'),
+      content.includes('WHATSAPP_ACCESS_TOKEN') ||
+        content.includes('WHATSAPP_APP_SECRET') ||
+        content.includes('graph.facebook.com') ||
+        content.includes('/api/whatsapp/webhook'),
       false,
-      `File frontend ${file} tidak boleh mengakses token/Graph API Meta secara langsung`
+      `File ${file} tidak boleh memiliki ketergantungan Meta WhatsApp Cloud API/webhook`
     );
   }
 });
+
 
 
 

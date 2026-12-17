@@ -16,7 +16,6 @@ import {
   mapWaliNotifsToUnified,
   validatePaymentNominalAgainstRemaining,
 } from '../../src/utils/sipondokLogic.ts';
-import { createWhatsAppAdminRouter } from './whatsappAdminRoutes.ts';
 import type {
   JenisTagihan,
   JenisTransaksiTabungan,
@@ -5164,9 +5163,6 @@ export function createSupabaseAdminRouter(): Router {
       markedCount: parsedIds.ids.length,
     });
   });
-
-  // Integrasi WhatsApp Business Platform Cloud API (Admin)
-  router.use('/admin/whatsapp', createWhatsAppAdminRouter(verifySupabaseAccessToken));
 
   return router;
 }

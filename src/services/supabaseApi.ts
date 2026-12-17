@@ -2,7 +2,6 @@ import type {
   AuthUser,
   DbUserRole,
   GoogleAuthStatus,
-  LogPengirimanRow,
   MetodePembayaran,
   NotificationFeedResponse,
   PembayaranRow,
@@ -10,11 +9,6 @@ import type {
   SupabaseStatus,
   WaliLinkRequest,
   WaliSantriOption,
-  WhatsAppEnqueueResponse,
-  WhatsAppIntegrationStatus,
-  WhatsAppProcessQueueResponse,
-  WhatsAppRetryResponse,
-  WhatsAppSettingsConfig,
 } from '../types/sipondok';
 
 async function requestJson<T>(
@@ -480,90 +474,6 @@ export const supabaseServerApi = {
         Authorization: `Bearer ${accessToken}`,
       },
       body: JSON.stringify({ notificationIds }),
-    }),
-
-  getWhatsAppStatus: (accessToken: string, liveCheck = false) =>
-    requestJson<WhatsAppIntegrationStatus>(
-      `/admin/whatsapp/status${liveCheck ? '?live=1' : ''}`,
-      {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
-      }
-    ),
-
-  updateWhatsAppSettings: (
-    accessToken: string,
-    payload: {
-      template_name: string;
-      template_language: string;
-      catatan_kepatuhan: string;
-      batch_size: number;
-    }
-  ) =>
-    requestJson<WhatsAppSettingsConfig>('/admin/whatsapp/settings', {
-      method: 'PUT',
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
-      body: JSON.stringify(payload),
-    }),
-
-  enqueueWhatsAppReminders: (
-    accessToken: string,
-    payload: {
-      tunggakan_ids: number[];
-      tipe_pesan: 'informasi_bulanan' | 'pengingat_otomatis';
-      opt_in_confirmed: boolean;
-    }
-  ) =>
-    requestJson<WhatsAppEnqueueResponse>('/admin/whatsapp/enqueue', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
-      body: JSON.stringify(payload),
-    }),
-
-  processWhatsAppQueue: (
-    accessToken: string,
-    payload?: { batch_id?: string; limit?: number }
-  ) =>
-    requestJson<WhatsAppProcessQueueResponse>(
-      '/admin/whatsapp/process-queue',
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
-        body: JSON.stringify(payload ?? {}),
-      }
-    ),
-
-  getWhatsAppLogs: (
-    accessToken: string,
-    params?: { status?: string; limit?: number }
-  ) => {
-    const qs = new URLSearchParams();
-    if (params?.status) qs.set('status', params.status);
-    if (params?.limit) qs.set('limit', String(params.limit));
-    const suffix = qs.toString() ? `?${qs.toString()}` : '';
-    return requestJson<{ logs: LogPengirimanRow[] }>(
-      `/admin/whatsapp/logs${suffix}`,
-      {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
-      }
-    );
-  },
-
-  retryWhatsAppLog: (accessToken: string, logId: number) =>
-    requestJson<WhatsAppRetryResponse>(`/admin/whatsapp/retry/${logId}`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
     }),
 };
 

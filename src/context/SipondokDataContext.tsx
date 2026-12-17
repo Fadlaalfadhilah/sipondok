@@ -41,6 +41,7 @@ import {
   computeNotificationReadSummary,
   isPastDueDate,
   validatePaymentNominalAgainstRemaining,
+  validateTunggakanWhatsAppNumber,
 } from '../utils/sipondokLogic';
 import { saveRecognizedWaliDevice } from '../utils/waliDeviceStorage';
 
@@ -117,6 +118,8 @@ interface SipondokDataContextValue {
   setPendingAdminSetup: (value: PendingAdminProfileSetup | null) => void;
   activeRoute: AppRoute;
   setActiveRoute: (route: AppRoute) => void;
+  canGoBack: boolean;
+  goBack: () => void;
   routeIntent: RouteIntent | null;
   navigateWithIntent: (route: AppRoute, intent?: RouteIntent) => void;
   clearRouteIntent: () => void;
@@ -286,11 +289,46 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
   const [waliHasPin, setWaliHasPin] = useState<boolean | null>(null);
   const [pendingAdminSetup, setPendingAdminSetup] =
     useState<PendingAdminProfileSetup | null>(null);
-  const [activeRoute, setActiveRoute] = useState<AppRoute>('dashboard');
+  const [activeRoute, setActiveRouteRaw] = useState<AppRoute>('dashboard');
+  const [routeHistory, setRouteHistory] = useState<AppRoute[]>([]);
+  const activeRouteRef = useRef<AppRoute>('dashboard');
   const [routeIntent, setRouteIntent] = useState<RouteIntent | null>(null);
   const [selectedWaliSantriId, setSelectedWaliSantriId] = useState<number | null>(
     null
   );
+
+  const setActiveRoute = useCallback((nextRoute: AppRoute) => {
+    const current = activeRouteRef.current;
+    if (nextRoute === current) return;
+    setRouteHistory((prev) => [...prev.slice(-24), current]);
+    activeRouteRef.current = nextRoute;
+    setActiveRouteRaw(nextRoute);
+  }, []);
+
+  const resetToRoute = useCallback((nextRoute: AppRoute) => {
+    activeRouteRef.current = nextRoute;
+    setActiveRouteRaw(nextRoute);
+    setRouteHistory([]);
+  }, []);
+
+  const homeRoute: AppRoute =
+    user?.role === 'wali_santri' ? 'wali-dashboard' : 'dashboard';
+  const canGoBack = routeHistory.length > 0 || activeRoute !== homeRoute;
+
+  const goBack = useCallback(() => {
+    setRouteIntent(null);
+    if (routeHistory.length === 0) {
+      if (activeRouteRef.current !== homeRoute) {
+        activeRouteRef.current = homeRoute;
+        setActiveRouteRaw(homeRoute);
+      }
+      return;
+    }
+    const previousRoute = routeHistory[routeHistory.length - 1]!;
+    setRouteHistory((prev) => prev.slice(0, -1));
+    activeRouteRef.current = previousRoute;
+    setActiveRouteRaw(previousRoute);
+  }, [homeRoute, routeHistory]);
   const { showToast } = useToast();
   const [darkMode, setDarkMode] = useState(false);
   const [detailSantriId, setDetailSantriId] = useState<number | null>(null);
@@ -556,7 +594,7 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
             }
             setUser((prev) => {
               if (setDefaultRouteIfUnauthed && !prev) {
-                setActiveRoute(
+                resetToRoute(
                   mappedWali.role === 'admin' ? 'dashboard' : 'wali-dashboard'
                 );
               }
@@ -635,7 +673,7 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
       }
       setUser((prev) => {
         if (setDefaultRouteIfUnauthed && !prev) {
-          setActiveRoute(
+          resetToRoute(
             mapped.role === 'admin' ? 'dashboard' : 'wali-dashboard'
           );
         }
@@ -643,7 +681,7 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
       });
       void loadPengumumanFromSupabase();
     },
-    [loadPengumumanFromSupabase]
+    [loadPengumumanFromSupabase, resetToRoute]
   );
 
   // Hydrate initial Supabase Auth session & listen to auth state changes
@@ -991,7 +1029,7 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
       setRouteIntent(intent ?? null);
       setActiveRoute(route);
     },
-    []
+    [setActiveRoute]
   );
 
   const clearRouteIntent = useCallback(() => {
@@ -1081,7 +1119,7 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
       setDetailSantriId(null);
       setShowAdminLoginNotif(resolvedUser.role === 'admin');
       setShowWaliLoginNotif(resolvedUser.role === 'wali_santri');
-      setActiveRoute(
+      resetToRoute(
         resolvedUser.role === 'admin' ? 'dashboard' : 'wali-dashboard'
       );
 
@@ -1110,7 +1148,7 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
 
       void loadPengumumanFromSupabase();
     },
-    [loadPengumumanFromSupabase]
+    [loadPengumumanFromSupabase, resetToRoute]
   );
 
   const logout = useCallback(async () => {
@@ -1131,11 +1169,11 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
     readNotifIdsRef.current = new Set();
     setRouteIntent(null);
     setSelectedWaliSantriId(null);
-    setActiveRoute('dashboard');
+    resetToRoute('dashboard');
     setDetailSantriId(null);
     setShowAdminLoginNotif(false);
     setShowWaliLoginNotif(false);
-  }, []);
+  }, [resetToRoute]);
 
   const value = useMemo<SipondokDataContextValue>(() => {
     async function fetchSantriRows(q = '', status = ''): Promise<SantriRow[]> {
@@ -1326,6 +1364,8 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
       setPendingAdminSetup,
       activeRoute,
       setActiveRoute,
+      canGoBack,
+      goBack,
       routeIntent,
       navigateWithIntent,
       clearRouteIntent,
@@ -1831,8 +1871,47 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
 
       async kirimTunggakan(payload) {
         const client = requireSupabase();
+        const uniqueIds = Array.from(new Set(payload.tunggakan_ids)).filter(
+          (id) => Number.isFinite(id) && id > 0
+        );
+        if (uniqueIds.length === 0) {
+          return { terkirim: 0, gagal: 0, totalDiproses: 0 };
+        }
+
+        const { data: targetBills, error: fetchErr } = await client
+          .from('data_tunggakan')
+          .select('id, status_lunas, santri:santri(no_wa_wali)')
+          .in('id', uniqueIds);
+
+        if (fetchErr) {
+          throw new Error(fetchErr.message);
+        }
+
+        const validIds: number[] = [];
+        let invalidCount = 0;
+        for (const row of targetBills ?? []) {
+          if (row.status_lunas === 'lunas') continue;
+          const s = row.santri as
+            | { no_wa_wali?: string | null }
+            | null
+            | undefined;
+          if (validateTunggakanWhatsAppNumber(s?.no_wa_wali).ok) {
+            validIds.push(Number(row.id));
+          } else {
+            invalidCount += 1;
+          }
+        }
+
+        if (validIds.length === 0) {
+          return {
+            terkirim: 0,
+            gagal: invalidCount,
+            totalDiproses: invalidCount,
+          };
+        }
+
         const { data, error } = await client.rpc('kirim_pengingat_tunggakan', {
-          p_tunggakan_ids: payload.tunggakan_ids,
+          p_tunggakan_ids: validIds,
           p_tipe_pesan: payload.tipe_pesan,
         });
 
@@ -1848,10 +1927,12 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
 
         void refreshNotifications({ silent: true });
 
+        const terkirim = Number(result.terkirim ?? 0);
+        const gagal = Number(result.gagal ?? 0) + invalidCount;
         return {
-          terkirim: Number(result.terkirim ?? 0),
-          gagal: Number(result.gagal ?? 0),
-          totalDiproses: Number(result.total_diproses ?? 0),
+          terkirim,
+          gagal,
+          totalDiproses: terkirim + gagal,
         };
       },
 
@@ -2416,6 +2497,9 @@ export function SipondokDataProvider({ children }: { children: ReactNode }) {
     markWaliOnboardingComplete,
     pendingAdminSetup,
     activeRoute,
+    setActiveRoute,
+    canGoBack,
+    goBack,
     routeIntent,
     selectedWaliSantriId,
     darkMode,

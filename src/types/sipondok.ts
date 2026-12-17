@@ -13,7 +13,6 @@ export type AdminRoute =
   | 'tentang-pondok'
   | 'pengguna'
   | 'profil'
-  | 'pengaturan-whatsapp'
   | 'pengaturan-supabase'
   | 'panduan-supabase'
   | 'rencana-apsi';
@@ -271,14 +270,6 @@ export interface TabunganTxRow {
   created_at?: string;
 }
 
-export type WhatsAppDeliveryStatus =
-  | 'queued'
-  | 'sent'
-  | 'delivered'
-  | 'read'
-  | 'failed'
-  | 'legacy';
-
 export interface LogPengirimanRow {
   id: number;
   tunggakan_id: number;
@@ -287,7 +278,7 @@ export interface LogPengirimanRow {
   tipe_pesan: 'informasi_bulanan' | 'pengingat_otomatis';
   isi_pesan: string;
   status_kirim: 'antrean' | 'terkirim' | 'gagal';
-  delivery_status?: WhatsAppDeliveryStatus;
+  delivery_status?: string;
   meta_message_id?: string | null;
   template_name?: string | null;
   batch_id?: string | null;
@@ -301,88 +292,6 @@ export interface LogPengirimanRow {
   nama_santri: string;
   kelas?: string;
   jenis_tagihan: string;
-}
-
-export interface WhatsAppSettingsConfig {
-  template_name: string;
-  template_language: string;
-  catatan_kepatuhan: string;
-  batch_size: number;
-  updated_at?: string | null;
-}
-
-export interface WhatsAppIntegrationStatus {
-  configured: boolean;
-  readyToSend: boolean;
-  webhookVerifyReady: boolean;
-  webhookSignatureProtected: boolean;
-  apiVersion: string;
-  defaultTemplateName: string;
-  defaultTemplateLanguage: string;
-  hasAccessToken: boolean;
-  hasPhoneNumberId: boolean;
-  hasBusinessAccountId: boolean;
-  hasAppSecret: boolean;
-  hasVerifyToken: boolean;
-  maskedPhoneNumberId: string | null;
-  maskedBusinessAccountId: string | null;
-  webhookCallbackUrl: string;
-  missingSecrets: string[];
-  migrationRequired: boolean;
-  settings: WhatsAppSettingsConfig;
-  stats: {
-    queued: number;
-    sent: number;
-    delivered: number;
-    read: number;
-    failed: number;
-    legacy: number;
-  };
-  liveHealth?: {
-    ok: boolean;
-    displayPhoneNumber?: string;
-    verifiedName?: string;
-    qualityRating?: string;
-    status?: string;
-    error?: string;
-  };
-}
-
-export interface WhatsAppEnqueueResponse {
-  ok: boolean;
-  batchId: string;
-  readyToSend: boolean;
-  missingSecrets: string[];
-  queuedCount: number;
-  invalidContactCount: number;
-  skippedDuplicateCount: number;
-  skippedPaidCount: number;
-  queuedLogIds: number[];
-}
-
-export interface WhatsAppProcessQueueResponse {
-  ok: boolean;
-  processedCount: number;
-  sentCount: number;
-  failedCount: number;
-  remainingQueued: number;
-  results: Array<{
-    logId: number;
-    status: 'sent' | 'failed';
-    metaMessageId?: string;
-    error?: string;
-  }>;
-}
-
-export interface WhatsAppRetryResponse {
-  ok: boolean;
-  dispatched: boolean;
-  status?: 'sent' | 'failed';
-  metaMessageId?: string;
-  queuedLogId: number;
-  missingSecrets?: string[];
-  message?: string;
-  error?: string;
 }
 
 export interface AdminDashboardStats {

@@ -4,6 +4,7 @@
  */
 
 import { useEffect, useState } from 'react';
+import { ArrowLeft } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { MobileBottomNav } from './components/layout/MobileBottomNav';
 import { Sidebar } from './components/layout/Sidebar';
@@ -27,7 +28,6 @@ import { ManajemenPenggunaPage } from './pages/admin/ManajemenPenggunaPage';
 import { PanduanXamppPage } from './pages/admin/PanduanXamppPage';
 import { PembayaranPage } from './pages/admin/PembayaranPage';
 import { PengaturanDatabasePage } from './pages/admin/PengaturanDatabasePage';
-import { PengaturanWhatsappPage } from './pages/admin/PengaturanWhatsappPage';
 import { PengumumanPage } from './pages/admin/PengumumanPage';
 import { RencanaApsiPage } from './pages/admin/RencanaApsiPage';
 import { RiwayatPage } from './pages/admin/RiwayatPage';
@@ -41,8 +41,16 @@ import { WaliTunggakanPage } from './pages/wali/WaliTunggakanPage';
 import { TentangPondokPage } from './pages/shared/TentangPondokPage';
 
 function SipondokShell() {
-  const { user, authReady, waliHasPin, activeRoute, setActiveRoute, logout } =
-    useSipondokData();
+  const {
+    user,
+    authReady,
+    waliHasPin,
+    activeRoute,
+    setActiveRoute,
+    canGoBack,
+    goBack,
+    logout,
+  } = useSipondokData();
 
   const shouldReduceMotion = useReducedMotion();
 
@@ -99,8 +107,23 @@ function SipondokShell() {
           onQuickPay={() => setActiveRoute('pembayaran')}
         />
 
-        <main className="flex-1 min-w-0 px-3.5 py-5 pb-24 sm:px-6 sm:py-7 lg:px-8 lg:pb-12">
+        <main className="flex-1 min-w-0 px-3.5 py-4 pb-24 sm:px-6 sm:py-6 lg:px-8 lg:pb-12">
           <div className="mx-auto w-full max-w-7xl min-w-0">
+            {canGoBack &&
+              activeRoute !== 'wali-tunggakan' &&
+              activeRoute !== 'wali-tabungan' && (
+                <div className="mb-4 flex items-center">
+                  <button
+                    type="button"
+                    onClick={goBack}
+                    aria-label="Kembali ke halaman sebelumnya"
+                    className="luxury-btn-emerald inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold shadow-sm cursor-pointer"
+                  >
+                    <ArrowLeft className="h-4 w-4 shrink-0" />
+                    <span>Kembali</span>
+                  </button>
+                </div>
+              )}
             <AnimatePresence mode="wait">
               <motion.div
                 key={`${user.role}-${activeRoute}`}
@@ -134,9 +157,6 @@ function SipondokShell() {
                     )}
                     {activeRoute === 'pengguna' && <ManajemenPenggunaPage />}
                     {activeRoute === 'profil' && <UserProfileView />}
-                    {activeRoute === 'pengaturan-whatsapp' && (
-                      <PengaturanWhatsappPage />
-                    )}
                     {activeRoute === 'pengaturan-supabase' && (
                       <PengaturanDatabasePage />
                     )}

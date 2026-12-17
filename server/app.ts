@@ -9,7 +9,6 @@ import {
   createGoogleAuthApiRouter,
   handleGoogleOAuthCallback,
 } from './routes/googleAuthRoutes.ts';
-import { createWhatsAppWebhookRouter } from './routes/whatsappWebhookRoutes.ts';
 
 export function createApiApp() {
   const app = express();
@@ -75,9 +74,6 @@ export function createApiApp() {
   // Google OAuth routes & popup callback handler
   app.use('/api/auth/google', createGoogleAuthApiRouter());
   app.get(['/auth/callback', '/auth/callback/'], handleGoogleOAuthCallback);
-
-  // Meta WhatsApp Business Platform Cloud API Webhook (GET verification & POST status updates)
-  app.use('/api/whatsapp', createWhatsAppWebhookRouter());
 
   // Supabase Server Admin & Status Routes
   app.use('/api/supabase', createSupabaseAdminRouter());

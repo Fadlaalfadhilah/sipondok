@@ -3,20 +3,14 @@ import {
   AlertCircle,
   AlertTriangle,
   BellRing,
-  CheckCheck,
   CheckCircle2,
-  Clock,
   CreditCard,
   Eye,
-  MessageSquareText,
+  MessageCircle,
   Plus,
-  RefreshCw,
   Search,
   Send,
-  Settings2,
-  ShieldCheck,
   User,
-  XCircle,
 } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { DataPagination } from '../../components/ui/DataPagination';
@@ -26,33 +20,21 @@ import { ModalDrawer } from '../../components/ui/ModalDrawer';
 import { SantriClassSelector } from '../../components/ui/SantriClassSelector';
 import { useToast } from '../../components/ui/ToastProvider';
 import { useSipondokData } from '../../context/SipondokDataContext';
-import { supabase } from '../../lib/supabase';
-import { supabaseServerApi } from '../../services/supabaseApi';
 import type {
   JenisTagihan,
-  LogPengirimanRow,
   SantriRow,
   TunggakanRow,
-  WhatsAppDeliveryStatus,
-  WhatsAppIntegrationStatus,
 } from '../../types/sipondok';
 import {
+  buildTunggakanWhatsAppMessage,
   extractSortedKelasOptions,
   formatRupiah,
   formatTanggalIndonesia,
-  formatWaktuIndonesia,
   isPastDueDate,
-  isValidWhatsAppContact,
+  validateTunggakanWhatsAppNumber,
 } from '../../utils/sipondokLogic';
 
 type FilterStatus = 'semua' | 'belum-lunas' | 'lewat-batas' | 'lunas';
-type LogFilterStatus =
-  | 'all'
-  | 'queued'
-  | 'sent'
-  | 'delivered'
-  | 'read'
-  | 'failed';
 
 const JENIS_TAGIHAN_LIST: JenisTagihan[] = [
   'Pembayaran 4 Bulanan',
@@ -64,12 +46,22 @@ const JENIS_TAGIHAN_LIST: JenisTagihan[] = [
 
 const PAGE_SIZE = 6;
 
+function getShortNumberWarningLabel(phone: string | null | undefined): string {
+  const digits = String(phone ?? '').replace(/\D/g, '');
+  if (!digits) return 'Peringatan: No. WA kosong';
+  if (!digits.startsWith('08')) return 'Peringatan: Harus diawali 08 (12 angka)';
+  if (digits.length < 12) {
+    return `Peringatan: Baru ${digits.length} angka (< 12)`;
+  }
+  return `Peringatan: ${digits.length} angka (harus 12 angka)`;
+}
+
 export function TunggakanPage() {
   const {
     listTunggakan,
     listSantri,
-    listTunggakanLogs,
     createTunggakan,
+    kirimTunggakan,
     openSantriDetail,
     navigateWithIntent,
   } = useSipondokData();
@@ -78,7 +70,6 @@ export function TunggakanPage() {
 
   const [daftarTunggakan, setDaftarTunggakan] = useState<TunggakanRow[]>([]);
   const [daftarSantri, setDaftarSantri] = useState<SantriRow[]>([]);
-  const [daftarLogs, setDaftarLogs] = useState<LogPengirimanRow[]>([]);
   const [selectedTunggakan, setSelectedTunggakan] =
     useState<TunggakanRow | null>(null);
   const [loading, setLoading] = useState(true);
@@ -87,25 +78,11 @@ export function TunggakanPage() {
   const [query, setQuery] = useState('');
   const [kelasFilter, setKelasFilter] = useState('');
   const [filter, setFilter] = useState<FilterStatus>('semua');
-  const [logFilter, setLogFilter] = useState<LogFilterStatus>('all');
   const [page, setPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
-  const [sending, setSending] = useState(false);
-  const [processingQueue, setProcessingQueue] = useState(false);
-  const [retryingLogId, setRetryingLogId] = useState<number | null>(null);
   const [actionError, setActionError] = useState('');
-
-  // Status integrasi & antrean WhatsApp Cloud API
-  const [waStatus, setWaStatus] = useState<WhatsAppIntegrationStatus | null>(
-    null
-  );
-  const [sendModalOpen, setSendModalOpen] = useState(false);
-  const [sendTargetIds, setSendTargetIds] = useState<number[]>([]);
-  const [sendTipePesan, setSendTipePesan] = useState<
-    'informasi_bulanan' | 'pengingat_otomatis'
-  >('informasi_bulanan');
-  const [optInConfirmed, setOptInConfirmed] = useState(false);
-  const [queueProgressNote, setQueueProgressNote] = useState('');
+  const [sendSuccessMessage, setSendSuccessMessage] = useState('');
+  const [sending, setSending] = useState(false);
 
   // Form tambah tagihan baru
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -120,38 +97,16 @@ export function TunggakanPage() {
   );
   const [creating, setCreating] = useState(false);
 
-  async function getAdminToken(): Promise<string | null> {
-    if (!supabase) return null;
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    return session?.access_token ?? null;
-  }
-
   const loadAll = useCallback(async () => {
     setLoading(true);
     setLoadError('');
     try {
-      const token = await getAdminToken();
-      const [tRows, sRows, lRows, waStat, waLogs] = await Promise.all([
+      const [tRows, sRows] = await Promise.all([
         listTunggakan(),
         listSantri('', ''),
-        listTunggakanLogs(),
-        token
-          ? supabaseServerApi.getWhatsAppStatus(token).catch(() => null)
-          : Promise.resolve(null),
-        token
-          ? supabaseServerApi
-              .getWhatsAppLogs(token, { limit: 100 })
-              .catch(() => null)
-          : Promise.resolve(null),
       ]);
       setDaftarTunggakan(tRows);
       setDaftarSantri(sRows);
-      setDaftarLogs(waLogs?.logs ?? lRows);
-      if (waStat) {
-        setWaStatus(waStat);
-      }
     } catch (err) {
       setLoadError(
         err instanceof Error
@@ -161,29 +116,10 @@ export function TunggakanPage() {
     } finally {
       setLoading(false);
     }
-  }, [listTunggakan, listSantri, listTunggakanLogs]);
+  }, [listTunggakan, listSantri]);
 
   useEffect(() => {
     void loadAll();
-  }, [loadAll]);
-
-  // Dengarkan perubahan status pengiriman secara real-time saat webhook Meta memperbarui database
-  useEffect(() => {
-    const client = supabase;
-    if (!client) return;
-    const channel = client
-      .channel('sipondok-wa-delivery-logs')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'log_pengiriman_tunggakan' },
-        () => {
-          void loadAll();
-        }
-      )
-      .subscribe();
-    return () => {
-      void client.removeChannel(channel);
-    };
   }, [loadAll]);
 
   const kelasOptions = extractSortedKelasOptions([
@@ -243,34 +179,133 @@ export function TunggakanPage() {
     }
   }
 
-  function openWhatsAppSendModal(
-    targetIds: number[],
-    tipe: 'informasi_bulanan' | 'pengingat_otomatis'
+  async function processReminderSending(
+    targetBills: TunggakanRow[],
+    tipePesan: 'informasi_bulanan' | 'pengingat_otomatis'
   ) {
     setActionError('');
-    if (targetIds.length === 0) {
+    setSendSuccessMessage('');
+
+    if (targetBills.length === 0) {
       setActionError(
-        'Pilih minimal satu santri bertunggakan untuk dikirim pengingat WhatsApp.'
+        'Pilih minimal satu santri bertunggakan terlebih dahulu.'
       );
       return;
     }
-    setSendTargetIds(targetIds);
-    setSendTipePesan(tipe);
-    setQueueProgressNote('');
-    setSendModalOpen(true);
+
+    const validBills: TunggakanRow[] = [];
+    const invalidEntries: Array<{ bill: TunggakanRow; warning: string }> = [];
+
+    for (const bill of targetBills) {
+      const check = validateTunggakanWhatsAppNumber(bill.no_wa_wali);
+      if (check.ok) {
+        validBills.push(bill);
+      } else {
+        invalidEntries.push({
+          bill,
+          warning:
+            check.warning ??
+            'Nomor WhatsApp harus 12 angka dan diawali 08.',
+        });
+      }
+    }
+
+    if (validBills.length === 0) {
+      const sample = invalidEntries[0];
+      const detailText =
+        invalidEntries.length === 1 && sample
+          ? `${sample.bill.nama_santri}: ${sample.warning}`
+          : `${invalidEntries.length} nomor wali santri belum memenuhi syarat 12 angka diawali 08 (contoh ${sample?.bill.nama_santri}: ${sample?.bill.no_wa_wali || 'kosong'}).`;
+      setActionError(detailText);
+      showToast({
+        variant: 'error',
+        title: 'Peringatan Nomor WhatsApp',
+        message: detailText,
+      });
+      return;
+    }
+
+    setSending(true);
+    try {
+      const validIds = validBills.map((b) => b.id);
+      const res = await kirimTunggakan({
+        tunggakan_ids: validIds,
+        tipe_pesan: tipePesan,
+      });
+
+      const sentLabel =
+        validBills.length === 1
+          ? `Berhasil terkirim ke wali santri ${validBills[0]!.nama_santri} (${validBills[0]!.no_wa_wali}).`
+          : `Berhasil terkirim ke ${res.terkirim || validBills.length} wali santri dengan nomor 12 angka diawali 08.`;
+
+      setSendSuccessMessage(sentLabel);
+      showToast({
+        variant: 'success',
+        title: 'Berhasil terkirim',
+        message: sentLabel,
+      });
+
+      if (invalidEntries.length > 0) {
+        const invalidNames = invalidEntries
+          .slice(0, 3)
+          .map((item) => item.bill.nama_santri)
+          .join(', ');
+        const extraCount =
+          invalidEntries.length > 3
+            ? ` dan ${invalidEntries.length - 3} lainnya`
+            : '';
+        setActionError(
+          `Peringatan: ${invalidEntries.length} santri (${invalidNames}${extraCount}) dilewati karena nomor WA harus 12 angka yang diawali 08.`
+        );
+      }
+
+      setSelectedIds((prev) => prev.filter((id) => !validIds.includes(id)));
+      const todayIso = new Date().toISOString().slice(0, 10);
+      setSelectedTunggakan((prev) =>
+        prev && validIds.includes(prev.id)
+          ? {
+              ...prev,
+              status_pengiriman: 'terkirim',
+              terakhir_dikirim: todayIso,
+            }
+          : prev
+      );
+      await loadAll();
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Gagal mencatat pengiriman pesan.';
+      setActionError(msg);
+      showToast({
+        variant: 'error',
+        title: 'Pengiriman Gagal',
+        message: msg,
+      });
+    } finally {
+      setSending(false);
+    }
   }
 
-  function handleSendSelected() {
-    openWhatsAppSendModal(selectedIds, 'informasi_bulanan');
+  async function handleSendSingle(bill: TunggakanRow) {
+    const overdue = isPastDueDate(bill);
+    await processReminderSending(
+      [bill],
+      overdue ? 'pengingat_otomatis' : 'informasi_bulanan'
+    );
   }
 
-  function handleAutoReminder() {
+  async function handleSendSelected() {
+    const selectedBills = daftarTunggakan.filter((t) =>
+      selectedIds.includes(t.id)
+    );
+    await processReminderSending(selectedBills, 'informasi_bulanan');
+  }
+
+  async function handleAutoReminder() {
     setActionError('');
-    const overdueIds = daftarTunggakan
-      .filter((t) => isPastDueDate(t))
-      .map((t) => t.id);
+    setSendSuccessMessage('');
+    const overdueBills = daftarTunggakan.filter((t) => isPastDueDate(t));
 
-    if (overdueIds.length === 0) {
+    if (overdueBills.length === 0) {
       showToast({
         variant: 'info',
         title: 'Tidak Ada Tagihan Jatuh Tempo',
@@ -279,166 +314,7 @@ export function TunggakanPage() {
       return;
     }
 
-    openWhatsAppSendModal(overdueIds, 'pengingat_otomatis');
-  }
-
-  async function handleConfirmQueueAndSend() {
-    setActionError('');
-    if (!optInConfirmed) {
-      setActionError(
-        'Centang pernyataan persetujuan penerima (opt-in Wali Santri) terlebih dahulu.'
-      );
-      return;
-    }
-
-    const token = await getAdminToken();
-    if (!token) {
-      setActionError(
-        'Sesi Admin tidak valid. Silakan login ulang terlebih dahulu.'
-      );
-      return;
-    }
-
-    setSending(true);
-    setQueueProgressNote('Memasukkan daftar penerima ke antrean database...');
-    try {
-      const enqueueRes = await supabaseServerApi.enqueueWhatsAppReminders(
-        token,
-        {
-          tunggakan_ids: sendTargetIds,
-          tipe_pesan: sendTipePesan,
-          opt_in_confirmed: true,
-        }
-      );
-
-      if (!enqueueRes.readyToSend) {
-        setSendModalOpen(false);
-        setSelectedIds([]);
-        showToast({
-          variant: 'info',
-          title: `Masuk Antrean (${enqueueRes.queuedCount} pesan)`,
-          message:
-            enqueueRes.queuedCount > 0
-              ? `${enqueueRes.queuedCount} pesan masuk antrean. Lengkapi secret Meta Cloud API di Pengaturan WhatsApp agar pesan dapat dikirim.`
-              : `0 pesan baru masuk antrean (${enqueueRes.invalidContactCount} nomor invalid, ${enqueueRes.skippedDuplicateCount} duplikat hari ini).`,
-        });
-        await loadAll();
-        return;
-      }
-
-      let totalSent = 0;
-      let totalFailed = 0;
-      let remaining = enqueueRes.queuedCount;
-      let safetyIterations = 0;
-
-      while (remaining > 0 && safetyIterations < 30) {
-        safetyIterations += 1;
-        setQueueProgressNote(
-          `Mengirim via Meta WhatsApp Cloud API... (${totalSent + totalFailed} selesai, ${remaining} tersisa di antrean)`
-        );
-        const batchRes = await supabaseServerApi.processWhatsAppQueue(token, {
-          batch_id: enqueueRes.batchId,
-          limit: waStatus?.settings.batch_size ?? 10,
-        });
-        totalSent += batchRes.sentCount;
-        totalFailed += batchRes.failedCount;
-        remaining = batchRes.remainingQueued;
-        if (batchRes.processedCount === 0) break;
-      }
-
-      setSendModalOpen(false);
-      setSelectedIds([]);
-      const summaryParts = [
-        `${totalSent} diterima Meta (sent)`,
-        totalFailed + enqueueRes.invalidContactCount > 0
-          ? `${totalFailed + enqueueRes.invalidContactCount} gagal`
-          : null,
-        enqueueRes.skippedDuplicateCount > 0
-          ? `${enqueueRes.skippedDuplicateCount} dilewati (duplikat hari ini)`
-          : null,
-      ]
-        .filter(Boolean)
-        .join(', ');
-
-      showToast({
-        variant: totalFailed > 0 ? 'info' : 'success',
-        title: 'Pengiriman WhatsApp Cloud API Diproses',
-        message:
-          summaryParts ||
-          'Antrean diproses. Pantau status delivered/read melalui Webhook Meta.',
-      });
-      await loadAll();
-    } catch (err) {
-      setActionError(
-        err instanceof Error
-          ? err.message
-          : 'Gagal memproses antrean WhatsApp Cloud API.'
-      );
-    } finally {
-      setSending(false);
-      setQueueProgressNote('');
-    }
-  }
-
-  async function handleProcessPendingQueue() {
-    setActionError('');
-    const token = await getAdminToken();
-    if (!token) return;
-    setProcessingQueue(true);
-    try {
-      let totalSent = 0;
-      let totalFailed = 0;
-      let remaining = waStatus?.stats.queued ?? 1;
-      let guard = 0;
-      while (remaining > 0 && guard < 25) {
-        guard += 1;
-        const res = await supabaseServerApi.processWhatsAppQueue(token, {
-          limit: waStatus?.settings.batch_size ?? 10,
-        });
-        totalSent += res.sentCount;
-        totalFailed += res.failedCount;
-        remaining = res.remainingQueued;
-        if (res.processedCount === 0) break;
-      }
-      showToast({
-        variant: totalFailed > 0 ? 'info' : 'success',
-        title: 'Antrean WhatsApp Diproses',
-        message: `${totalSent} terkirim ke Meta, ${totalFailed} gagal, ${remaining} tersisa.`,
-      });
-      await loadAll();
-    } catch (err) {
-      setActionError(
-        err instanceof Error ? err.message : 'Gagal memproses antrean WhatsApp.'
-      );
-    } finally {
-      setProcessingQueue(false);
-    }
-  }
-
-  async function handleRetryLog(logId: number) {
-    setActionError('');
-    const token = await getAdminToken();
-    if (!token) return;
-    setRetryingLogId(logId);
-    try {
-      const res = await supabaseServerApi.retryWhatsAppLog(token, logId);
-      showToast({
-        variant: res.dispatched ? 'success' : 'info',
-        title: res.dispatched ? 'Kirim Ulang Diproses' : 'Masuk Antrean Ulang',
-        message:
-          res.message ||
-          (res.metaMessageId
-            ? `Pesan dikirim ulang ke Meta (${res.metaMessageId}).`
-            : 'Permintaan kirim ulang tercatat.'),
-      });
-      await loadAll();
-    } catch (err) {
-      setActionError(
-        err instanceof Error ? err.message : 'Gagal mengirim ulang pesan.'
-      );
-    } finally {
-      setRetryingLogId(null);
-    }
+    await processReminderSending(overdueBills, 'pengingat_otomatis');
   }
 
   async function handleCreateTunggakan(e: FormEvent) {
@@ -506,24 +382,11 @@ export function TunggakanPage() {
                 Daftar Tunggakan &amp; Penyampaian Informasi
               </h2>
               <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
-                Kelola tagihan santri, kirim informasi massal ke wali santri, dan pantau status kontak WhatsApp.
+                Kelola tagihan santri dan kirim status pengingat tagihan tanpa membuka aplikasi WhatsApp eksternal.
               </p>
             </div>
 
             <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
-              <button
-                type="button"
-                onClick={() => navigateWithIntent('pengaturan-whatsapp')}
-                className="luxury-btn-outline inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold"
-              >
-                <Settings2 className="h-3.5 w-3.5 text-[#C6A66B] shrink-0" />
-                <span>
-                  {waStatus?.readyToSend
-                    ? 'Cloud API Siap'
-                    : 'Pengaturan WhatsApp'}
-                </span>
-              </button>
-
               <button
                 type="button"
                 onClick={() => setShowCreateForm((v) => !v)}
@@ -538,8 +401,8 @@ export function TunggakanPage() {
               <button
                 type="button"
                 disabled={sending}
-                onClick={handleAutoReminder}
-                className="luxury-btn-burgundy inline-flex items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold disabled:opacity-50"
+                onClick={() => void handleAutoReminder()}
+                className="luxury-btn-burgundy inline-flex items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold disabled:opacity-60"
               >
                 <BellRing className="h-3.5 w-3.5 shrink-0" />
                 <span>Pengingat Jatuh Tempo</span>
@@ -548,17 +411,32 @@ export function TunggakanPage() {
               <button
                 type="button"
                 disabled={sending}
-                onClick={handleSendSelected}
-                className="luxury-btn-emerald inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-50"
+                onClick={() => void handleSendSelected()}
+                className="luxury-btn-emerald inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-60"
               >
                 <Send className="h-3.5 w-3.5 shrink-0" />
                 <span>
                   {sending
                     ? 'Memproses...'
-                    : `Kirim WhatsApp (${selectedIds.length})`}
+                    : `Kirim WhatsApp${selectedIds.length > 0 ? ` (${selectedIds.length})` : ''}`}
                 </span>
               </button>
             </div>
+          </div>
+
+          <div className="flex items-start gap-2 rounded-xl border border-[#E5DCCB] bg-[#F2ECE0]/65 px-3.5 py-2.5 text-xs text-[#5A5C52] dark:border-[#C6A66B]/20 dark:bg-[#0B261F] dark:text-[#C9C2B0]">
+            <MessageCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#123D32] dark:text-[#C6A66B]" />
+            <span>
+              Pengiriman pesan tidak menautkan atau membuka WhatsApp (wa.me). Status akan tampil{' '}
+              <strong className="font-bold text-[#123D32] dark:text-[#FFFDF8]">
+                Berhasil terkirim
+              </strong>{' '}
+              jika nomor wali terdiri dari{' '}
+              <strong className="font-bold text-[#123D32] dark:text-[#FFFDF8]">
+                12 angka yang diawali 08
+              </strong>
+              ; jika kurang dari 12 angka atau format salah, sistem akan menampilkan peringatan.
+            </span>
           </div>
 
           {showCreateForm && (
@@ -754,13 +632,23 @@ export function TunggakanPage() {
             </div>
           </div>
 
+          {sendSuccessMessage && (
+            <div
+              role="status"
+              className="flex items-start gap-2 rounded-xl border border-[#194B3C]/35 bg-[#EFF8F3] px-3.5 py-2.5 text-xs text-[#123D32] dark:border-[#9ED8BE]/30 dark:bg-[#113329] dark:text-[#9ED8BE]"
+            >
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+              <span className="font-semibold">{sendSuccessMessage}</span>
+            </div>
+          )}
+
           {actionError && (
             <div
               role="alert"
               className="flex items-start gap-2 rounded-xl border border-[#762F3B]/45 bg-[#FFFDF8] px-3.5 py-2.5 text-xs text-[#762F3B] dark:bg-[#2A1418] dark:text-[#E89AA6]"
             >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{actionError}</span>
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span className="font-semibold">{actionError}</span>
             </div>
           )}
         </div>
@@ -784,6 +672,7 @@ export function TunggakanPage() {
               const sisa = Number(t.sisa_nominal);
               const overdue = isPastDueDate(t);
               const checked = selectedIds.includes(t.id);
+              const waCheck = validateTunggakanWhatsAppNumber(t.no_wa_wali);
 
               return (
                 <div key={t.id} className="p-4 space-y-3">
@@ -856,28 +745,27 @@ export function TunggakanPage() {
 
                       <div className="mt-2.5 flex items-center justify-between gap-2">
                         <div className="min-w-0">
-                          {t.status_pengiriman === 'terkirim' && (
-                            <span className="inline-flex items-center gap-1 text-xs font-bold text-[#123D32] dark:text-[#C6A66B]">
-                              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                              <span className="truncate">Terkirim</span>
-                            </span>
-                          )}
-                          {t.status_pengiriman === 'antrean' && (
-                            <span className="inline-flex items-center gap-1 text-xs font-bold text-[#9A742E] dark:text-[#E5C98B]">
-                              <Clock className="h-3.5 w-3.5 shrink-0" />
-                              <span>Dalam Antrean</span>
-                            </span>
-                          )}
-                          {t.status_pengiriman === 'belum_dikirim' && (
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#5A5C52] dark:text-[#C9C2B0]">
-                              <Clock className="h-3.5 w-3.5 shrink-0" />
-                              <span>Belum Dikirim</span>
-                            </span>
-                          )}
-                          {t.status_pengiriman === 'gagal_kontak' && (
+                          {!waCheck.ok ? (
                             <span className="inline-flex items-center gap-1 text-xs font-bold text-[#762F3B] dark:text-[#E89AA6]">
-                              <XCircle className="h-3.5 w-3.5 shrink-0" />
-                              <span>Gagal Kontak</span>
+                              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                              <span className="truncate">
+                                {getShortNumberWarningLabel(t.no_wa_wali)}
+                              </span>
+                            </span>
+                          ) : t.status_pengiriman === 'terkirim' ? (
+                            <span className="inline-flex items-center gap-1 text-xs font-bold text-[#123D32] dark:text-[#9ED8BE]">
+                              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                              <span className="truncate">
+                                Berhasil terkirim
+                                {t.terakhir_dikirim
+                                  ? ` (${formatTanggalIndonesia(t.terakhir_dikirim)})`
+                                  : ''}
+                              </span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#5A5C52] dark:text-[#C9C2B0]">
+                              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#123D32] dark:text-[#C6A66B]" />
+                              <span>Siap dikirim (12 angka 08)</span>
                             </span>
                           )}
                         </div>
@@ -885,18 +773,25 @@ export function TunggakanPage() {
                           {t.status_lunas !== 'lunas' && sisa > 0 && (
                             <button
                               type="button"
-                              onClick={() =>
-                                openWhatsAppSendModal(
-                                  [t.id],
-                                  overdue
-                                    ? 'pengingat_otomatis'
-                                    : 'informasi_bulanan'
-                                )
+                              disabled={sending}
+                              onClick={() => void handleSendSingle(t)}
+                              className={
+                                waCheck.ok
+                                  ? 'luxury-btn-emerald inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-bold disabled:opacity-60'
+                                  : 'luxury-btn-outline inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-[#762F3B] dark:text-[#E89AA6]'
                               }
-                              className="luxury-btn-emerald inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-bold"
                             >
-                              <Send className="h-3 w-3" />
-                              <span>Kirim WA</span>
+                              {waCheck.ok ? (
+                                <>
+                                  <Send className="h-3 w-3" />
+                                  <span>Kirim WA</span>
+                                </>
+                              ) : (
+                                <>
+                                  <AlertTriangle className="h-3 w-3" />
+                                  <span>Peringatan WA</span>
+                                </>
+                              )}
                             </button>
                           )}
                           <button
@@ -949,6 +844,7 @@ export function TunggakanPage() {
                   const sisa = Number(t.sisa_nominal);
                   const overdue = isPastDueDate(t);
                   const checked = selectedIds.includes(t.id);
+                  const waCheck = validateTunggakanWhatsAppNumber(t.no_wa_wali);
 
                   return (
                     <tr
@@ -1023,33 +919,25 @@ export function TunggakanPage() {
                         </p>
                       </td>
                       <td className="px-4 py-3.5">
-                        {t.status_pengiriman === 'terkirim' && (
-                          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#123D32] dark:text-[#C6A66B]">
+                        {!waCheck.ok ? (
+                          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#762F3B] dark:text-[#E89AA6]">
+                            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                            <span>{getShortNumberWarningLabel(t.no_wa_wali)}</span>
+                          </span>
+                        ) : t.status_pengiriman === 'terkirim' ? (
+                          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#123D32] dark:text-[#9ED8BE]">
                             <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                             <span>
-                              Terkirim
+                              Berhasil terkirim
                               {t.terakhir_dikirim
                                 ? ` (${formatTanggalIndonesia(t.terakhir_dikirim)})`
                                 : ''}
                             </span>
                           </span>
-                        )}
-                        {t.status_pengiriman === 'antrean' && (
-                          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#9A742E] dark:text-[#E5C98B]">
-                            <Clock className="h-3.5 w-3.5 shrink-0" />
-                            <span>Dalam Antrean</span>
-                          </span>
-                        )}
-                        {t.status_pengiriman === 'belum_dikirim' && (
+                        ) : (
                           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5A5C52] dark:text-[#C9C2B0]">
-                            <Clock className="h-3.5 w-3.5 shrink-0" />
-                            <span>Belum Dikirim</span>
-                          </span>
-                        )}
-                        {t.status_pengiriman === 'gagal_kontak' && (
-                          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#762F3B] dark:text-[#E89AA6]">
-                            <XCircle className="h-3.5 w-3.5 shrink-0" />
-                            <span>Gagal Kontak / Pengiriman</span>
+                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#123D32] dark:text-[#C6A66B]" />
+                            <span>Siap dikirim (12 angka 08)</span>
                           </span>
                         )}
                       </td>
@@ -1058,18 +946,25 @@ export function TunggakanPage() {
                           {t.status_lunas !== 'lunas' && sisa > 0 && (
                             <button
                               type="button"
-                              onClick={() =>
-                                openWhatsAppSendModal(
-                                  [t.id],
-                                  overdue
-                                    ? 'pengingat_otomatis'
-                                    : 'informasi_bulanan'
-                                )
+                              disabled={sending}
+                              onClick={() => void handleSendSingle(t)}
+                              className={
+                                waCheck.ok
+                                  ? 'luxury-btn-emerald inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold disabled:opacity-60'
+                                  : 'luxury-btn-outline inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#762F3B] dark:text-[#E89AA6]'
                               }
-                              className="luxury-btn-emerald inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold"
                             >
-                              <Send className="h-3 w-3" />
-                              <span>Kirim WA</span>
+                              {waCheck.ok ? (
+                                <>
+                                  <Send className="h-3 w-3" />
+                                  <span>Kirim WA</span>
+                                </>
+                              ) : (
+                                <>
+                                  <AlertTriangle className="h-3 w-3" />
+                                  <span>Peringatan WA</span>
+                                </>
+                              )}
                             </button>
                           )}
                           <button
@@ -1100,326 +995,13 @@ export function TunggakanPage() {
         <div className="border-t border-[#E5DCCB] bg-[#F2ECE0]/70 px-4 sm:px-5 py-3 flex items-start sm:items-center gap-2 text-xs text-[#5A5C52] dark:border-[#C6A66B]/20 dark:bg-[#0B261F]/70 dark:text-[#C9C2B0]">
           <AlertTriangle className="mt-0.5 sm:mt-0 h-4 w-4 shrink-0 text-[#C6A66B]" />
           <span>
-            Kontak wali yang tidak valid ditandai{' '}
+            Nomor wali santri wajib{' '}
             <strong className="font-bold text-[#252822] dark:text-[#FFFDF8]">
-              Gagal Kontak
-            </strong>{' '}
-            agar staf dapat memperbaikinya di menu Data Santri.
+              12 angka yang diawali 08
+            </strong>
+            . Apabila kurang dari 12 angka, sistem menampilkan peringatan dan dapat diperbaiki di menu Data Santri.
           </span>
         </div>
-      </section>
-
-      {/* Ringkasan Log Pengiriman Terakhir */}
-      <section className="luxury-card min-w-0 overflow-hidden rounded-2xl">
-        <div className="border-b border-[#E5DCCB] px-4 sm:px-6 py-4 space-y-3 dark:border-[#C6A66B]/20">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#C6A66B]">
-                WhatsApp Business Cloud API
-              </p>
-              <h3 className="mt-0.5 text-base font-bold text-[#123D32] dark:text-[#FFFDF8]">
-                Riwayat Pengiriman, Status Webhook &amp; Pesan Gagal
-              </h3>
-              <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
-                Memantau antrean pengiriman, ID pesan Meta (wamid), pembaruan webhook (sent, delivered, read, failed), serta kirim ulang.
-              </p>
-            </div>
-
-            {waStatus && waStatus.stats.queued > 0 && (
-              <button
-                type="button"
-                disabled={processingQueue || !waStatus.readyToSend}
-                onClick={() => void handleProcessPendingQueue()}
-                className="luxury-btn-emerald inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold disabled:opacity-50 self-start lg:self-auto"
-              >
-                <RefreshCw
-                  className={`h-3.5 w-3.5 ${processingQueue ? 'animate-spin' : ''}`}
-                />
-                <span>
-                  {processingQueue
-                    ? 'Memproses Antrean...'
-                    : `Proses Antrean (${waStatus.stats.queued})`}
-                </span>
-              </button>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(
-              [
-                { id: 'all', label: 'Semua' },
-                { id: 'queued', label: 'Antrean' },
-                { id: 'sent', label: 'Sent' },
-                { id: 'delivered', label: 'Delivered' },
-                { id: 'read', label: 'Dibaca' },
-                { id: 'failed', label: 'Gagal' },
-              ] as const
-            ).map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setLogFilter(item.id)}
-                className={`rounded-lg px-2.5 py-1 text-xs font-bold transition-colors ${
-                  logFilter === item.id
-                    ? 'bg-[#123D32] text-[#FFFDF8] dark:bg-[#194B3C] dark:text-[#C6A66B]'
-                    : 'bg-[#F2ECE0] text-[#5A5C52] hover:text-[#123D32] dark:bg-[#0B261F] dark:text-[#C9C2B0]'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {(() => {
-          const visibleLogs = daftarLogs
-            .filter((log) => {
-              if (logFilter === 'all') return true;
-              const ds: WhatsAppDeliveryStatus =
-                log.delivery_status ??
-                (log.status_kirim === 'gagal'
-                  ? 'failed'
-                  : log.status_kirim === 'antrean'
-                    ? 'queued'
-                    : 'legacy');
-              return ds === logFilter;
-            })
-            .slice(0, 15);
-
-          function renderLogStatusBadge(log: LogPengirimanRow) {
-            const ds: WhatsAppDeliveryStatus =
-              log.delivery_status ??
-              (log.status_kirim === 'gagal'
-                ? 'failed'
-                : log.status_kirim === 'antrean'
-                  ? 'queued'
-                  : 'legacy');
-
-            if (ds === 'read') {
-              return (
-                <span className="inline-flex items-center gap-1 font-bold text-[#123D32] dark:text-[#9ED8BE]">
-                  <CheckCheck className="h-3.5 w-3.5" />
-                  <span>Dibaca (Read)</span>
-                </span>
-              );
-            }
-            if (ds === 'delivered') {
-              return (
-                <span className="inline-flex items-center gap-1 font-bold text-[#123D32] dark:text-[#C6A66B]">
-                  <CheckCheck className="h-3.5 w-3.5" />
-                  <span>Terkirim ke HP (Delivered)</span>
-                </span>
-              );
-            }
-            if (ds === 'sent') {
-              return (
-                <span className="inline-flex items-center gap-1 font-bold text-[#194B3C] dark:text-[#C6A66B]">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  <span>Diterima Meta (Sent)</span>
-                </span>
-              );
-            }
-            if (ds === 'queued') {
-              return (
-                <span className="inline-flex items-center gap-1 font-bold text-[#9A742E] dark:text-[#E5C98B]">
-                  <Clock className="h-3.5 w-3.5" />
-                  <span>Dalam Antrean</span>
-                </span>
-              );
-            }
-            if (ds === 'failed') {
-              return (
-                <span className="inline-flex items-center gap-1 font-bold text-[#762F3B] dark:text-[#E89AA6]">
-                  <XCircle className="h-3.5 w-3.5" />
-                  <span>Gagal</span>
-                </span>
-              );
-            }
-            return (
-              <span className="inline-flex items-center gap-1 font-semibold text-[#5A5C52] dark:text-[#C9C2B0]">
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                <span>Terkirim (Riwayat Lama)</span>
-              </span>
-            );
-          }
-
-          return (
-            <>
-              {/* Mobile Log Cards (< md) */}
-              <div className="md:hidden divide-y divide-[#E5DCCB]/70 dark:divide-[#C6A66B]/15">
-                {visibleLogs.length === 0 ? (
-                  <p className="px-4 py-6 text-center text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
-                    Belum ada riwayat pengiriman informasi WhatsApp pada filter ini.
-                  </p>
-                ) : (
-                  visibleLogs.map((log) => (
-                    <div key={log.id} className="p-4 space-y-1.5 text-xs">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="font-bold text-[#252822] dark:text-[#FFFDF8]">
-                            {log.nama_santri}{' '}
-                            <span className="tabular-nums font-normal text-[#5A5C52] dark:text-[#C9C2B0]">
-                              ({log.nomor_induk}
-                              {log.kelas ? ` · ${log.kelas}` : ''})
-                            </span>
-                          </p>
-                          <p className="text-[#5A5C52] dark:text-[#C9C2B0]">
-                            {log.jenis_tagihan} ·{' '}
-                            {log.tipe_pesan === 'pengingat_otomatis'
-                              ? 'Pengingat Jatuh Tempo'
-                              : 'Informasi Bulanan'}
-                          </p>
-                        </div>
-                        <div className="shrink-0">{renderLogStatusBadge(log)}</div>
-                      </div>
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[#5A5C52] dark:text-[#C9C2B0]">
-                        <span className="tabular-nums">{log.no_wa_tujuan}</span>
-                        <span className="tabular-nums">
-                          {formatTanggalIndonesia(log.dikirim_pada)}
-                        </span>
-                      </div>
-                      {log.meta_message_id && (
-                        <p className="text-[11px] font-mono text-[#5A5C52] truncate dark:text-[#C9C2B0]">
-                          ID Meta: {log.meta_message_id}
-                        </p>
-                      )}
-                      {log.catatan_error && (
-                        <p className="text-[#762F3B] dark:text-[#E89AA6]">
-                          {log.catatan_error}
-                        </p>
-                      )}
-                      {(log.delivery_status === 'failed' ||
-                        log.status_kirim === 'gagal') && (
-                        <div className="pt-1">
-                          <button
-                            type="button"
-                            disabled={retryingLogId === log.id}
-                            onClick={() => void handleRetryLog(log.id)}
-                            className="luxury-btn-outline inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold"
-                          >
-                            <RefreshCw
-                              className={`h-3 w-3 ${retryingLogId === log.id ? 'animate-spin' : ''}`}
-                            />
-                            <span>Kirim Ulang</span>
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  ))
-                )}
-              </div>
-
-              <div className="hidden md:block overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-[#E5DCCB] bg-[#F2ECE0]/80 text-[11px] font-bold uppercase tracking-wider text-[#123D32] dark:border-[#C6A66B]/20 dark:bg-[#0B261F] dark:text-[#C6A66B]">
-                      <th className="px-5 py-3.5">Waktu &amp; ID Pesan</th>
-                      <th className="px-4 py-3.5">Santri &amp; Tagihan</th>
-                      <th className="px-4 py-3.5">Tujuan WA &amp; Template</th>
-                      <th className="px-4 py-3.5">Status Webhook</th>
-                      <th className="px-5 py-3.5 text-right">Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E5DCCB]/70 dark:divide-[#C6A66B]/15">
-                    {visibleLogs.length === 0 ? (
-                      <tr>
-                        <td
-                          colSpan={5}
-                          className="px-5 py-6 text-center text-[#5A5C52] dark:text-[#C9C2B0]"
-                        >
-                          Belum ada riwayat pengiriman WhatsApp pada filter ini.
-                        </td>
-                      </tr>
-                    ) : (
-                      visibleLogs.map((log) => {
-                        const statusTime =
-                          log.read_at ||
-                          log.delivered_at ||
-                          log.sent_at ||
-                          log.failed_at;
-                        const waktuLabel = statusTime
-                          ? formatWaktuIndonesia(statusTime)
-                          : '';
-                        return (
-                          <tr
-                            key={log.id}
-                            className="hover:bg-[#F2ECE0]/45 transition-colors dark:hover:bg-[#16473A]/35"
-                          >
-                            <td className="px-5 py-3.5 text-[#5A5C52] tabular-nums dark:text-[#C9C2B0]">
-                              <p className="font-semibold text-[#252822] dark:text-[#FFFDF8]">
-                                {formatTanggalIndonesia(log.dikirim_pada)}
-                                {waktuLabel ? ` · ${waktuLabel}` : ''}
-                              </p>
-                              {log.meta_message_id && (
-                                <p
-                                  title={log.meta_message_id}
-                                  className="mt-0.5 max-w-[180px] truncate font-mono text-[10px] text-[#5A5C52] dark:text-[#C9C2B0]"
-                                >
-                                  {log.meta_message_id}
-                                </p>
-                              )}
-                            </td>
-                            <td className="px-4 py-3.5">
-                              <p className="font-bold text-[#252822] dark:text-[#FFFDF8]">
-                                {log.nama_santri}{' '}
-                                <span className="tabular-nums font-normal text-[#5A5C52] dark:text-[#C9C2B0]">
-                                  ({log.nomor_induk}
-                                  {log.kelas ? ` · ${log.kelas}` : ''})
-                                </span>
-                              </p>
-                              <p className="text-[#5A5C52] dark:text-[#C9C2B0]">
-                                {log.jenis_tagihan}
-                              </p>
-                            </td>
-                            <td className="px-4 py-3.5">
-                              <p className="tabular-nums font-semibold text-[#252822] dark:text-[#FFFDF8]">
-                                {log.no_wa_tujuan}
-                              </p>
-                              <p className="text-[#5A5C52] dark:text-[#C9C2B0]">
-                                {log.template_name ||
-                                  (log.tipe_pesan === 'pengingat_otomatis'
-                                    ? 'Pengingat Jatuh Tempo'
-                                    : 'Informasi Bulanan')}
-                              </p>
-                            </td>
-                            <td className="px-4 py-3.5">
-                              <div>{renderLogStatusBadge(log)}</div>
-                              {log.catatan_error && (
-                                <p className="mt-0.5 max-w-xs text-[#762F3B] dark:text-[#E89AA6]">
-                                  {log.catatan_error}
-                                </p>
-                              )}
-                            </td>
-                            <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                              {(log.delivery_status === 'failed' ||
-                                log.status_kirim === 'gagal') && (
-                                <button
-                                  type="button"
-                                  disabled={retryingLogId === log.id}
-                                  onClick={() => void handleRetryLog(log.id)}
-                                  className="luxury-btn-outline inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold disabled:opacity-50"
-                                >
-                                  <RefreshCw
-                                    className={`h-3 w-3 text-[#C6A66B] ${
-                                      retryingLogId === log.id
-                                        ? 'animate-spin'
-                                        : ''
-                                    }`}
-                                  />
-                                  <span>Kirim Ulang</span>
-                                </button>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          );
-        })()}
       </section>
 
       <ModalDrawer
@@ -1440,8 +1022,21 @@ export function TunggakanPage() {
             const terbayar = Math.max(0, total - sisa);
             const pct =
               total > 0 ? Math.min(100, Math.round((terbayar / total) * 100)) : 0;
-            const relatedLog = daftarLogs.find(
-              (l) => l.tunggakan_id === selectedTunggakan.id
+            const detailTipePesan = isPastDueDate(selectedTunggakan)
+              ? 'pengingat_otomatis'
+              : 'informasi_bulanan';
+            const detailMessage = buildTunggakanWhatsAppMessage({
+              namaWali: selectedTunggakan.nama_wali,
+              namaSantri: selectedTunggakan.nama_santri,
+              kelas: selectedTunggakan.kelas,
+              jenisTagihan: selectedTunggakan.jenis_tagihan,
+              keterangan: selectedTunggakan.keterangan,
+              sisaNominal: sisa,
+              batasPembayaran: selectedTunggakan.batas_pembayaran,
+              tipePesan: detailTipePesan,
+            });
+            const detailWaCheck = validateTunggakanWhatsAppNumber(
+              selectedTunggakan.no_wa_wali
             );
 
             return (
@@ -1537,20 +1132,31 @@ export function TunggakanPage() {
                   </div>
                 </dl>
 
-                {relatedLog && (
-                  <div className="luxury-surface-soft rounded-xl p-3.5">
+                {!detailWaCheck.ok ? (
+                  <div className="flex items-start gap-2 rounded-xl border border-[#762F3B]/45 bg-[#FFFDF8] p-3 text-[#762F3B] dark:bg-[#2A1418] dark:text-[#E89AA6]">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span className="font-semibold">{detailWaCheck.warning}</span>
+                  </div>
+                ) : selectedTunggakan.status_pengiriman === 'terkirim' ? (
+                  <div className="flex items-center gap-2 rounded-xl border border-[#194B3C]/35 bg-[#EFF8F3] p-3 text-[#123D32] dark:border-[#9ED8BE]/30 dark:bg-[#113329] dark:text-[#9ED8BE]">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                    <span className="font-semibold">
+                      Berhasil terkirim
+                      {selectedTunggakan.terakhir_dikirim
+                        ? ` pada ${formatTanggalIndonesia(selectedTunggakan.terakhir_dikirim)}`
+                        : ''}
+                    </span>
+                  </div>
+                ) : null}
+
+                {sisa > 0 && (
+                  <div className="luxury-surface-soft rounded-xl p-3.5 space-y-2">
                     <p className="font-bold text-[#123D32] dark:text-[#FFFDF8]">
-                      Catatan Pengiriman WA Terakhir (
-                      {formatTanggalIndonesia(relatedLog.dikirim_pada)})
+                      Pratinjau Pesan Informasi Tagihan
                     </p>
-                    <p className="mt-1 text-[#5A5C52] leading-relaxed dark:text-[#C9C2B0]">
-                      {relatedLog.isi_pesan}
-                    </p>
-                    {relatedLog.catatan_error && (
-                      <p className="mt-1 text-[#762F3B] font-bold dark:text-[#E89AA6]">
-                        Catatan: {relatedLog.catatan_error}
-                      </p>
-                    )}
+                    <pre className="whitespace-pre-wrap font-sans rounded-lg border border-[#E5DCCB] bg-[#FFFDF8] p-3 text-[#252822] leading-relaxed dark:border-[#C6A66B]/20 dark:bg-[#0B261F] dark:text-[#E5DCCB]">
+                      {detailMessage}
+                    </pre>
                   </div>
                 )}
 
@@ -1577,6 +1183,20 @@ export function TunggakanPage() {
                   {sisa > 0 && (
                     <button
                       type="button"
+                      disabled={sending}
+                      onClick={() => {
+                        const t = selectedTunggakan;
+                        void handleSendSingle(t);
+                      }}
+                      className="luxury-btn-outline inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold text-[#123D32] dark:text-[#C6A66B] disabled:opacity-60"
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      <span>Kirim Pengingat</span>
+                    </button>
+                  )}
+                  {sisa > 0 && (
+                    <button
+                      type="button"
                       onClick={() => {
                         const t = selectedTunggakan;
                         setSelectedTunggakan(null);
@@ -1595,188 +1215,6 @@ export function TunggakanPage() {
               </div>
             );
           })()}
-      </ModalDrawer>
-
-      <ModalDrawer
-        open={sendModalOpen}
-        onClose={() => {
-          if (!sending) setSendModalOpen(false);
-        }}
-        title="Kirim Pengingat WhatsApp Cloud API Resmi"
-        subtitle="Pengiriman langsung dari server menggunakan Template Utility resmi Meta tanpa WhatsApp Web atau tautan wa.me."
-        variant="modal"
-      >
-        {(() => {
-          const targetBills = daftarTunggakan.filter((b) =>
-            sendTargetIds.includes(b.id)
-          );
-          const validRecipients = targetBills.filter((b) =>
-            isValidWhatsAppContact(b.no_wa_wali ?? '')
-          );
-          const invalidRecipients = targetBills.filter(
-            (b) => !isValidWhatsAppContact(b.no_wa_wali ?? '')
-          );
-          const sample = validRecipients[0] ?? targetBills[0];
-          const templateName =
-            waStatus?.settings.template_name || 'pengingat_tagihan_santri';
-          const templateLang = waStatus?.settings.template_language || 'id';
-
-          return (
-            <div className="space-y-4 text-xs">
-              {waStatus && !waStatus.readyToSend && (
-                <div className="rounded-xl border border-[#C6A66B]/60 bg-[#FFFDF8] p-3.5 space-y-2 dark:bg-[#192822]">
-                  <p className="flex items-center gap-1.5 font-bold text-[#8C6D32] dark:text-[#E5C98B]">
-                    <AlertTriangle className="h-4 w-4 shrink-0" />
-                    <span>Kredensial Meta Cloud API Belum Terkonfigurasi</span>
-                  </p>
-                  <p className="text-[#5A5C52] leading-relaxed dark:text-[#C9C2B0]">
-                    Pesan tetap dapat dimasukkan ke antrean database agar tercatat rapi, tetapi belum akan dikirim ke WhatsApp sebelum secret{' '}
-                    <code className="font-mono font-semibold">
-                      WHATSAPP_ACCESS_TOKEN
-                    </code>{' '}
-                    dan{' '}
-                    <code className="font-mono font-semibold">
-                      WHATSAPP_PHONE_NUMBER_ID
-                    </code>{' '}
-                    dipasang.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSendModalOpen(false);
-                      navigateWithIntent('pengaturan-whatsapp');
-                    }}
-                    className="luxury-btn-outline inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-bold"
-                  >
-                    <Settings2 className="h-3.5 w-3.5 text-[#C6A66B]" />
-                    <span>Buka Pengaturan WhatsApp</span>
-                  </button>
-                </div>
-              )}
-
-              <div className="luxury-surface-soft rounded-xl p-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div>
-                  <p className="text-[#5A5C52] dark:text-[#C9C2B0]">
-                    Total Tagihan Dipilih
-                  </p>
-                  <p className="mt-0.5 text-sm font-bold text-[#123D32] tabular-nums dark:text-[#FFFDF8]">
-                    {targetBills.length} tagihan
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[#5A5C52] dark:text-[#C9C2B0]">
-                    Nomor WhatsApp Valid
-                  </p>
-                  <p className="mt-0.5 text-sm font-bold text-[#123D32] tabular-nums dark:text-[#9ED8BE]">
-                    {validRecipients.length} wali santri
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[#5A5C52] dark:text-[#C9C2B0]">
-                    Nomor Tidak Valid
-                  </p>
-                  <p className="mt-0.5 text-sm font-bold text-[#762F3B] tabular-nums dark:text-[#E89AA6]">
-                    {invalidRecipients.length} kontak
-                  </p>
-                </div>
-              </div>
-
-              {sample && (
-                <div className="luxury-card rounded-xl p-4 space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 font-bold text-[#123D32] dark:text-[#C6A66B]">
-                      <MessageSquareText className="h-3.5 w-3.5" />
-                      <span>Pratinjau Template Utility Meta</span>
-                    </span>
-                    <span className="rounded-md bg-[#F2ECE0] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#123D32] dark:bg-[#0B261F] dark:text-[#C6A66B]">
-                      {templateName} ({templateLang})
-                    </span>
-                  </div>
-                  <p className="rounded-lg border border-[#E5DCCB] bg-[#FFFDF8] p-3 leading-relaxed text-[#252822] dark:border-[#C6A66B]/20 dark:bg-[#0B261F] dark:text-[#E5DCCB]">
-                    [{sendTipePesan === 'pengingat_otomatis'
-                      ? 'Pengingat Jatuh Tempo Pembayaran Pondok'
-                      : 'Informasi Tagihan Administrasi Santri'}] Assalamu&apos;alaikum{' '}
-                    <strong>{sample.nama_wali || 'Bapak/Ibu Wali Santri'}</strong>.
-                    Disampaikan informasi tagihan ananda{' '}
-                    <strong>
-                      {sample.nama_santri} ({sample.kelas})
-                    </strong>{' '}
-                    untuk <strong>{sample.jenis_tagihan}</strong> dengan sisa
-                    tunggakan sebesar{' '}
-                    <strong className="tabular-nums">
-                      {formatRupiah(Number(sample.sisa_nominal))}
-                    </strong>{' '}
-                    dan batas pembayaran{' '}
-                    <strong className="tabular-nums">
-                      {formatTanggalIndonesia(sample.batas_pembayaran)}
-                    </strong>
-                    . Mohon konfirmasi pembayaran melalui portal RANIA Pondok
-                    Pesantren Ulumul Qur&apos;an.
-                  </p>
-                </div>
-              )}
-
-              <label className="flex items-start gap-2.5 rounded-xl border border-[#E5DCCB] bg-[#F2ECE0]/60 p-3.5 cursor-pointer dark:border-[#C6A66B]/25 dark:bg-[#0B261F]">
-                <input
-                  type="checkbox"
-                  checked={optInConfirmed}
-                  onChange={(e) => setOptInConfirmed(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-[#C6A66B] accent-[#123D32]"
-                />
-                <span className="leading-relaxed text-[#252822] dark:text-[#E5DCCB]">
-                  <strong className="inline-flex items-center gap-1 font-bold text-[#123D32] dark:text-[#C6A66B]">
-                    <ShieldCheck className="h-3.5 w-3.5" />
-                    Konfirmasi Kepatuhan Penerima (Opt-In):
-                  </strong>{' '}
-                  {waStatus?.settings.catatan_kepatuhan ||
-                    'Pengiriman hanya ditujukan kepada Wali Santri yang telah menyetujui penerimaan informasi administrasi resmi pesantren melalui WhatsApp.'}
-                </span>
-              </label>
-
-              {queueProgressNote && (
-                <div className="rounded-xl border border-[#123D32]/25 bg-[#F2ECE0] px-3.5 py-2.5 font-semibold text-[#123D32] dark:bg-[#0B261F] dark:text-[#C6A66B]">
-                  {queueProgressNote}
-                </div>
-              )}
-
-              {actionError && (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2 rounded-xl border border-[#762F3B]/45 bg-[#FFFDF8] px-3.5 py-2.5 text-[#762F3B] dark:bg-[#2A1418] dark:text-[#E89AA6]"
-                >
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>{actionError}</span>
-                </div>
-              )}
-
-              <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  disabled={sending}
-                  onClick={() => setSendModalOpen(false)}
-                  className="luxury-btn-outline rounded-xl px-4 py-2 font-semibold disabled:opacity-50"
-                >
-                  Batal
-                </button>
-                <button
-                  type="button"
-                  disabled={sending || !optInConfirmed}
-                  onClick={() => void handleConfirmQueueAndSend()}
-                  className="luxury-btn-emerald inline-flex items-center gap-2 rounded-xl px-4 py-2 font-bold disabled:opacity-50"
-                >
-                  <Send className="h-3.5 w-3.5" />
-                  <span>
-                    {sending
-                      ? 'Memproses Antrean...'
-                      : waStatus?.readyToSend
-                        ? `Antrekan & Kirim (${targetBills.length})`
-                        : `Masukkan Antrean (${targetBills.length})`}
-                  </span>
-                </button>
-              </div>
-            </div>
-          );
-        })()}
       </ModalDrawer>
     </div>
   );

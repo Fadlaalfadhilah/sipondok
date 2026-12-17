@@ -38,7 +38,6 @@ import {
 import { Input } from '../../components/ui/input';
 import { KpiGridSkeleton } from '../../components/ui/LoadingSkeleton';
 import {
-  MonthlyPaymentsChart,
   SantriStatsChart,
   SavingsGrowthChart,
 } from '../../components/ui/LuxuryCharts';
@@ -64,7 +63,6 @@ import type {
 } from '../../types/sipondok';
 import {
   buildAdminActivityTimeline,
-  buildMonthlyPaymentArrearsSeries,
   buildMonthlySavingsSeries,
   buildSantriDistribution,
   formatTanggalIndonesia,
@@ -106,7 +104,6 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
   const [refreshing, setRefreshing] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  const [periodRange, setPeriodRange] = useState<'3m' | '6m'>('6m');
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>('semua');
   const [activitySearch, setActivitySearch] = useState('');
 
@@ -146,11 +143,6 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
   useEffect(() => {
     void loadDashboard();
   }, []);
-
-  const monthlyPaymentsData = useMemo(
-    () => buildMonthlyPaymentArrearsSeries(pembayaranList, tunggakanList, 6),
-    [pembayaranList, tunggakanList]
-  );
 
   const savingsGrowthData = useMemo(
     () =>
@@ -389,16 +381,6 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
             <span>{refreshing ? 'Menyegarkan...' : 'Muat Ulang'}</span>
           </Button>
 
-          <Tabs
-            value={periodRange}
-            onValueChange={(v) => setPeriodRange(v as '3m' | '6m')}
-          >
-            <TabsList>
-              <TabsTrigger value="3m">3 Bulan</TabsTrigger>
-              <TabsTrigger value="6m">6 Bulan</TabsTrigger>
-            </TabsList>
-          </Tabs>
-
           <Button size="sm" onClick={() => onNavigate('pembayaran')}>
             <Plus className="h-3.5 w-3.5" />
             <span>Catat Pembayaran</span>
@@ -416,36 +398,25 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
         ariaLabel="Navigasi menu utama admin"
       />
 
-      {/* 2. ROW 1: LYRA HAIRLINE BENTO LEDGER (GRAFIK RECHARTS + MATRIKS 2x2) */}
+      {/* 2. ROW 1: MATRIKS IKHTISAR LEMBAGA */}
       <section
-        aria-label="Grafik realisasi dan matriks aset pondok"
+        aria-label="Matriks ringkasan aset pondok"
         className="bento-ledger"
       >
-        {/* Left 7 Cols: Recharts MonthlyPaymentsChart */}
-        <div className="bento-cell col-span-12 xl:col-span-7">
-          <MonthlyPaymentsChart
-            data={monthlyPaymentsData}
-            range={periodRange}
-            onRangeChange={setPeriodRange}
-            embedded
-          />
-        </div>
-
-        {/* Right 5 Cols: 2x2 Hairline Matriks Pondok (TotalAssets Pattern) */}
-        <div className="bento-cell col-span-12 flex flex-col xl:col-span-5">
+        <div className="bento-cell col-span-12 flex flex-col">
           <CardHeader className="border-b border-border">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#C6A66B]">
                 Ikhtisar Lembaga
               </p>
-              <CardTitle className="mt-0.5">Matriks Pondok 2×2</CardTitle>
+              <CardTitle className="mt-0.5">Matriks Pondok</CardTitle>
               <CardDescription className="mt-0.5">
-                Klik kuadran untuk membuka modul administrasi terkait
+                Klik kartu ringkasan untuk membuka modul administrasi terkait
               </CardDescription>
             </div>
           </CardHeader>
 
-          <div className="grid flex-1 grid-cols-1 gap-px bg-border sm:grid-cols-2">
+          <div className="grid flex-1 grid-cols-1 gap-px bg-border sm:grid-cols-2 lg:grid-cols-4">
             {/* Kuadran 1: Santri */}
             <button
               type="button"
