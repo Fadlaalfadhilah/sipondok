@@ -20,7 +20,10 @@ function TableHeader({ className, ...props }: React.ComponentProps<'thead'>) {
   return (
     <thead
       data-slot="table-header"
-      className={cn('[&_tr]:border-b bg-secondary/75', className)}
+      className={cn(
+        '[&_tr]:border-b bg-[#F2ECE0]/80 dark:bg-[#0B261F]',
+        className
+      )}
       {...props}
     />
   );
@@ -41,7 +44,7 @@ function TableFooter({ className, ...props }: React.ComponentProps<'tfoot'>) {
     <tfoot
       data-slot="table-footer"
       className={cn(
-        'border-t border-border bg-secondary/50 font-semibold [&>tr]:last:border-b-0',
+        'border-t border-border bg-[#F2ECE0]/70 font-semibold dark:bg-[#0B261F] [&>tr]:last:border-b-0',
         className
       )}
       {...props}
@@ -54,7 +57,7 @@ function TableRow({ className, ...props }: React.ComponentProps<'tr'>) {
     <tr
       data-slot="table-row"
       className={cn(
-        'border-b border-border transition-colors hover:bg-secondary/55 data-[state=selected]:bg-secondary',
+        'border-b border-border/70 transition-colors hover:bg-[#F2ECE0]/45 data-[state=selected]:bg-[#194B3C]/10 dark:hover:bg-[#16473A]/35',
         className
       )}
       {...props}
@@ -67,7 +70,7 @@ function TableHead({ className, ...props }: React.ComponentProps<'th'>) {
     <th
       data-slot="table-head"
       className={cn(
-        'h-10 px-4 text-left align-middle text-[11px] font-bold uppercase tracking-[0.08em] whitespace-nowrap text-muted-foreground',
+        'h-10 px-4 text-left align-middle text-[11px] font-bold uppercase tracking-[0.08em] whitespace-nowrap text-[#123D32] dark:text-[#C6A66B]',
         className
       )}
       {...props}

@@ -82,9 +82,9 @@ function AnimatedChartTooltipContent({
   if (!items.length) return null;
 
   return (
-    <div className="min-w-40 rounded-lg border border-[#C6A66B]/45 bg-popover px-3 py-2 text-xs text-popover-foreground shadow-xl">
+    <div className="min-w-40 rounded-xl border border-[#E5DCCB] bg-[#FFFDF8] px-3 py-2 text-xs text-popover-foreground shadow-lg dark:border-[#C6A66B]/25 dark:bg-[#123D32]">
       {!hideLabel && label && (
-        <div className="mb-1.5 border-b border-border pb-1 font-bold text-[#123D32] dark:text-[#C6A66B]">
+        <div className="mb-1.5 border-b border-border pb-1 font-bold text-primary">
           {label}
         </div>
       )}

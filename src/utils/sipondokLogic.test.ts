@@ -16,6 +16,7 @@ import {
   computeNotificationReadSummary,
   extractSortedKelasOptions,
   filterSantriByKelasAndQuery,
+  formatRibuanInput,
   formatWaktuIndonesia,
   getStatusVerifikasiLabel,
   groupSantriByKelas,
@@ -27,6 +28,7 @@ import {
   isValidWhatsAppContact,
   mapAdminNotifsToUnified,
   mapWaliNotifsToUnified,
+  parseRibuanInput,
   removeLastPinDigit,
   searchSantri,
   validatePaymentNominalAgainstRemaining,
@@ -1579,6 +1581,18 @@ test('tidak ada ketergantungan Meta Cloud API, Graph API, atau token WhatsApp AP
   }
 });
 
+test('formatRibuanInput dan parseRibuanInput memformat nominal bertitik ribuan (mis. 100.000) dan mengurainya akurat', () => {
+  assert.equal(formatRibuanInput('100000'), '100.000');
+  assert.equal(formatRibuanInput('100.000'), '100.000');
+  assert.equal(formatRibuanInput(1150000), '1.150.000');
+  assert.equal(formatRibuanInput('0050000'), '50.000');
+  assert.equal(formatRibuanInput('abc100000xyz'), '100.000');
+  assert.equal(formatRibuanInput(''), '');
+  assert.equal(formatRibuanInput(null), '');
+  assert.equal(formatRibuanInput(0), '0');
 
-
-
+  assert.equal(parseRibuanInput('100.000'), 100000);
+  assert.equal(parseRibuanInput('1.150.000'), 1150000);
+  assert.equal(parseRibuanInput(''), 0);
+  assert.equal(parseRibuanInput(undefined), 0);
+});

@@ -130,7 +130,7 @@ export function Tooltip({
           style={{
             transform: `translateX(calc(-50% + ${shiftX}px))`,
           }}
-          className={`pointer-events-none absolute left-1/2 z-40 w-max max-w-[min(220px,calc(100vw-24px))] rounded-xl border border-[#C6A66B]/45 bg-[#123D32] px-3.5 py-2 text-center shadow-[0_10px_28px_-6px_rgba(11,38,31,0.45)] dark:border-[#C6A66B]/55 dark:bg-[#0B261F] ${
+          className={`pointer-events-none absolute left-1/2 z-40 w-max max-w-[min(220px,calc(100vw-24px))] rounded-xl border border-[#C6A66B]/40 bg-[#123D32] px-3.5 py-2 text-center shadow-lg ${
             placement === 'top' ? 'bottom-full mb-2.5' : 'top-full mt-2.5'
           } ${
             shouldReduceMotion ? '' : 'animate-[fadeIn_120ms_ease-out]'
@@ -149,7 +149,7 @@ export function Tooltip({
             style={{
               transform: `translateX(calc(-50% - ${shiftX}px)) rotate(45deg)`,
             }}
-            className={`absolute left-1/2 h-2 w-2 border-[#C6A66B]/45 bg-[#123D32] dark:border-[#C6A66B]/55 dark:bg-[#0B261F] ${
+            className={`absolute left-1/2 h-2 w-2 border-[#C6A66B]/40 bg-[#123D32] ${
               placement === 'top'
                 ? '-bottom-1 border-b border-r'
                 : '-top-1 border-l border-t'

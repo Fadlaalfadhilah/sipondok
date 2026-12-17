@@ -312,7 +312,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
     return (
       <div
         role="alert"
-        className="mx-auto flex max-w-5xl items-start justify-between gap-4 border border-[#762F3B]/45 bg-card p-5 text-sm text-[#762F3B] dark:text-[#E89AA6]"
+        className="luxury-card mx-auto flex max-w-5xl items-start justify-between gap-4 rounded-2xl border-[#762F3B]/40 bg-[#762F3B]/8 p-5 text-sm text-[#762F3B] dark:text-[#E89AA6]"
       >
         <div className="flex items-start gap-3">
           <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
@@ -346,13 +346,13 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
 
   return (
     <div className="mx-auto max-w-7xl min-w-0 space-y-6">
-      {/* 1. EXECUTIVE ACTION HEADER BAR (OverviewTab Pattern) */}
+      {/* 1. EXECUTIVE ACTION HEADER BAR */}
       <section
         aria-label="Ringkasan pimpinan tata usaha"
-        className="flex flex-col justify-between gap-4 border-b border-border pb-4 md:flex-row md:items-end"
+        className="luxury-card flex flex-col justify-between gap-4 rounded-2xl px-5 py-4 sm:px-6 md:flex-row md:items-center"
       >
         <div className="min-w-0 space-y-1">
-          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#C6A66B]">
+          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#8C6D32] dark:text-[#C6A66B]">
             Pondok Pesantren Ulumul Qur&apos;an Putra · Panel Tata Usaha
           </p>
           <h2 className="text-2xl font-bold tracking-tight text-foreground sm:text-[26px]">
@@ -398,15 +398,15 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
         ariaLabel="Navigasi menu utama admin"
       />
 
-      {/* 2. ROW 1: MATRIKS IKHTISAR LEMBAGA */}
+      {/* 2. ROW 1: MATRIKS IKHTISAR LEMBAGA (Floating Glass Stat Cards) */}
       <section
         aria-label="Matriks ringkasan aset pondok"
         className="bento-ledger"
       >
         <div className="bento-cell col-span-12 flex flex-col">
-          <CardHeader className="border-b border-border">
+          <CardHeader className="border-b border-border/70">
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#C6A66B]">
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#8C6D32] dark:text-[#C6A66B]">
                 Ikhtisar Lembaga
               </p>
               <CardTitle className="mt-0.5">Matriks Pondok</CardTitle>
@@ -416,24 +416,26 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
             </div>
           </CardHeader>
 
-          <div className="grid flex-1 grid-cols-1 gap-px bg-border sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid flex-1 grid-cols-1 gap-3.5 p-5 sm:grid-cols-2 lg:grid-cols-4">
             {/* Kuadran 1: Santri */}
             <button
               type="button"
               onClick={() => onNavigate('santri')}
-              className="group flex flex-col justify-between bg-[#123D32] p-5 text-left text-[#FFFDF8] transition-colors hover:bg-[#194B3C] cursor-pointer"
+              className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-[#C6A66B]/30 bg-gradient-to-br from-[#123D32] via-[#194B3C] to-[#0B261F] p-5 text-left text-white shadow-md transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg cursor-pointer"
             >
               <div className="flex items-start justify-between gap-2">
                 <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#C6A66B]">
                   Jumlah Santri
                 </span>
-                <Users className="h-4 w-4 text-[#C6A66B]" />
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#C6A66B]/35 bg-[#0B261F]/50 text-[#C6A66B]">
+                  <Users className="h-4 w-4" />
+                </span>
               </div>
               <div className="mt-4">
                 <p className="text-3xl font-bold tracking-tight tabular-nums">
                   <CountUpNumber value={stats?.total_santri ?? 0} />
                 </p>
-                <div className="mt-2 flex items-center justify-between text-[11px] text-[#E5DCCB]">
+                <div className="mt-2 flex items-center justify-between text-[11px] text-white/85">
                   <span className="tabular-nums">
                     {stats?.total_aktif ?? 0} aktif ({activePercent}%)
                   </span>
@@ -446,13 +448,15 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
             <button
               type="button"
               onClick={() => onNavigate('pembayaran')}
-              className="group flex flex-col justify-between bg-card p-5 text-left transition-colors hover:bg-secondary cursor-pointer"
+              className="luxury-card-interactive group flex flex-col justify-between rounded-2xl p-5 text-left cursor-pointer"
             >
               <div className="flex items-start justify-between gap-2">
                 <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-primary">
                   Total Pembayaran
                 </span>
-                <ReceiptText className="h-4 w-4 text-primary" />
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#194B3C]/20 bg-[#194B3C]/10 text-[#123D32] dark:border-[#C6A66B]/25 dark:bg-[#194B3C]/50 dark:text-[#C6A66B]">
+                  <ReceiptText className="h-4 w-4" />
+                </span>
               </div>
               <div className="mt-4">
                 <p className="truncate text-xl font-bold tracking-tight text-foreground tabular-nums">
@@ -465,7 +469,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                   <span className="tabular-nums">
                     {stats?.total_transaksi_pembayaran ?? 0} transaksi sah
                   </span>
-                  <ArrowUpRight className="h-3.5 w-3.5 text-[#C6A66B] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                  <ArrowUpRight className="h-3.5 w-3.5 text-[#123D32] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 dark:text-[#C6A66B]" />
                 </div>
               </div>
             </button>
@@ -474,16 +478,18 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
             <button
               type="button"
               onClick={() => onNavigate('tunggakan')}
-              className="group flex flex-col justify-between bg-card p-5 text-left transition-colors hover:bg-secondary cursor-pointer"
+              className="luxury-card-interactive group flex flex-col justify-between rounded-2xl p-5 text-left cursor-pointer"
             >
               <div className="flex items-start justify-between gap-2">
                 <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#762F3B] dark:text-[#E89AA6]">
                   Total Tunggakan
                 </span>
-                <BellRing className="h-4 w-4 text-[#762F3B] dark:text-[#E89AA6]" />
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#762F3B]/25 bg-[#762F3B]/10 text-[#762F3B] dark:border-[#E89AA6]/25 dark:bg-[#762F3B]/30 dark:text-[#E89AA6]">
+                  <BellRing className="h-4 w-4" />
+                </span>
               </div>
               <div className="mt-4">
-                <p className="truncate text-xl font-bold tracking-tight text-[#762F3B] tabular-nums dark:text-[#F4D0D6]">
+                <p className="truncate text-xl font-bold tracking-tight text-[#762F3B] tabular-nums dark:text-[#E89AA6]">
                   <CountUpNumber
                     value={stats?.total_sisa_tunggakan ?? 0}
                     format="rupiah"
@@ -503,16 +509,18 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
             <button
               type="button"
               onClick={() => onNavigate('tabungan')}
-              className="group flex flex-col justify-between bg-background p-5 text-left transition-colors hover:bg-secondary cursor-pointer"
+              className="luxury-card-interactive group flex flex-col justify-between rounded-2xl p-5 text-left cursor-pointer"
             >
               <div className="flex items-start justify-between gap-2">
                 <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#8C6D32] dark:text-[#C6A66B]">
                   Total Tabungan
                 </span>
-                <Wallet className="h-4 w-4 text-[#C6A66B]" />
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#C6A66B]/30 bg-[#C6A66B]/15 text-[#8C6D32] dark:text-[#C6A66B]">
+                  <Wallet className="h-4 w-4" />
+                </span>
               </div>
               <div className="mt-4">
-                <p className="truncate text-xl font-bold tracking-tight text-primary tabular-nums">
+                <p className="truncate text-xl font-bold tracking-tight text-foreground tabular-nums">
                   <CountUpNumber
                     value={stats?.total_saldo_tabungan ?? 0}
                     format="rupiah"
@@ -522,7 +530,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                   <span className="tabular-nums">
                     {tabunganTxList.length} mutasi uang saku
                   </span>
-                  <ArrowUpRight className="h-3.5 w-3.5 text-[#C6A66B] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                  <ArrowUpRight className="h-3.5 w-3.5 text-[#8C6D32] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 dark:text-[#C6A66B]" />
                 </div>
               </div>
             </button>
@@ -530,7 +538,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
         </div>
       </section>
 
-      {/* 3. ROW 2: 3 ACTION FOCUS CELLS (TotalOrders / TotalProfit / AdCost Pattern) */}
+      {/* 3. ROW 2: 3 ACTION FOCUS CELLS */}
       <section
         aria-label="Fokus operasional keuangan harian"
         className="bento-ledger"
@@ -539,10 +547,12 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
         <div className="bento-cell col-span-12 flex flex-col justify-between p-5 md:col-span-4">
           <div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#C6A66B]">
+              <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#123D32] dark:text-[#C6A66B]">
                 Penerimaan Kas &amp; Bank
               </span>
-              <ReceiptText className="h-4 w-4 text-primary" />
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#194B3C]/20 bg-[#194B3C]/10 text-[#123D32] dark:text-[#C6A66B]">
+                <ReceiptText className="h-3.5 w-3.5" />
+              </span>
             </div>
             <h3 className="mt-1.5 text-base font-bold text-foreground">
               Pembayaran &amp; Verifikasi
@@ -552,7 +562,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
             </p>
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3.5">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3.5">
             <div className="flex flex-wrap items-center gap-1.5 text-xs tabular-nums">
               <span className="font-bold text-foreground">
                 {paymentChannels.tunai} Tunai
@@ -584,7 +594,9 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
               <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#762F3B] dark:text-[#E89AA6]">
                 Penagihan &amp; WhatsApp
               </span>
-              <BellRing className="h-4 w-4 text-[#762F3B] dark:text-[#E89AA6]" />
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#762F3B]/20 bg-[#762F3B]/10 text-[#762F3B] dark:text-[#E89AA6]">
+                <BellRing className="h-3.5 w-3.5" />
+              </span>
             </div>
             <h3 className="mt-1.5 text-base font-bold text-foreground">
               Pengingat Jatuh Tempo
@@ -594,7 +606,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
             </p>
           </div>
 
-          <div className="mt-4 flex items-center justify-between border-t border-border pt-3.5">
+          <div className="mt-4 flex items-center justify-between border-t border-border/70 pt-3.5">
             <div className="flex items-center gap-2 text-xs tabular-nums">
               <Badge
                 variant={
@@ -623,10 +635,12 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
         <div className="bento-cell col-span-12 flex flex-col justify-between p-5 md:col-span-4">
           <div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#C6A66B]">
+              <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#8C6D32] dark:text-[#C6A66B]">
                 Pelaporan &amp; Audit
               </span>
-              <BarChart3 className="h-4 w-4 text-primary" />
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#C6A66B]/25 bg-[#C6A66B]/12 text-[#8C6D32] dark:text-[#C6A66B]">
+                <BarChart3 className="h-3.5 w-3.5" />
+              </span>
             </div>
             <h3 className="mt-1.5 text-base font-bold text-foreground">
               Rekap &amp; Ekspor Laporan
@@ -636,7 +650,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
             </p>
           </div>
 
-          <div className="mt-4 flex items-center justify-between border-t border-border pt-3.5">
+          <div className="mt-4 flex items-center justify-between border-t border-border/70 pt-3.5">
             <span className="text-xs font-bold text-foreground tabular-nums">
               {(stats?.total_transaksi_pembayaran ?? 0) + tabunganTxList.length}{' '}
               total entri tercatat
@@ -665,11 +679,11 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
           />
         </div>
 
-        {/* Interactive Filterable Recent Financial Ledger Table (ProjectsOrders / RecentOrders Pattern) */}
+        {/* Interactive Filterable Recent Financial Ledger Table */}
         <div className="bento-cell col-span-12 flex flex-col xl:col-span-7">
-          <CardHeader className="flex-wrap border-b border-border">
+          <CardHeader className="flex-wrap border-b border-border/70">
             <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#C6A66B]">
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#8C6D32] dark:text-[#C6A66B]">
                 Linimasa Terpadu
               </p>
               <CardTitle className="mt-0.5">
@@ -691,7 +705,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
           </CardHeader>
 
           {/* Toolbar: Filter Tabs + Search Input */}
-          <div className="flex flex-col justify-between gap-3 border-b border-border bg-background/60 px-5 py-3 sm:flex-row sm:items-center">
+          <div className="flex flex-col justify-between gap-3 border-b border-border/70 bg-[#F2ECE0]/70 px-5 py-3 dark:bg-[#0B261F]/60 sm:flex-row sm:items-center">
             <Tabs
               value={activityFilter}
               onValueChange={(v) => setActivityFilter(v as ActivityFilter)}
@@ -816,9 +830,9 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
         </div>
 
         <div className="bento-cell col-span-12 flex flex-col xl:col-span-7">
-          <CardHeader className="flex-wrap border-b border-border">
+          <CardHeader className="flex-wrap border-b border-border/70">
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#C6A66B]">
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#8C6D32] dark:text-[#C6A66B]">
                 Identitas &amp; Informasi Resmi
               </p>
               <CardTitle className="mt-0.5">
@@ -841,20 +855,20 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
 
           <CardContent className="grid flex-1 grid-cols-1 gap-5 md:grid-cols-12 md:items-stretch">
             {/* Unobstructed Stage Photo Showcase */}
-            <div className="border border-[#C6A66B]/40 bg-background md:col-span-6">
+            <div className="overflow-hidden rounded-2xl border border-[#E5DCCB] bg-[#F2ECE0] p-1 shadow-xs dark:border-[#C6A66B]/20 dark:bg-[#0B261F] md:col-span-6">
               <PondokPhoto
                 src={PONDOK_MEDIA.adminHero.src}
                 alt={PONDOK_MEDIA.adminHero.alt}
-                className="h-full min-h-[200px] w-full"
-                imgClassName="h-full w-full object-cover object-[center_42%]"
+                className="h-full min-h-[200px] w-full rounded-xl"
+                imgClassName="h-full w-full rounded-xl object-cover object-[center_42%]"
               />
             </div>
 
             {/* Latest Announcement + Institutional Directory Links */}
             <div className="flex flex-col justify-between gap-4 md:col-span-6">
-              <div className="border border-border bg-background p-4">
+              <div className="institutional-inset rounded-2xl p-4">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[#C6A66B]">
+                  <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[#8C6D32] dark:text-[#C6A66B]">
                     <Megaphone className="h-3.5 w-3.5" />
                     Pengumuman Terkini
                   </span>
@@ -915,7 +929,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                   onClick={() => onNavigate('pengaturan-supabase')}
                   className="justify-start"
                 >
-                  <FileText className="h-3.5 w-3.5 text-[#C6A66B]" />
+                  <FileText className="h-3.5 w-3.5 text-[#8C6D32] dark:text-[#C6A66B]" />
                   <span>Status DB</span>
                 </Button>
                 <Button
@@ -924,7 +938,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                   onClick={() => onNavigate('rencana-apsi')}
                   className="justify-start"
                 >
-                  <FileText className="h-3.5 w-3.5 text-[#C6A66B]" />
+                  <FileText className="h-3.5 w-3.5 text-[#8C6D32] dark:text-[#C6A66B]" />
                   <span>Rencana APSI</span>
                 </Button>
               </div>

@@ -1401,50 +1401,49 @@ export function LoginPage() {
     }
   }
 
-  /* Primary Architectural Monograph Split Canvas */
   return (
-    <div className="min-h-screen flex flex-col bg-card text-foreground">
-      <div
-        aria-hidden="true"
-        className="h-[2px] w-full shrink-0 pondok-accent-line"
-      />
+    <div className="flex min-h-screen flex-col bg-[#F8F5ED] text-foreground dark:bg-[#0B261F] lg:flex-row">
+      {/* LEFT PANEL — Identitas Pondok Pesantren (Deep Emerald Editorial + Foto Pondok) */}
+      <aside
+        aria-label="Identitas Pondok Pesantren Ulumul Qur'an Putra"
+        className="relative flex flex-col justify-between gap-6 overflow-hidden border-b border-[#C6A66B]/25 bg-[#0B261F] px-6 py-7 text-[#FFFDF8] lg:w-[46%] lg:border-b-0 lg:border-r lg:px-10 lg:py-9"
+      >
+        <div
+          aria-hidden="true"
+          className="pondok-accent-line absolute inset-x-0 top-0 h-[3px]"
+        />
 
-      <div className="grid flex-1 grid-cols-1 lg:grid-cols-12">
-        {/* LEFT MONOGRAPH CANVAS — Deep Emerald Heritage & Official Photo */}
-        <section
-          aria-label="Identitas Pondok Pesantren Ulumul Qur'an Putra"
-          className="flex flex-col justify-between gap-8 border-b border-[#C6A66B]/30 bg-[#123D32] px-6 py-8 text-[#F8F5ED] sm:px-10 sm:py-10 lg:col-span-6 lg:border-b-0 lg:border-r lg:px-12 lg:py-11"
-        >
-          {/* Masthead */}
-          <div className="flex items-center justify-between gap-4 border-b border-[#C6A66B]/25 pb-5">
-            <div className="flex min-w-0 items-center gap-3">
-              <SipondokLogo size="md" />
-              <div className="min-w-0">
-                <p className="text-base font-bold tracking-[0.08em] text-[#FFFDF8]">
-                  SIPONDOK
-                </p>
-                <p className="truncate text-xs text-[#C6A66B]">
-                  Pondok Pesantren Ulumul Qur&apos;an Putra · Depok
-                </p>
-              </div>
+        {/* Brand Masthead */}
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <SipondokLogo size="md" />
+            <div className="min-w-0">
+              <p className="text-base font-bold tracking-[0.08em] text-[#FFFDF8]">
+                SIPONDOK
+              </p>
+              <p className="truncate text-xs text-[#C6A66B]">
+                Pondok Pesantren Ulumul Qur&apos;an Putra · Depok
+              </p>
             </div>
-            <span className="hidden text-[10px] font-bold uppercase tracking-[0.18em] text-[#C6A66B]/90 sm:inline">
-              Administrasi Digital
-            </span>
           </div>
+          <span className="hidden rounded-lg border border-[#C6A66B]/35 bg-[#123D32] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[#C6A66B] sm:inline-flex">
+            Administrasi Digital
+          </span>
+        </div>
 
-          {/* Centerpiece: Photo + Editorial Title */}
-          <motion.div
-            initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{
-              duration: shouldReduceMotion ? 0 : 0.35,
-              ease: [0.22, 1, 0.36, 1],
-            }}
-            className="grid grid-cols-1 items-center gap-6 sm:grid-cols-12"
-          >
-            <div className="sm:col-span-6">
-              <div className="border border-[#C6A66B]/55 bg-[#0B261F] p-1.5">
+        {/* Foto Pondok & Sambutan */}
+        <motion.div
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{
+            duration: shouldReduceMotion ? 0 : 0.4,
+            ease: [0.22, 1, 0.36, 1],
+          }}
+          className="my-auto space-y-5 py-4"
+        >
+          <div className="overflow-hidden rounded-2xl border border-[#C6A66B]/30 bg-[#123D32] p-3">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+              <div className="w-28 shrink-0 overflow-hidden rounded-xl border border-[#C6A66B]/35 bg-[#0B261F] sm:w-32">
                 <PondokPhoto
                   src={PONDOK_MEDIA.loginBackdrop.src}
                   alt={PONDOK_MEDIA.loginBackdrop.alt}
@@ -1453,110 +1452,94 @@ export function LoginPage() {
                   imgClassName="h-full w-full object-cover object-top"
                 />
               </div>
+              <div className="min-w-0 space-y-2">
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#C6A66B]/35 bg-[#194B3C] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#C6A66B]">
+                  Duren Mekar · Bojongsari
+                </span>
+                <h1 className="text-xl font-bold leading-snug tracking-tight text-[#FFFDF8] sm:text-2xl">
+                  Assalamu&apos;alaikum, Selamat Datang di SIPONDOK
+                </h1>
+                <p className="text-xs leading-relaxed text-[#E5DCCB] sm:text-[13px]">
+                  Platform tata kelola keuangan, tagihan santri, dan buku
+                  tabungan uang saku resmi Pondok Pesantren Ulumul Qur&apos;an
+                  Putra secara tertib dan transparan.
+                </p>
+              </div>
             </div>
+          </div>
 
-            <div className="space-y-3 sm:col-span-6">
-              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#C6A66B]">
-                Duren Mekar · Bojongsari
-              </p>
-              <h1 className="text-2xl font-bold leading-snug tracking-tight text-[#FFFDF8] sm:text-3xl">
-                Assalamu&apos;alaikum, Selamat Datang di SIPONDOK
-              </h1>
-              <div className="h-px w-20 bg-[#C6A66B]/70" />
-              <p className="text-xs leading-relaxed text-[#E5DCCB]/90 sm:text-sm">
-                Platform tata kelola keuangan, tagihan santri, dan buku
-                tabungan uang saku resmi Pondok Pesantren Ulumul Qur&apos;an
-                Putra secara tertib dan transparan.
-              </p>
-            </div>
-          </motion.div>
-
-          {/* 3 Editorial Pillars Separated by Hairlines */}
-          <div className="grid grid-cols-1 gap-4 border-t border-[#C6A66B]/25 pt-6 sm:grid-cols-3">
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#C6A66B]">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            <div className="rounded-xl border border-[#C6A66B]/20 bg-[#123D32] p-3.5">
+              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#C6A66B]">
                 01. Pembayaran Satu Pintu
               </p>
-              <p className="mt-1 text-xs leading-relaxed text-[#E5DCCB]/85">
+              <p className="mt-1 text-[11px] leading-relaxed text-[#E5DCCB]">
                 Pencatatan kuitansi tunai &amp; pemantauan Virtual Account BSI.
               </p>
             </div>
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#C6A66B]">
+            <div className="rounded-xl border border-[#C6A66B]/20 bg-[#123D32] p-3.5">
+              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#C6A66B]">
                 02. Proteksi RLS Wali
               </p>
-              <p className="mt-1 text-xs leading-relaxed text-[#E5DCCB]/85">
+              <p className="mt-1 text-[11px] leading-relaxed text-[#E5DCCB]">
                 Wali santri hanya mengakses riwayat dan tagihan putranya.
               </p>
             </div>
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#C6A66B]">
+            <div className="rounded-xl border border-[#C6A66B]/20 bg-[#123D32] p-3.5">
+              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#C6A66B]">
                 03. Akurasi Tabungan
               </p>
-              <p className="mt-1 text-xs leading-relaxed text-[#E5DCCB]/85">
+              <p className="mt-1 text-[11px] leading-relaxed text-[#E5DCCB]">
                 Saldo uang saku sinkron dengan setiap mutasi setoran &amp;
                 penarikan.
               </p>
             </div>
           </div>
-        </section>
+        </motion.div>
 
-        {/* RIGHT AUTH CANVAS — Preserving Institutional Surface with Subtle Ambient Backdrop for Translucent PIN Panel */}
-        <section
-          aria-label="Formulir masuk dan pendaftaran akun"
-          className="relative flex flex-col justify-between overflow-hidden bg-card px-5 py-6 text-card-foreground sm:px-10 sm:py-8 lg:col-span-6 lg:px-14 lg:py-10"
-        >
-          {/* Ambient Background Layer (tetap memperlihatkan foto & gradasi saat panel PIN transparan tampil) */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+        <p className="text-[11px] text-[#C9C2B0]">
+          Pondok Pesantren Ulumul Qur&apos;an Putra · Sistem Informasi Keuangan
+          &amp; Tabungan Santri
+        </p>
+      </aside>
+
+      {/* RIGHT PANEL — Formulir Masuk & Pendaftaran */}
+      <main
+        aria-label="Formulir masuk dan pendaftaran akun"
+        className="flex flex-1 flex-col justify-between px-5 py-6 sm:px-10 sm:py-8"
+      >
+        <div className="mx-auto flex w-full max-w-md items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#123D32] dark:text-[#C6A66B]">
+            <ShieldCheck className="h-4 w-4 text-[#C6A66B]" />
+            <span>Portal Resmi Wali Santri &amp; Staf</span>
+          </span>
+
+          <Button
+            variant="outline"
+            size="icon-sm"
+            onClick={toggleDarkMode}
+            aria-label={
+              darkMode ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'
+            }
           >
-            <img
-              src={PONDOK_MEDIA.loginBackdrop.src}
-              alt=""
-              referrerPolicy="no-referrer"
-              className="h-full w-full scale-105 object-cover object-center opacity-[0.16] dark:opacity-[0.18]"
-            />
-            <div className="absolute inset-0 bg-gradient-to-br from-[#F8F5ED]/88 via-[#FFFDF8]/78 to-[#EAE0CC]/88 dark:from-[#0B261F]/88 dark:via-[#123D32]/78 dark:to-[#081C17]/92" />
-            <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-[#C6A66B]/15 blur-3xl" />
-            <div className="absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-[#123D32]/12 blur-3xl dark:bg-[#C6A66B]/10" />
-          </div>
+            {darkMode ? (
+              <Sun className="h-4 w-4 text-[#C6A66B]" />
+            ) : (
+              <Moon className="h-4 w-4 text-[#123D32]" />
+            )}
+          </Button>
+        </div>
 
-          {/* Minimal Top Utility Bar */}
-          <div className="relative z-10 flex items-center justify-between gap-2 border-b border-border/80 pb-4">
-            <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#C6A66B]">
-              <ShieldCheck className="h-3.5 w-3.5 text-primary" />
-              <span>Portal Resmi Wali Santri &amp; Staf</span>
-            </span>
-
-            <Button
-              variant="outline"
-              size="icon-sm"
-              onClick={toggleDarkMode}
-              aria-label={
-                darkMode
-                  ? 'Aktifkan tema terang Ivory'
-                  : 'Aktifkan tema gelap Deep Emerald'
-              }
-            >
-              {darkMode ? (
-                <Sun className="h-4 w-4 text-[#C6A66B]" />
-              ) : (
-                <Moon className="h-4 w-4 text-primary" />
-              )}
-            </Button>
-          </div>
-
-          {/* Centered Auth Container */}
-          <div className="relative z-10 mx-auto my-auto w-full max-w-md py-6">
+        <div className="mx-auto my-auto w-full max-w-md py-6">
+          <div className="rounded-2xl border border-[#E5DCCB] bg-[#FFFDF8] p-5 text-card-foreground shadow-sm dark:border-[#C6A66B]/25 dark:bg-[#123D32] sm:p-7">
             {loadingStatus ? (
-              <div className="mb-6 border-b border-border pb-4">
+              <div className="mb-5 rounded-xl border border-[#E5DCCB] bg-[#F2ECE0] px-3.5 py-2.5 dark:border-[#C6A66B]/20 dark:bg-[#0B261F]">
                 <p className="text-xs text-muted-foreground">
                   Mempersiapkan layanan portal SIPONDOK...
                 </p>
               </div>
             ) : !supabaseReady ? (
-              <div className="mb-6 rounded-xl border border-[#762F3B]/35 bg-[#762F3B]/5 px-4 py-3 text-xs leading-relaxed text-[#762F3B] dark:text-[#E89AA6]">
+              <div className="mb-5 rounded-xl border border-[#762F3B]/35 bg-[#762F3B]/10 px-4 py-3 text-xs leading-relaxed text-[#762F3B] dark:bg-[#762F3B]/25 dark:text-[#E89AA6]">
                 <p className="inline-flex items-center gap-2 font-bold">
                   <AlertCircle className="h-4 w-4 shrink-0" />
                   <span>Portal sedang disiapkan oleh Admin Pondok</span>
@@ -1582,7 +1565,7 @@ export function LoginPage() {
                   </div>
                 </div>
 
-                <div className="mt-4 border border-[#C6A66B]/40 bg-background px-3 py-2 text-xs text-primary">
+                <div className="mt-4 rounded-xl border border-[#E5DCCB] bg-[#F2ECE0] px-3 py-2 text-xs text-primary dark:border-[#C6A66B]/25 dark:bg-[#0B261F]">
                   Akun Auth aktif:{' '}
                   <span className="font-bold">
                     {pendingAdminSetup.email ?? pendingAdminSetup.userId}
@@ -1596,7 +1579,7 @@ export function LoginPage() {
                   {errorMsg && (
                     <div
                       role="alert"
-                      className="flex items-start gap-2 border border-[#762F3B]/40 bg-[#762F3B]/10 px-3 py-2.5 text-xs text-[#762F3B] dark:text-[#E89AA6]"
+                      className="flex items-start gap-2 rounded-xl border border-[#762F3B]/35 bg-[#762F3B]/10 px-3 py-2.5 text-xs text-[#762F3B] dark:bg-[#762F3B]/25 dark:text-[#E89AA6]"
                     >
                       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                       <span>{errorMsg}</span>
@@ -1691,12 +1674,12 @@ export function LoginPage() {
                 </form>
               </div>
             ) : isRecognizedWaliPinView && recognizedWali ? (
-              <div className="rounded-2xl border border-[#C6A66B]/45 bg-[#FFFDF8]/72 p-5 shadow-[0_14px_38px_-18px_rgba(18,61,50,0.32)] backdrop-blur-md dark:bg-[#123D32]/72 sm:p-6">
+              <div>
                 {forgotPinOpen ? (
                   <div className="space-y-4">
-                    <div className="flex items-start justify-between gap-2 border-b border-border/70 pb-3">
+                    <div className="flex items-start justify-between gap-2 border-b border-border pb-3">
                       <div>
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#C6A66B]">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#8C6D32] dark:text-[#C6A66B]">
                           Pemulihan Keamanan Wali
                         </p>
                         <h2 className="text-base font-bold text-foreground">
@@ -1718,7 +1701,7 @@ export function LoginPage() {
                     </div>
 
                     {infoMsg && (
-                      <div className="flex items-start gap-2 rounded-xl border border-primary/40 bg-background/80 px-3 py-2.5 text-xs text-primary">
+                      <div className="flex items-start gap-2 rounded-xl border border-[#194B3C]/35 bg-[#194B3C]/10 px-3 py-2.5 text-xs text-[#123D32] dark:bg-[#194B3C]/40 dark:text-[#D5EFE4]">
                         <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
                         <span>{infoMsg}</span>
                       </div>
@@ -1727,7 +1710,7 @@ export function LoginPage() {
                     {errorMsg && (
                       <div
                         role="alert"
-                        className="flex items-start gap-2 rounded-xl border border-[#762F3B]/40 bg-[#762F3B]/10 px-3 py-2.5 text-xs text-[#762F3B] dark:text-[#E89AA6]"
+                        className="flex items-start gap-2 rounded-xl border border-[#762F3B]/35 bg-[#762F3B]/10 px-3 py-2.5 text-xs text-[#762F3B] dark:bg-[#762F3B]/25 dark:text-[#E89AA6]"
                       >
                         <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                         <span>{errorMsg}</span>
@@ -1747,7 +1730,7 @@ export function LoginPage() {
                             variant="outline"
                             disabled={googleLoading || submitting}
                             onClick={() => void handleGoogleAuth('reset-pin')}
-                            className="flex-1 border-[#C6A66B]/60 bg-card/85 font-bold"
+                            className="flex-1 font-bold"
                           >
                             <GoogleIconSvg />
                             <span>
@@ -1762,7 +1745,7 @@ export function LoginPage() {
                               size="lg"
                               variant="outline"
                               onClick={() => cancelGoogleAuth(true)}
-                              className="shrink-0 border-[#762F3B]/50 text-[#762F3B] dark:text-[#E89AA6]"
+                              className="shrink-0 border-[#762F3B]/45 text-[#762F3B] dark:text-[#E89AA6]"
                             >
                               Batal
                             </Button>
@@ -1842,7 +1825,7 @@ export function LoginPage() {
                       </form>
                     )}
 
-                    <p className="border-t border-border/70 pt-2.5 text-[11px] leading-relaxed text-muted-foreground">
+                    <p className="border-t border-border pt-2.5 text-[11px] leading-relaxed text-muted-foreground">
                       Tidak bisa mengakses akun Google atau daftar tanpa
                       Google? Hubungi Staf Admin Pondok agar menekan tombol{' '}
                       <strong>Reset PIN</strong> pada akun Anda.
@@ -1850,9 +1833,9 @@ export function LoginPage() {
                   </div>
                 ) : (
                   <form onSubmit={handlePinLogin} className="space-y-4">
-                    <div className="flex items-start justify-between gap-3 border-b border-border/70 pb-3.5">
+                    <div className="flex items-start justify-between gap-3 border-b border-border pb-3.5">
                       <div className="min-w-0">
-                        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#C6A66B]">
+                        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#8C6D32] dark:text-[#C6A66B]">
                           Akses Cepat Wali Santri
                         </p>
                         <h2 className="mt-0.5 truncate text-lg font-bold text-foreground sm:text-xl">
@@ -1863,13 +1846,13 @@ export function LoginPage() {
                           Santri.
                         </p>
                       </div>
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#C6A66B]/45 bg-[#123D32]/90 text-[#C6A66B]">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#C6A66B]/45 bg-[#123D32] text-[#C6A66B]">
                         <KeyRound className="h-5 w-5" />
                       </div>
                     </div>
 
                     {infoMsg && (
-                      <div className="flex items-start gap-2 rounded-xl border border-primary/40 bg-background/80 px-3 py-2 text-xs text-primary">
+                      <div className="flex items-start gap-2 rounded-xl border border-[#194B3C]/35 bg-[#194B3C]/10 px-3 py-2 text-xs text-[#123D32] dark:bg-[#194B3C]/40 dark:text-[#D5EFE4]">
                         <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
                         <span>{infoMsg}</span>
                       </div>
@@ -1878,7 +1861,7 @@ export function LoginPage() {
                     {errorMsg && (
                       <div
                         role="alert"
-                        className="flex items-start gap-2 rounded-xl border border-[#762F3B]/40 bg-[#762F3B]/10 px-3 py-2 text-xs text-[#762F3B] dark:text-[#E89AA6]"
+                        className="flex items-start gap-2 rounded-xl border border-[#762F3B]/35 bg-[#762F3B]/10 px-3 py-2 text-xs text-[#762F3B] dark:bg-[#762F3B]/25 dark:text-[#E89AA6]"
                       >
                         <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                         <span>{errorMsg}</span>
@@ -1923,12 +1906,12 @@ export function LoginPage() {
                             <div
                               key={idx}
                               aria-hidden="true"
-                              className={`flex h-12 items-center justify-center rounded-xl border text-xl font-bold tabular-nums transition-all sm:h-14 ${
+                              className={`flex h-12 items-center justify-center rounded-xl border text-xl font-bold tabular-nums transition-colors sm:h-14 ${
                                 isFilled
-                                  ? 'border-[#123D32] bg-[#FFFDF8]/90 text-[#123D32] shadow-xs dark:border-[#C6A66B] dark:bg-[#0B261F]/80 dark:text-[#FFFDF8]'
+                                  ? 'border-[#123D32] bg-[#FFFDF8] text-[#123D32] dark:border-[#C6A66B] dark:bg-[#0B261F] dark:text-[#FFFDF8]'
                                   : isActive
-                                    ? 'border-[#C6A66B] bg-[#FFFDF8]/75 ring-2 ring-[#C6A66B]/30 dark:bg-[#0B261F]/65'
-                                    : 'border-border/80 bg-[#FFFDF8]/55 text-muted-foreground dark:bg-[#0B261F]/50'
+                                    ? 'border-[#123D32]/70 bg-[#F2ECE0] ring-2 ring-[#123D32]/20 dark:border-[#C6A66B]/70 dark:bg-[#0B261F]'
+                                    : 'border-[#E5DCCB] bg-[#F2ECE0]/70 text-muted-foreground dark:border-[#C6A66B]/20 dark:bg-[#0B261F]/70'
                               }`}
                             >
                               {isFilled ? (
@@ -1962,7 +1945,7 @@ export function LoginPage() {
                               setErrorMsg('');
                               setPinInput((prev) => appendPinDigit(prev, num));
                             }}
-                            className="flex min-h-[48px] items-center justify-center rounded-xl border border-[#C6A66B]/40 bg-[#FFFDF8]/80 text-lg font-bold text-[#123D32] tabular-nums shadow-xs backdrop-blur-xs transition-all hover:border-[#C6A66B] hover:bg-[#F2ECE0]/95 active:scale-[0.97] disabled:opacity-50 dark:bg-[#0B261F]/70 dark:text-[#FFFDF8] dark:hover:bg-[#194B3C]/85 sm:min-h-[52px]"
+                            className="flex min-h-[48px] items-center justify-center rounded-xl border border-[#E5DCCB] bg-[#FFFDF8] text-lg font-bold text-[#123D32] tabular-nums shadow-xs transition-colors hover:border-[#123D32]/45 hover:bg-[#F2ECE0] active:scale-[0.97] disabled:opacity-50 dark:border-[#C6A66B]/25 dark:bg-[#0B261F] dark:text-[#FFFDF8] dark:hover:bg-[#16473A] sm:min-h-[52px]"
                           >
                             {num}
                           </button>
@@ -1977,7 +1960,7 @@ export function LoginPage() {
                           setPinInput('');
                         }}
                         aria-label="Bersihkan semua digit PIN"
-                        className="flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl border border-border/80 bg-[#FFFDF8]/65 px-2 text-xs font-bold text-muted-foreground backdrop-blur-xs transition-all hover:border-[#C6A66B]/60 hover:text-foreground active:scale-[0.97] disabled:opacity-40 dark:bg-[#0B261F]/55 sm:min-h-[52px]"
+                        className="flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl border border-[#E5DCCB] bg-[#F2ECE0] px-2 text-xs font-bold text-muted-foreground transition-colors hover:text-foreground active:scale-[0.97] disabled:opacity-40 dark:border-[#C6A66B]/20 dark:bg-[#16473A] sm:min-h-[52px]"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
                         <span>Reset</span>
@@ -1990,7 +1973,7 @@ export function LoginPage() {
                           setErrorMsg('');
                           setPinInput((prev) => appendPinDigit(prev, '0'));
                         }}
-                        className="flex min-h-[48px] items-center justify-center rounded-xl border border-[#C6A66B]/40 bg-[#FFFDF8]/80 text-lg font-bold text-[#123D32] tabular-nums shadow-xs backdrop-blur-xs transition-all hover:border-[#C6A66B] hover:bg-[#F2ECE0]/95 active:scale-[0.97] disabled:opacity-50 dark:bg-[#0B261F]/70 dark:text-[#FFFDF8] dark:hover:bg-[#194B3C]/85 sm:min-h-[52px]"
+                        className="flex min-h-[48px] items-center justify-center rounded-xl border border-[#E5DCCB] bg-[#FFFDF8] text-lg font-bold text-[#123D32] tabular-nums shadow-xs transition-colors hover:border-[#123D32]/45 hover:bg-[#F2ECE0] active:scale-[0.97] disabled:opacity-50 dark:border-[#C6A66B]/25 dark:bg-[#0B261F] dark:text-[#FFFDF8] dark:hover:bg-[#16473A] sm:min-h-[52px]"
                       >
                         0
                       </button>
@@ -2002,7 +1985,7 @@ export function LoginPage() {
                           setPinInput((prev) => removeLastPinDigit(prev))
                         }
                         aria-label="Hapus 1 digit PIN"
-                        className="flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl border border-[#762F3B]/35 bg-[#FFFDF8]/70 px-2 text-xs font-bold text-[#762F3B] backdrop-blur-xs transition-all hover:bg-[#762F3B]/10 active:scale-[0.97] disabled:opacity-40 dark:bg-[#0B261F]/60 dark:text-[#E89AA6] sm:min-h-[52px]"
+                        className="flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl border border-[#762F3B]/35 bg-[#762F3B]/10 px-2 text-xs font-bold text-[#762F3B] transition-colors hover:bg-[#762F3B]/18 active:scale-[0.97] disabled:opacity-40 dark:border-[#762F3B]/45 dark:bg-[#762F3B]/25 dark:text-[#E89AA6] sm:min-h-[52px]"
                       >
                         <Delete className="h-4 w-4" />
                         <span>Hapus</span>
@@ -2022,7 +2005,7 @@ export function LoginPage() {
                           : `Masukkan PIN (${pinInput.length}/6)`}
                     </Button>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs">
                       <button
                         type="button"
                         onClick={() => {
@@ -2056,7 +2039,7 @@ export function LoginPage() {
                       setErrorMsg('');
                       setInfoMsg('');
                     }}
-                    className="mb-6"
+                    className="mb-5"
                   >
                     <TabsList
                       className={`grid w-full ${
@@ -2083,7 +2066,7 @@ export function LoginPage() {
 
                 {authTab === 'register-wali' && supabaseReady ? (
                   <>
-                    <div className="border-b border-border pb-4">
+                    <div className="border-b border-border/70 pb-4">
                       <h2 className="text-xl font-bold text-foreground">
                         Pendaftaran Wali Santri (Google / PIN)
                       </h2>
@@ -2098,7 +2081,7 @@ export function LoginPage() {
                       {errorMsg && (
                         <div
                           role="alert"
-                          className="flex items-start gap-2 border border-[#762F3B]/40 bg-[#762F3B]/10 px-3 py-2.5 text-xs text-[#762F3B] dark:text-[#E89AA6]"
+                          className="flex items-start gap-2 rounded-xl border border-[#762F3B]/35 bg-[#762F3B]/10 px-3 py-2.5 text-xs text-[#762F3B] dark:bg-[#762F3B]/25 dark:text-[#E89AA6]"
                         >
                           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                           <span>{errorMsg}</span>
@@ -2112,7 +2095,7 @@ export function LoginPage() {
                           variant="outline"
                           disabled={googleLoading || submitting}
                           onClick={() => void handleGoogleAuth('register-wali')}
-                          className="flex-1 border-[#C6A66B]/60 bg-background font-bold text-foreground hover:bg-muted"
+                          className="flex-1 font-bold text-foreground"
                         >
                           <GoogleIconSvg />
                           <span>
@@ -2128,7 +2111,7 @@ export function LoginPage() {
                             variant="outline"
                             onClick={() => cancelGoogleAuth(true)}
                             aria-label="Batalkan autentikasi Google"
-                            className="shrink-0 border-[#762F3B]/50 text-[#762F3B] hover:bg-[#762F3B]/10 dark:text-[#E89AA6]"
+                            className="shrink-0 border-[#762F3B]/45 text-[#762F3B] hover:bg-[#762F3B]/10 dark:text-[#E89AA6]"
                           >
                             <X className="h-4 w-4" />
                             <span>Batal</span>
@@ -2136,7 +2119,7 @@ export function LoginPage() {
                         )}
                       </div>
 
-                      <p className="border border-border bg-background px-3.5 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
+                      <p className="rounded-xl border border-[#E5DCCB] bg-[#F2ECE0] px-3.5 py-2.5 text-[11px] leading-relaxed text-muted-foreground dark:border-[#C6A66B]/20 dark:bg-[#0B261F]">
                         Setelah masuk dengan <strong>Google</strong>, Anda cukup
                         memilih <strong>Kelas &amp; Nama Putra</strong>, mengisi
                         WhatsApp aktif, lalu membuat{' '}
@@ -2165,11 +2148,11 @@ export function LoginPage() {
                         {showManualEmailRegister && (
                           <form
                             onSubmit={handleRegisterWali}
-                            className="mt-4 space-y-3 border-t border-border/60 pt-4"
+                            className="mt-4 space-y-3 border-t border-border pt-4"
                           >
-                            <div className="space-y-3 border border-border bg-background/70 p-3.5">
+                            <div className="space-y-3 rounded-2xl border border-[#E5DCCB] bg-[#F2ECE0]/70 p-3.5 dark:border-[#C6A66B]/20 dark:bg-[#0B261F]">
                               <div className="flex items-center justify-between gap-2">
-                                <p className="text-[11px] font-bold uppercase tracking-wider text-[#C6A66B]">
+                                <p className="text-[11px] font-bold uppercase tracking-wider text-[#8C6D32] dark:text-[#C6A66B]">
                                   Pilih Data Putra Anda
                                 </p>
                                 {santriOptionsError && (
@@ -2205,7 +2188,7 @@ export function LoginPage() {
                                     setSelectedRegKelas(e.target.value);
                                     setSelectedRegSantriId('');
                                   }}
-                                  className="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground transition-colors focus-visible:border-[#C6A66B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A66B]/40 disabled:cursor-not-allowed disabled:opacity-50"
+                                  className="luxury-input h-10 w-full rounded-xl px-3 text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                   <option value="">
                                     {loadingSantriOptions
@@ -2239,7 +2222,7 @@ export function LoginPage() {
                                   onChange={(e) =>
                                     setSelectedRegSantriId(e.target.value)
                                   }
-                                  className="h-9 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground transition-colors focus-visible:border-[#C6A66B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A66B]/40 disabled:cursor-not-allowed disabled:opacity-50"
+                                  className="luxury-input h-10 w-full rounded-xl px-3 text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                   <option value="">
                                     {!selectedRegKelas
@@ -2398,7 +2381,7 @@ export function LoginPage() {
                   </>
                 ) : authTab === 'setup-admin' && showSetupAdminTab ? (
                   <>
-                    <div className="border-b border-border pb-4">
+                    <div className="border-b border-border/70 pb-4">
                       <h2 className="text-xl font-bold text-foreground">
                         Buat Akun Admin Pertama
                       </h2>
@@ -2412,7 +2395,7 @@ export function LoginPage() {
                       {errorMsg && (
                         <div
                           role="alert"
-                          className="flex items-start gap-2 border border-[#762F3B]/40 bg-[#762F3B]/10 px-3 py-2.5 text-xs text-[#762F3B] dark:text-[#E89AA6]"
+                          className="flex items-start gap-2 rounded-xl border border-[#762F3B]/35 bg-[#762F3B]/10 px-3 py-2.5 text-xs text-[#762F3B] dark:bg-[#762F3B]/25 dark:text-[#E89AA6]"
                         >
                           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                           <span>{errorMsg}</span>
@@ -2506,7 +2489,7 @@ export function LoginPage() {
                   </>
                 ) : (
                   <>
-                    <div className="border-b border-border pb-4">
+                    <div className="border-b border-border/70 pb-4">
                       <h2 className="text-xl font-bold text-foreground">
                         Login Akun SIPONDOK
                       </h2>
@@ -2519,7 +2502,7 @@ export function LoginPage() {
 
                     <div className="mt-5 space-y-4">
                       {infoMsg && (
-                        <div className="flex items-start gap-2 border border-primary/40 bg-background px-3 py-2.5 text-xs text-primary">
+                        <div className="flex items-start gap-2 rounded-xl border border-[#194B3C]/35 bg-[#194B3C]/10 px-3 py-2.5 text-xs text-[#123D32] dark:bg-[#194B3C]/40 dark:text-[#D5EFE4]">
                           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
                           <span>{infoMsg}</span>
                         </div>
@@ -2528,7 +2511,7 @@ export function LoginPage() {
                       {errorMsg && (
                         <div
                           role="alert"
-                          className="flex items-start gap-2 border border-[#762F3B]/40 bg-[#762F3B]/10 px-3 py-2.5 text-xs text-[#762F3B] dark:text-[#E89AA6]"
+                          className="flex items-start gap-2 rounded-xl border border-[#762F3B]/35 bg-[#762F3B]/10 px-3 py-2.5 text-xs text-[#762F3B] dark:bg-[#762F3B]/25 dark:text-[#E89AA6]"
                         >
                           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                           <span>{errorMsg}</span>
@@ -2544,7 +2527,7 @@ export function LoginPage() {
                               variant="outline"
                               disabled={googleLoading || submitting}
                               onClick={() => void handleGoogleAuth('login')}
-                              className="flex-1 border-[#C6A66B]/60 bg-background font-bold text-foreground hover:bg-muted"
+                              className="flex-1 font-bold text-foreground"
                             >
                               <GoogleIconSvg />
                               <span>
@@ -2560,7 +2543,7 @@ export function LoginPage() {
                                 variant="outline"
                                 onClick={() => cancelGoogleAuth(true)}
                                 aria-label="Batalkan autentikasi Google"
-                                className="shrink-0 border-[#762F3B]/50 text-[#762F3B] hover:bg-[#762F3B]/10 dark:text-[#E89AA6]"
+                                className="shrink-0 border-[#762F3B]/45 text-[#762F3B] hover:bg-[#762F3B]/10 dark:text-[#E89AA6]"
                               >
                                 <X className="h-4 w-4" />
                                 <span>Batal</span>
@@ -2582,13 +2565,13 @@ export function LoginPage() {
                             <div className="flex-grow border-t border-border" />
                           </div>
 
-                          <div className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-background/85 p-1 backdrop-blur-xs">
+                          <div className="grid grid-cols-2 gap-1 rounded-xl border border-[#E5DCCB] bg-[#F2ECE0] p-1 dark:border-[#C6A66B]/20 dark:bg-[#0B261F]">
                             <button
                               type="button"
                               onClick={() => switchLoginMethod('pin')}
                               className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold transition-colors ${
                                 loginMethod === 'pin'
-                                  ? 'bg-[#123D32] text-[#FFFDF8] dark:bg-[#194B3C] dark:text-[#C6A66B]'
+                                  ? 'bg-[#123D32] text-[#FFFDF8] shadow-xs dark:bg-[#194B3C] dark:text-[#C6A66B]'
                                   : 'text-muted-foreground hover:text-foreground'
                               }`}
                             >
@@ -2602,7 +2585,7 @@ export function LoginPage() {
                               onClick={() => switchLoginMethod('password')}
                               className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold transition-colors ${
                                 loginMethod === 'password'
-                                  ? 'bg-[#123D32] text-[#FFFDF8] dark:bg-[#194B3C] dark:text-[#C6A66B]'
+                                  ? 'bg-[#123D32] text-[#FFFDF8] shadow-xs dark:bg-[#194B3C] dark:text-[#C6A66B]'
                                   : 'text-muted-foreground hover:text-foreground'
                               }`}
                             >
@@ -2616,10 +2599,10 @@ export function LoginPage() {
                       )}
 
                       {forgotPinOpen && supabaseReady ? (
-                        <div className="space-y-4 rounded-xl border border-[#C6A66B]/45 bg-background/80 p-4">
+                        <div className="space-y-4 rounded-2xl border border-[#E5DCCB] bg-[#F2ECE0]/70 p-4 dark:border-[#C6A66B]/20 dark:bg-[#0B261F]">
                           <div className="flex items-start justify-between gap-2 border-b border-border pb-3">
                             <div>
-                              <p className="text-[11px] font-bold uppercase tracking-wider text-[#C6A66B]">
+                              <p className="text-[11px] font-bold uppercase tracking-wider text-[#8C6D32] dark:text-[#C6A66B]">
                                 Pemulihan Keamanan Wali
                               </p>
                               <h3 className="text-sm font-bold text-foreground">
@@ -2654,7 +2637,7 @@ export function LoginPage() {
                                   onClick={() =>
                                     void handleGoogleAuth('reset-pin')
                                   }
-                                  className="flex-1 border-[#C6A66B]/60 bg-card font-bold"
+                                  className="flex-1 font-bold"
                                 >
                                   <GoogleIconSvg />
                                   <span>
@@ -2669,7 +2652,7 @@ export function LoginPage() {
                                     size="lg"
                                     variant="outline"
                                     onClick={() => cancelGoogleAuth(true)}
-                                    className="shrink-0 border-[#762F3B]/50 text-[#762F3B] dark:text-[#E89AA6]"
+                                    className="shrink-0 border-[#762F3B]/45 text-[#762F3B] dark:text-[#E89AA6]"
                                   >
                                     Batal
                                   </Button>
@@ -2765,7 +2748,7 @@ export function LoginPage() {
                       ) : loginMethod === 'pin' && supabaseReady ? (
                         <form
                           onSubmit={handlePinLogin}
-                          className="space-y-4 rounded-2xl border border-[#C6A66B]/40 bg-[#FFFDF8]/72 p-4 shadow-sm backdrop-blur-md dark:bg-[#123D32]/65 sm:p-5"
+                          className="space-y-4 rounded-2xl border border-[#E5DCCB] bg-[#F2ECE0]/60 p-4 dark:border-[#C6A66B]/20 dark:bg-[#0B261F] sm:p-5"
                         >
                           <div>
                             <div className="mb-2 flex items-center justify-between gap-2">
@@ -2819,12 +2802,12 @@ export function LoginPage() {
                                   <div
                                     key={idx}
                                     aria-hidden="true"
-                                    className={`flex h-11 items-center justify-center rounded-xl border text-lg font-bold tabular-nums transition-all sm:h-12 ${
+                                    className={`flex h-11 items-center justify-center rounded-xl border text-lg font-bold tabular-nums transition-colors sm:h-12 ${
                                       isFilled
-                                        ? 'border-[#123D32] bg-[#FFFDF8]/90 text-[#123D32] dark:border-[#C6A66B] dark:bg-[#0B261F]/80 dark:text-[#FFFDF8]'
+                                        ? 'border-[#123D32] bg-[#FFFDF8] text-[#123D32] dark:border-[#C6A66B] dark:bg-[#123D32] dark:text-[#FFFDF8]'
                                         : isActive
-                                          ? 'border-[#C6A66B] bg-[#FFFDF8]/75 ring-2 ring-[#C6A66B]/30 dark:bg-[#0B261F]/65'
-                                          : 'border-border/80 bg-[#FFFDF8]/55 text-muted-foreground dark:bg-[#0B261F]/50'
+                                          ? 'border-[#123D32]/70 bg-[#FFFDF8] ring-2 ring-[#123D32]/20 dark:border-[#C6A66B]/70 dark:bg-[#123D32]'
+                                          : 'border-[#E5DCCB] bg-[#FFFDF8]/70 text-muted-foreground dark:border-[#C6A66B]/20 dark:bg-[#123D32]/60'
                                     }`}
                                   >
                                     {isFilled ? (
@@ -2868,7 +2851,7 @@ export function LoginPage() {
                                       appendPinDigit(prev, num)
                                     );
                                   }}
-                                  className="flex min-h-[44px] items-center justify-center rounded-xl border border-[#C6A66B]/35 bg-[#FFFDF8]/80 text-base font-bold text-[#123D32] tabular-nums transition-all hover:border-[#C6A66B] hover:bg-[#F2ECE0]/95 active:scale-[0.97] disabled:opacity-50 dark:bg-[#0B261F]/70 dark:text-[#FFFDF8] dark:hover:bg-[#194B3C]/85"
+                                  className="flex min-h-[44px] items-center justify-center rounded-xl border border-[#E5DCCB] bg-[#FFFDF8] text-base font-bold text-[#123D32] tabular-nums shadow-xs transition-colors hover:border-[#123D32]/45 hover:bg-[#F2ECE0] active:scale-[0.97] disabled:opacity-50 dark:border-[#C6A66B]/25 dark:bg-[#123D32] dark:text-[#FFFDF8] dark:hover:bg-[#194B3C]"
                                 >
                                   {num}
                                 </button>
@@ -2885,7 +2868,7 @@ export function LoginPage() {
                                 setErrorMsg('');
                                 setPinInput('');
                               }}
-                              className="flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-border/80 bg-[#FFFDF8]/65 px-2 text-xs font-bold text-muted-foreground transition-all hover:text-foreground active:scale-[0.97] disabled:opacity-40 dark:bg-[#0B261F]/55"
+                              className="flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-[#E5DCCB] bg-[#F2ECE0] px-2 text-xs font-bold text-muted-foreground transition-colors hover:text-foreground active:scale-[0.97] disabled:opacity-40 dark:border-[#C6A66B]/20 dark:bg-[#16473A]"
                             >
                               <RotateCcw className="h-3.5 w-3.5" />
                               <span>Reset</span>
@@ -2899,7 +2882,7 @@ export function LoginPage() {
                                   appendPinDigit(prev, '0')
                                 );
                               }}
-                              className="flex min-h-[44px] items-center justify-center rounded-xl border border-[#C6A66B]/35 bg-[#FFFDF8]/80 text-base font-bold text-[#123D32] tabular-nums transition-all hover:border-[#C6A66B] hover:bg-[#F2ECE0]/95 active:scale-[0.97] disabled:opacity-50 dark:bg-[#0B261F]/70 dark:text-[#FFFDF8] dark:hover:bg-[#194B3C]/85"
+                              className="flex min-h-[44px] items-center justify-center rounded-xl border border-[#E5DCCB] bg-[#FFFDF8] text-base font-bold text-[#123D32] tabular-nums shadow-xs transition-colors hover:border-[#123D32]/45 hover:bg-[#F2ECE0] active:scale-[0.97] disabled:opacity-50 dark:border-[#C6A66B]/25 dark:bg-[#123D32] dark:text-[#FFFDF8] dark:hover:bg-[#194B3C]"
                             >
                               0
                             </button>
@@ -2913,7 +2896,7 @@ export function LoginPage() {
                               onClick={() =>
                                 setPinInput((prev) => removeLastPinDigit(prev))
                               }
-                              className="flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-[#762F3B]/35 bg-[#FFFDF8]/70 px-2 text-xs font-bold text-[#762F3B] transition-all hover:bg-[#762F3B]/10 active:scale-[0.97] disabled:opacity-40 dark:bg-[#0B261F]/60 dark:text-[#E89AA6]"
+                              className="flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-[#762F3B]/35 bg-[#762F3B]/10 px-2 text-xs font-bold text-[#762F3B] transition-colors hover:bg-[#762F3B]/18 active:scale-[0.97] disabled:opacity-40 dark:border-[#762F3B]/45 dark:bg-[#762F3B]/25 dark:text-[#E89AA6]"
                             >
                               <Delete className="h-4 w-4" />
                               <span>Hapus</span>
@@ -2946,7 +2929,7 @@ export function LoginPage() {
                                 setErrorMsg('');
                                 setInfoMsg('');
                               }}
-                              className="font-bold text-[#762F3B] hover:underline dark:text-[#C6A66B]"
+                              className="font-bold text-[#123D32] hover:underline dark:text-[#C6A66B]"
                             >
                               Daftar dengan Google / PIN 6 Angka
                             </button>
@@ -3031,7 +3014,7 @@ export function LoginPage() {
                                   setErrorMsg('');
                                   setInfoMsg('');
                                 }}
-                                className="font-bold text-[#762F3B] hover:underline dark:text-[#C6A66B]"
+                                className="font-bold text-[#123D32] hover:underline dark:text-[#C6A66B]"
                               >
                                 Daftar dengan Google / PIN 6 Angka
                               </button>
@@ -3051,14 +3034,13 @@ export function LoginPage() {
               </div>
             )}
           </div>
+        </div>
 
-          {/* Institutional Footer */}
-          <p className="relative z-10 border-t border-border/80 pt-4 text-center text-[11px] text-muted-foreground">
-            Pondok Pesantren Ulumul Qur&apos;an Putra · Sistem Informasi
-            Keuangan &amp; Tabungan Santri
-          </p>
-        </section>
-      </div>
+        <p className="mx-auto w-full max-w-md text-center text-[11px] text-muted-foreground">
+          Pondok Pesantren Ulumul Qur&apos;an Putra · Sistem Informasi Keuangan
+          &amp; Tabungan Santri
+        </p>
+      </main>
     </div>
   );
 }

@@ -17,13 +17,11 @@ export function EmptyState({
 }: EmptyStateProps) {
   return (
     <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
-      <div className="flex h-13 w-13 items-center justify-center rounded-2xl border border-[#C6A66B]/45 bg-[#F8F5ED] text-[#123D32] shadow-xs dark:border-[#C6A66B]/35 dark:bg-[#0B261F] dark:text-[#C6A66B]">
+      <div className="flex h-13 w-13 items-center justify-center rounded-2xl border border-[#E5DCCB] bg-[#F2ECE0] text-[#123D32] dark:border-[#C6A66B]/25 dark:bg-[#0B261F] dark:text-[#C6A66B]">
         <Icon className="h-5 w-5" aria-hidden="true" />
       </div>
-      <h3 className="mt-4 text-base font-bold text-[#252822] dark:text-[#F8F5ED]">
-        {title}
-      </h3>
-      <p className="mt-1 max-w-md text-xs leading-relaxed text-[#5A5C52] dark:text-[#C9C2B0]">
+      <h3 className="mt-4 text-base font-bold text-foreground">{title}</h3>
+      <p className="mt-1 max-w-md text-xs leading-relaxed text-muted-foreground">
         {description}
       </p>
       {actionLabel && onAction && (

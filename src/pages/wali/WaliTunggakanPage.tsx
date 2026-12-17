@@ -37,10 +37,12 @@ import type {
 } from '../../types/sipondok';
 import {
   computeBillStateAfterVerifiedPayment,
+  formatRibuanInput,
   formatRupiah,
   formatTanggalIndonesia,
   getStatusVerifikasiLabel,
   isPastDueDate,
+  parseRibuanInput,
   validatePaymentNominalAgainstRemaining,
 } from '../../utils/sipondokLogic';
 
@@ -53,12 +55,12 @@ const HISTORY_PAGE_SIZE = 5;
 
 function statusVerifikasiBadgeClass(status: PembayaranRow['status_verifikasi']) {
   if (status === 'sah') {
-    return 'border-[#194B3C]/30 bg-[#194B3C]/10 text-[#123D32] dark:border-[#C6A66B]/30 dark:bg-[#194B3C]/40 dark:text-[#C6A66B]';
+    return 'border-[#194B3C]/30 bg-[#194B3C]/10 text-[#123D32] dark:border-[#C6A66B]/30 dark:bg-[#194B3C]/50 dark:text-[#98E2C6]';
   }
   if (status === 'menunggu_verifikasi') {
-    return 'border-[#C6A66B]/60 bg-[#C6A66B]/20 text-[#7A5D24] dark:bg-[#C6A66B]/15 dark:text-[#E2C893]';
+    return 'border-[#C6A66B]/55 bg-[#C6A66B]/18 text-[#8C6D32] dark:text-[#C6A66B]';
   }
-  return 'border-[#762F3B]/40 bg-[#762F3B]/10 text-[#762F3B] dark:border-[#E89AA6]/40 dark:bg-[#762F3B]/25 dark:text-[#F0ABB6]';
+  return 'border-[#762F3B]/35 bg-[#762F3B]/10 text-[#762F3B] dark:border-[#E89AA6]/35 dark:bg-[#762F3B]/25 dark:text-[#E89AA6]';
 }
 
 export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
@@ -191,7 +193,7 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
     const available = Math.max(0, sisa - pendingSum);
     setPayTarget(t);
     setPayMetode('Transfer BSI');
-    setPayNominalInput(available > 0 ? String(available) : '');
+    setPayNominalInput(available > 0 ? formatRibuanInput(available) : '');
     setPayTanggal(new Date().toISOString().slice(0, 10));
     setPayCatatan('');
     setProofFile(null);
@@ -237,7 +239,7 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
     }
   }
 
-  const parsedPayNominal = Number(payNominalInput.replace(/\D/g, ''));
+  const parsedPayNominal = parseRibuanInput(payNominalInput);
   const payTargetPending = payTarget
     ? pendingByTunggakan.get(payTarget.id) ?? 0
     : 0;
@@ -395,9 +397,9 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
                 setPage(1);
                 setHistoryPage(1);
               }}
-              className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-colors ${
+              className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all ${
                 childFilterId === 'semua'
-                  ? 'bg-[#123D32] text-[#FFFDF8] border border-[#C6A66B]/50'
+                  ? 'bg-[#123D32] text-[#FFFDF8] border border-[#C6A66B]/45 shadow-sm dark:bg-[#194B3C] dark:text-[#C6A66B]'
                   : 'luxury-btn-outline'
               }`}
             >
@@ -413,9 +415,9 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
                   setPage(1);
                   setHistoryPage(1);
                 }}
-                className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all ${
                   childFilterId === a.id
-                    ? 'bg-[#123D32] text-[#FFFDF8] border border-[#C6A66B]/50'
+                    ? 'bg-[#123D32] text-[#FFFDF8] border border-[#C6A66B]/45 shadow-sm dark:bg-[#194B3C] dark:text-[#C6A66B]'
                     : 'luxury-btn-outline'
                 }`}
               >
@@ -429,7 +431,7 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
       {errorMsg && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-xl border border-[#762F3B]/40 bg-[#762F3B]/10 px-4 py-3 text-xs text-[#762F3B] dark:border-[#A14A58]/50 dark:bg-[#762F3B]/25 dark:text-[#F8F5ED]"
+          className="flex items-start gap-2 rounded-xl border border-[#762F3B]/35 bg-[#762F3B]/10 px-4 py-3 text-xs text-[#762F3B] dark:border-[#E89AA6]/35 dark:bg-[#762F3B]/25 dark:text-[#E89AA6]"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{errorMsg}</span>
@@ -440,25 +442,25 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
       {rekeningBsi && (
         <section
           aria-label="Informasi rekening resmi Transfer BSI"
-          className="rounded-2xl border border-[#C6A66B]/45 bg-gradient-to-br from-[#123D32] via-[#154437] to-[#194B3C] p-4 text-[#FFFDF8] shadow-sm sm:p-5"
+          className="rounded-2xl border border-[#C6A66B]/35 bg-gradient-to-br from-[#123D32] via-[#194B3C] to-[#0B261F] p-4 text-white shadow-md sm:p-5"
         >
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#C6A66B]/50 bg-[#0B261F]/60">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#C6A66B]/40 bg-[#0B261F]/60">
                 <Building2 className="h-5 w-5 text-[#C6A66B]" />
               </div>
               <div className="min-w-0">
                 <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#C6A66B]">
                   Rekening Pembayaran Resmi Pondok
                 </p>
-                <p className="mt-0.5 text-sm font-bold text-[#FFFDF8]">
+                <p className="mt-0.5 text-sm font-bold text-white">
                   {rekeningBsi.nama_bank} ·{' '}
                   <span className="tabular-nums text-[#C6A66B]">
                     {rekeningBsi.nomor_rekening}
                   </span>
                 </p>
-                <p className="text-xs text-[#E5DCCB]">
-                  a.n. <strong className="text-[#FFFDF8]">{rekeningBsi.atas_nama}</strong>
+                <p className="text-xs text-white/80">
+                  a.n. <strong className="text-white">{rekeningBsi.atas_nama}</strong>
                   {rekeningBsi.keterangan ? ` · ${rekeningBsi.keterangan}` : ''}
                 </p>
               </div>
@@ -474,7 +476,7 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
                   message: `Nomor rekening ${rekeningBsi.nomor_rekening} siap ditempel di aplikasi mobile banking.`,
                 });
               }}
-              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#C6A66B]/55 bg-[#0B261F]/70 px-3.5 py-2 text-xs font-bold text-[#FFFDF8] transition-colors hover:bg-[#0B261F]"
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#C6A66B]/50 bg-[#0B261F]/60 px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-[#0B261F]"
             >
               <Copy className="h-3.5 w-3.5 text-[#C6A66B]" />
               <span>Salin No. Rekening</span>
@@ -485,15 +487,15 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
 
       {/* Daftar Tagihan Putra */}
       <section className="luxury-card min-w-0 overflow-hidden rounded-2xl">
-        <div className="border-b border-[#E5DCCB] p-5 sm:p-6 space-y-4 dark:border-[#C6A66B]/20">
+        <div className="border-b border-border/60 p-5 sm:p-6 space-y-4">
           <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-[0.15em] text-[#C6A66B]">
               Administrasi Kewajiban Putra
             </p>
-            <h2 className="mt-0.5 text-lg font-bold text-[#123D32] dark:text-[#F8F5ED]">
+            <h2 className="mt-0.5 text-lg font-bold text-foreground">
               Rincian Tunggakan &amp; Pembayaran Tagihan
             </h2>
-            <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+            <p className="mt-0.5 text-xs text-muted-foreground">
               Anda dapat membayar penuh maupun bertahap (maksimal sebesar sisa tagihan) melalui Transfer BSI atau Tunai. Status menjadi Lunas setelah diverifikasi Admin.
             </p>
           </div>
@@ -521,7 +523,7 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
               />
             </div>
 
-            <div className="flex flex-wrap sm:inline-flex items-center gap-1 rounded-xl border border-[#E5DCCB] bg-[#F2ECE0] p-1 w-full sm:w-auto dark:border-[#C6A66B]/20 dark:bg-[#0B261F]">
+            <div className="flex flex-wrap sm:inline-flex items-center gap-1 rounded-xl border border-[#E5DCCB] bg-[#F2ECE0] dark:border-[#C6A66B]/20 dark:bg-[#0B261F] p-1 w-full sm:w-auto">
               {(
                 [
                   { id: 'semua', label: 'Semua' },
@@ -536,10 +538,10 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
                     setStatusFilter(item.id);
                     setPage(1);
                   }}
-                  className={`flex-1 sm:flex-initial whitespace-nowrap rounded-lg px-3 py-1.5 text-center text-xs font-bold transition-colors ${
+                  className={`flex-1 sm:flex-initial whitespace-nowrap rounded-lg px-3 py-1.5 text-center text-xs font-bold transition-all ${
                     statusFilter === item.id
-                      ? 'bg-[#123D32] text-[#FFFDF8] shadow-xs dark:bg-[#194B3C] dark:text-[#C6A66B]'
-                      : 'text-[#5A5C52] hover:text-[#123D32] dark:text-[#C9C2B0] dark:hover:text-[#F8F5ED]'
+                      ? 'bg-[#123D32] text-[#FFFDF8] shadow-sm dark:bg-[#194B3C] dark:text-[#C6A66B]'
+                      : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
                   {item.label}
@@ -557,10 +559,10 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
           </div>
         ) : anakList.length === 0 ? (
           <div className="p-8 text-center space-y-3">
-            <p className="text-sm font-bold text-[#123D32] dark:text-[#F8F5ED]">
+            <p className="text-sm font-bold text-foreground">
               Akun wali Anda belum terhubung ke data santri di database.
             </p>
-            <p className="text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+            <p className="text-xs text-muted-foreground">
               Silakan hubungkan akun menggunakan Nomor Induk Santri dan Kode Verifikasi Pondok dari menu Beranda Wali.
             </p>
             <button
@@ -578,7 +580,7 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
             description="Alhamdulillah, seluruh kewajiban administrasi yang sesuai pencarian sudah terpenuhi."
           />
         ) : (
-          <div className="divide-y divide-[#E5DCCB]/70 dark:divide-[#C6A66B]/15">
+          <div className="divide-y divide-border/50">
             {paginated.map((t) => {
               const sisa = Number(t.sisa_nominal);
               const nominalTagihan = Number(t.nominal_tagihan);
@@ -590,26 +592,26 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
               return (
                 <div
                   key={t.id}
-                  className="flex flex-col gap-3 p-4 sm:p-5 sm:flex-row sm:items-center sm:justify-between hover:bg-[#F2ECE0]/45 transition-colors dark:hover:bg-[#16473A]/35"
+                  className="flex flex-col gap-3 p-4 sm:p-5 sm:flex-row sm:items-center sm:justify-between hover:bg-[#F2ECE0]/60 dark:hover:bg-[#16473A]/60 transition-colors"
                 >
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-[#194B3C] dark:text-[#C6A66B]">
+                    <p className="text-xs font-bold text-primary">
                       {t.nama_santri} ·{' '}
                       <span className="tabular-nums">{t.nomor_induk}</span>
                     </p>
-                    <p className="mt-0.5 text-sm font-bold text-[#252822] dark:text-[#F8F5ED]">
+                    <p className="mt-0.5 text-sm font-bold text-foreground">
                       {t.jenis_tagihan}
                     </p>
-                    <p className="text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+                    <p className="text-xs text-muted-foreground">
                       {t.keterangan}
                     </p>
-                    <p className="mt-1 text-xs text-[#5A5C52] tabular-nums dark:text-[#C9C2B0]">
+                    <p className="mt-1 text-xs text-muted-foreground tabular-nums">
                       Total tagihan {formatRupiah(nominalTagihan)} · Sudah dibayar{' '}
                       {formatRupiah(sudahDibayar)} · Batas bayar{' '}
                       {formatTanggalIndonesia(t.batas_pembayaran)}
                     </p>
                     {pendingTotal > 0 && !isPaid && (
-                      <p className="mt-1 inline-flex items-center gap-1 rounded-md border border-[#C6A66B]/50 bg-[#C6A66B]/15 px-2 py-0.5 text-[11px] font-bold text-[#7A5D24] dark:text-[#E2C893]">
+                      <p className="mt-1 inline-flex items-center gap-1 rounded-md border border-[#C6A66B]/45 bg-[#C6A66B]/15 px-2 py-0.5 text-[11px] font-bold text-[#8C6D32] dark:text-[#C6A66B]">
                         <Clock className="h-3 w-3" />
                         <span>
                           Sedang menunggu verifikasi Admin:{' '}
@@ -621,21 +623,21 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
 
                   <div className="flex flex-col sm:items-end justify-between gap-2 shrink-0 pt-1 sm:pt-0">
                     <div className="sm:text-right">
-                      <p className="text-lg font-bold text-[#123D32] tabular-nums dark:text-[#F8F5ED]">
+                      <p className="text-lg font-bold text-foreground tabular-nums">
                         {isPaid ? 'Rp0' : formatRupiah(sisa)}
                       </p>
                       {isPaid ? (
-                        <p className="mt-0.5 inline-flex items-center gap-1 text-xs font-bold text-[#194B3C] dark:text-[#C6A66B]">
+                        <p className="mt-0.5 inline-flex items-center gap-1 text-xs font-bold text-[#123D32] dark:text-[#98E2C6]">
                           <CheckCircle2 className="h-3.5 w-3.5" />
                           <span>Lunas</span>
                         </p>
                       ) : overdue ? (
-                        <p className="mt-0.5 inline-flex items-center gap-1 text-xs font-bold text-[#762F3B] dark:text-[#F8F5ED]">
+                        <p className="mt-0.5 inline-flex items-center gap-1 text-xs font-bold text-[#762F3B] dark:text-[#E89AA6]">
                           <AlertTriangle className="h-3.5 w-3.5" />
                           <span>Belum Lunas (Lewat Batas)</span>
                         </p>
                       ) : (
-                        <p className="mt-0.5 inline-flex items-center gap-1 text-xs font-bold text-[#7A5D24] dark:text-[#C6A66B]">
+                        <p className="mt-0.5 inline-flex items-center gap-1 text-xs font-bold text-[#8C6D32] dark:text-[#C6A66B]">
                           <Clock className="h-3.5 w-3.5" />
                           <span>
                             {t.status_lunas === 'sebagian'
@@ -684,14 +686,14 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
       {/* Riwayat Pembayaran & Status Verifikasi */}
       {anakList.length > 0 && (
         <section className="luxury-card min-w-0 overflow-hidden rounded-2xl">
-          <div className="border-b border-[#E5DCCB] p-5 sm:p-6 dark:border-[#C6A66B]/20">
+          <div className="border-b border-border/60 p-5 sm:p-6">
             <p className="text-[11px] font-bold uppercase tracking-[0.15em] text-[#C6A66B]">
               Arsip &amp; Status Verifikasi
             </p>
-            <h2 className="mt-0.5 text-base font-bold text-[#123D32] dark:text-[#F8F5ED]">
+            <h2 className="mt-0.5 text-base font-bold text-foreground">
               Riwayat Pembayaran Putra
             </h2>
-            <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+            <p className="mt-0.5 text-xs text-muted-foreground">
               Menampilkan seluruh pengajuan dan pembayaran resmi beserta status verifikasi Admin pondok.
             </p>
           </div>
@@ -703,7 +705,7 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
               description="Pengajuan pembayaran maupun pembayaran tunai yang tercatat akan muncul lengkap di sini."
             />
           ) : (
-            <div className="divide-y divide-[#E5DCCB]/70 dark:divide-[#C6A66B]/15">
+            <div className="divide-y divide-border/50">
               {paginatedHistory.map((p) => (
                 <div
                   key={p.id}
@@ -727,28 +729,28 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
                           {getStatusVerifikasiLabel(p.status_verifikasi)}
                         </span>
                       </span>
-                      <span className="text-xs font-bold text-[#194B3C] tabular-nums dark:text-[#C6A66B]">
+                      <span className="text-xs font-bold text-primary tabular-nums">
                         {p.nomor_kuitansi}
                       </span>
                     </div>
 
-                    <p className="text-sm font-bold text-[#252822] dark:text-[#F8F5ED]">
+                    <p className="text-sm font-bold text-foreground">
                       {p.nama_santri} · {p.jenis_pembayaran}
                     </p>
-                    <p className="text-xs text-[#5A5C52] tabular-nums dark:text-[#C9C2B0]">
+                    <p className="text-xs text-muted-foreground tabular-nums">
                       {p.metode_pembayaran} ·{' '}
                       {formatTanggalIndonesia(p.tanggal_bayar)}
                       {p.catatan_wali ? ` · Catatan: ${p.catatan_wali}` : ''}
                     </p>
                     {p.status_verifikasi === 'ditolak' && p.alasan_penolakan && (
-                      <p className="text-xs font-semibold text-[#762F3B] dark:text-[#F0ABB6]">
+                      <p className="text-xs font-semibold text-[#762F3B] dark:text-[#E89AA6]">
                         Alasan penolakan: {p.alasan_penolakan}
                       </p>
                     )}
                   </div>
 
                   <div className="flex items-center justify-between gap-3 sm:flex-col sm:items-end">
-                    <p className="text-base font-bold text-[#123D32] tabular-nums dark:text-[#C6A66B]">
+                    <p className="text-base font-bold text-primary tabular-nums">
                       {formatRupiah(Number(p.nominal))}
                     </p>
                     {p.bukti_transfer && (
@@ -801,24 +803,24 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
                 <div className="luxury-surface-soft rounded-xl p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <p className="text-sm font-bold text-[#123D32] dark:text-[#F8F5ED]">
+                      <p className="text-sm font-bold text-foreground">
                         {selectedTunggakan.jenis_tagihan}
                       </p>
-                      <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+                      <p className="mt-0.5 text-xs text-muted-foreground">
                         {selectedTunggakan.keterangan}
                       </p>
                     </div>
-                    <span className="text-base font-bold text-[#123D32] tabular-nums dark:text-[#C6A66B]">
+                    <span className="text-base font-bold text-primary tabular-nums">
                       {sisa === 0 ? 'Rp0' : formatRupiah(sisa)}
                     </span>
                   </div>
 
                   <div className="mt-3">
-                    <div className="flex items-center justify-between text-[11px] text-[#5A5C52] dark:text-[#C9C2B0]">
+                    <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                       <span>Progres Pelunasan</span>
                       <span className="font-bold tabular-nums">{persen}%</span>
                     </div>
-                    <div className="mt-1 h-2.5 w-full overflow-hidden rounded-full bg-[#E5DCCB] dark:bg-[#0B261F]">
+                    <div className="mt-1 h-2.5 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
                       <motion.div
                         initial={
                           shouldReduceMotion ? { width: `${persen}%` } : { width: '0%' }
@@ -829,42 +831,42 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
                             ? { duration: 0 }
                             : { duration: 0.7, ease: [0.22, 1, 0.36, 1] }
                         }
-                        className="h-full bg-gradient-to-r from-[#123D32] to-[#C6A66B]"
+                        className="h-full bg-gradient-to-r from-[#123D32] via-[#194B3C] to-[#C6A66B]"
                       />
                     </div>
                   </div>
                 </div>
 
-                <dl className="divide-y divide-[#E5DCCB]/70 text-xs dark:divide-[#C6A66B]/15">
+                <dl className="divide-y divide-border/50 text-xs">
                   <div className="flex justify-between gap-4 py-2.5">
-                    <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">
+                    <dt className="text-muted-foreground">
                       Total Tagihan
                     </dt>
-                    <dd className="font-bold text-[#252822] tabular-nums dark:text-[#F8F5ED]">
+                    <dd className="font-bold text-foreground tabular-nums">
                       {formatRupiah(total)}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-4 py-2.5">
-                    <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">
+                    <dt className="text-muted-foreground">
                       Sudah Dibayar (Sah)
                     </dt>
-                    <dd className="font-bold text-[#194B3C] tabular-nums dark:text-[#C6A66B]">
+                    <dd className="font-bold text-[#123D32] dark:text-[#98E2C6] tabular-nums">
                       {formatRupiah(dibayar)}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-4 py-2.5">
-                    <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">
+                    <dt className="text-muted-foreground">
                       Sisa Tagihan
                     </dt>
-                    <dd className="font-bold text-[#762F3B] tabular-nums dark:text-[#C6A66B]">
+                    <dd className="font-bold text-[#762F3B] dark:text-[#E89AA6] tabular-nums">
                       {formatRupiah(sisa)}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-4 py-2.5">
-                    <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">
+                    <dt className="text-muted-foreground">
                       Batas Pembayaran
                     </dt>
-                    <dd className="tabular-nums text-[#252822] dark:text-[#F8F5ED]">
+                    <dd className="tabular-nums text-foreground">
                       {formatTanggalIndonesia(
                         selectedTunggakan.batas_pembayaran
                       )}
@@ -872,14 +874,14 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
                   </div>
                 </dl>
 
-                <div className="rounded-xl border border-[#C6A66B]/45 bg-[#123D32] p-4 text-xs text-[#FFFDF8]">
+                <div className="rounded-2xl border border-[#C6A66B]/35 bg-gradient-to-br from-[#123D32] via-[#194B3C] to-[#0B261F] p-4 text-xs text-white shadow-md">
                   <p className="font-bold text-[#C6A66B]">
                     Cara Pembayaran Administrasi
                   </p>
-                  <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[#E5DCCB]">
+                  <ul className="mt-1.5 list-disc space-y-1 pl-4 text-white/85">
                     <li>
                       <strong>Transfer BSI:</strong> Transfer ke{' '}
-                      <span className="font-bold tabular-nums text-[#FFFDF8]">
+                      <span className="font-bold tabular-nums text-white">
                         {rekeningBsi?.nomor_rekening ?? '7123456789'}
                       </span>{' '}
                       ({rekeningBsi?.atas_nama ?? "Pondok Pesantren Ulumul Qur'an Putra"}), lalu unggah bukti transfer pada form pembayaran.
@@ -890,7 +892,7 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
                   </ul>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#E5DCCB] pt-4 dark:border-[#C6A66B]/20">
+                <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border/60 pt-4">
                   {sisa > 0 && selectedTunggakan.status_lunas !== 'lunas' && (
                     <button
                       type="button"
@@ -936,28 +938,28 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
           <form onSubmit={handleSubmitPayment} className="space-y-4 text-xs">
             <div className="luxury-surface-soft rounded-xl p-3.5 space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[#5A5C52] dark:text-[#C9C2B0]">
+                <span className="text-muted-foreground">
                   Sisa Tagihan Saat Ini
                 </span>
-                <span className="text-sm font-bold text-[#762F3B] tabular-nums dark:text-[#C6A66B]">
+                <span className="text-sm font-bold text-[#762F3B] dark:text-[#E89AA6] tabular-nums">
                   {formatRupiah(Number(payTarget.sisa_nominal))}
                 </span>
               </div>
               {payTargetPending > 0 && (
                 <div className="flex items-center justify-between gap-2 text-[11px]">
-                  <span className="text-[#7A5D24] dark:text-[#E2C893]">
+                  <span className="text-[#8C6D32] dark:text-[#C6A66B]">
                     Menunggu Verifikasi Admin
                   </span>
-                  <span className="font-bold tabular-nums text-[#7A5D24] dark:text-[#E2C893]">
+                  <span className="font-bold tabular-nums text-[#8C6D32] dark:text-[#C6A66B]">
                     {formatRupiah(payTargetPending)}
                   </span>
                 </div>
               )}
-              <div className="flex items-center justify-between gap-2 text-[11px] border-t border-[#E5DCCB]/70 pt-1.5 dark:border-[#C6A66B]/15">
-                <span className="text-[#5A5C52] dark:text-[#C9C2B0]">
+              <div className="flex items-center justify-between gap-2 text-[11px] border-t border-border/50 pt-1.5">
+                <span className="text-muted-foreground">
                   Maksimal Dapat Dibayar Saat Ini
                 </span>
-                <span className="font-bold tabular-nums text-[#123D32] dark:text-[#F8F5ED]">
+                <span className="font-bold tabular-nums text-foreground">
                   {formatRupiah(
                     Math.max(
                       0,
@@ -971,7 +973,7 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
             {payError && (
               <div
                 role="alert"
-                className="flex items-start gap-2 rounded-xl border border-[#762F3B]/45 bg-[#762F3B]/10 px-3.5 py-2.5 text-xs text-[#762F3B] dark:bg-[#2A1418] dark:text-[#F0ABB6]"
+                className="flex items-start gap-2 rounded-xl border border-[#762F3B]/35 bg-[#762F3B]/10 px-3.5 py-2.5 text-xs text-[#762F3B] dark:border-[#E89AA6]/35 dark:bg-[#762F3B]/25 dark:text-[#E89AA6]"
               >
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>{payError}</span>
@@ -979,7 +981,7 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
             )}
 
             <div>
-              <label className="mb-1.5 block font-semibold text-[#123D32] dark:text-[#E5DCCB]">
+              <label className="mb-1.5 block font-semibold text-foreground">
                 Metode Pembayaran
               </label>
               <div className="grid grid-cols-2 gap-2">
@@ -991,10 +993,10 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
                       setPayMetode(m);
                       setPayError('');
                     }}
-                    className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition-colors ${
+                    className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition-all ${
                       payMetode === m
-                        ? 'border-[#C6A66B] bg-[#123D32] text-[#FFFDF8]'
-                        : 'border-[#E5DCCB] bg-[#FFFDF8] text-[#252822] hover:bg-[#F2ECE0] dark:border-[#C6A66B]/25 dark:bg-[#0B261F] dark:text-[#F8F5ED]'
+                        ? 'border-[#C6A66B]/60 bg-[#123D32] text-[#FFFDF8] shadow-sm dark:bg-[#194B3C] dark:text-[#C6A66B]'
+                        : 'border-[#E5DCCB] bg-[#F2ECE0] dark:border-[#C6A66B]/20 dark:bg-[#0B261F] text-foreground hover:bg-[#E5DCCB]/70 dark:hover:bg-[#16473A]'
                     }`}
                   >
                     {m}
@@ -1004,7 +1006,7 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
             </div>
 
             {payMetode === 'Transfer BSI' && rekeningBsi && (
-              <div className="rounded-xl border border-[#C6A66B]/45 bg-[#123D32] p-3.5 text-[#FFFDF8]">
+              <div className="rounded-2xl border border-[#C6A66B]/35 bg-gradient-to-br from-[#123D32] via-[#194B3C] to-[#0B261F] p-3.5 text-white shadow-sm">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-[#C6A66B]">
                   Tujuan Transfer ({rekeningBsi.nama_bank})
                 </p>
@@ -1013,7 +1015,7 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
                     <p className="text-sm font-bold tabular-nums">
                       {rekeningBsi.nomor_rekening}
                     </p>
-                    <p className="text-[11px] text-[#E5DCCB]">
+                    <p className="text-[11px] text-white/80">
                       a.n. {rekeningBsi.atas_nama}
                     </p>
                   </div>
@@ -1029,7 +1031,7 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
                         message: 'Nomor rekening BSI disalin.',
                       });
                     }}
-                    className="rounded-lg border border-[#C6A66B]/50 bg-[#0B261F]/70 px-2.5 py-1 text-[11px] font-bold text-[#FFFDF8]"
+                    className="rounded-lg border border-[#C6A66B]/50 bg-[#0B261F]/60 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#0B261F]"
                   >
                     Salin
                   </button>
@@ -1042,7 +1044,7 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
                 <div className="mb-1.5 flex items-center justify-between gap-2">
                   <label
                     htmlFor="wali-pay-nominal"
-                    className="font-semibold text-[#123D32] dark:text-[#E5DCCB]"
+                    className="font-semibold text-foreground"
                   >
                     Nominal Pembayaran (Rp)
                   </label>
@@ -1053,9 +1055,11 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
                         0,
                         Number(payTarget.sisa_nominal) - payTargetPending
                       );
-                      setPayNominalInput(String(maxAvail));
+                      setPayNominalInput(
+                        maxAvail > 0 ? formatRibuanInput(maxAvail) : ''
+                      );
                     }}
-                    className="text-[11px] font-bold text-[#194B3C] underline dark:text-[#C6A66B]"
+                    className="text-[11px] font-bold text-primary underline"
                   >
                     Isi Sisa Penuh
                   </button>
@@ -1067,10 +1071,10 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
                   required
                   value={payNominalInput}
                   onChange={(e) => {
-                    setPayNominalInput(e.target.value.replace(/[^\d]/g, ''));
+                    setPayNominalInput(formatRibuanInput(e.target.value));
                     setPayError('');
                   }}
-                  placeholder="Contoh: 1150000"
+                  placeholder="Contoh: 1.150.000"
                   className="luxury-input px-3 py-2 text-sm font-bold tabular-nums"
                 />
               </div>
@@ -1078,7 +1082,7 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
               <div>
                 <label
                   htmlFor="wali-pay-tanggal"
-                  className="mb-1.5 block font-semibold text-[#123D32] dark:text-[#E5DCCB]"
+                  className="mb-1.5 block font-semibold text-foreground"
                 >
                   Tanggal Transfer / Bayar
                 </label>
@@ -1096,7 +1100,7 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
             {payNominalInput && payTargetValidation && !payTargetValidation.ok && (
               <div
                 role="alert"
-                className="flex items-start gap-2 rounded-xl border border-[#762F3B]/45 bg-[#762F3B]/10 px-3 py-2 text-[11px] font-semibold text-[#762F3B] dark:text-[#F0ABB6]"
+                className="flex items-start gap-2 rounded-xl border border-[#762F3B]/35 bg-[#762F3B]/10 px-3 py-2 text-[11px] font-semibold text-[#762F3B] dark:text-[#E89AA6]"
               >
                 <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <span>{payTargetValidation.error}</span>
@@ -1104,7 +1108,7 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
             )}
 
             {payTargetSimulation?.ok && (
-              <div className="rounded-xl border border-[#194B3C]/30 bg-[#194B3C]/10 px-3 py-2 text-[11px] text-[#123D32] dark:border-[#C6A66B]/30 dark:bg-[#194B3C]/30 dark:text-[#E5DCCB]">
+              <div className="rounded-xl border border-[#194B3C]/30 bg-[#194B3C]/10 px-3 py-2 text-[11px] text-[#123D32] dark:border-[#C6A66B]/30 dark:bg-[#194B3C]/50 dark:text-[#98E2C6]">
                 Estimasi setelah diverifikasi Admin: sisa tagihan menjadi{' '}
                 <strong className="tabular-nums">
                   {formatRupiah(payTargetSimulation.sisaBaru ?? 0)}
@@ -1122,22 +1126,22 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
             <div>
               <label
                 htmlFor="wali-pay-proof"
-                className="mb-1.5 block font-semibold text-[#123D32] dark:text-[#E5DCCB]"
+                className="mb-1.5 block font-semibold text-foreground"
               >
                 Unggah Bukti Transfer{' '}
                 {payMetode === 'Transfer BSI' ? '(Wajib)' : '(Opsional)'}
               </label>
               <label
                 htmlFor="wali-pay-proof"
-                className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#C6A66B]/60 bg-[#F2ECE0]/50 px-4 py-4 text-center transition-colors hover:bg-[#F2ECE0] dark:bg-[#0B261F]/60 dark:hover:bg-[#0B261F]"
+                className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#C6A66B]/55 bg-[#F2ECE0]/70 dark:bg-[#16473A]/70 px-4 py-4 text-center transition-colors hover:bg-[#F2ECE0] dark:hover:bg-[#16473A]"
               >
                 <Upload className="h-5 w-5 text-[#C6A66B]" />
-                <span className="font-semibold text-[#123D32] dark:text-[#F8F5ED]">
+                <span className="font-semibold text-foreground">
                   {proofFile
                     ? `${proofFile.name} (${Math.round(proofFile.size / 1024)} KB)`
                     : 'Klik untuk pilih foto / PDF bukti transfer (maks. 5 MB)'}
                 </span>
-                <span className="text-[11px] text-[#5A5C52] dark:text-[#C9C2B0]">
+                <span className="text-[11px] text-muted-foreground">
                   Format didukung: JPG, PNG, WEBP, PDF
                 </span>
                 <input
@@ -1149,11 +1153,11 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
                 />
               </label>
               {proofPreviewUrl && (
-                <div className="mt-2 overflow-hidden rounded-xl border border-[#E5DCCB] dark:border-[#C6A66B]/25">
+                <div className="mt-2 overflow-hidden rounded-xl border border-border/60">
                   <img
                     src={proofPreviewUrl}
                     alt="Pratinjau bukti transfer"
-                    className="max-h-48 w-full object-contain bg-[#F2ECE0]/40 dark:bg-[#0B261F]"
+                    className="max-h-48 w-full object-contain bg-black/5 dark:bg-white/5"
                   />
                 </div>
               )}
@@ -1162,7 +1166,7 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
             <div>
               <label
                 htmlFor="wali-pay-catatan"
-                className="mb-1.5 block font-semibold text-[#123D32] dark:text-[#E5DCCB]"
+                className="mb-1.5 block font-semibold text-foreground"
               >
                 Catatan Tambahan (Opsional)
               </label>
@@ -1177,7 +1181,7 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
               />
             </div>
 
-            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#E5DCCB] pt-4 dark:border-[#C6A66B]/20">
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border/60 pt-4">
               <button
                 type="button"
                 disabled={submittingPay}
@@ -1224,7 +1228,7 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
             <div className="luxury-skeleton h-52 rounded-xl" />
           )}
           {proofViewerError && (
-            <div className="rounded-xl border border-[#762F3B]/45 bg-[#762F3B]/10 p-3 text-[#762F3B] dark:text-[#F0ABB6]">
+            <div className="rounded-xl border border-[#762F3B]/35 bg-[#762F3B]/10 p-3 text-[#762F3B] dark:text-[#E89AA6]">
               {proofViewerError}
             </div>
           )}
@@ -1233,16 +1237,16 @@ export function WaliTunggakanPage({ onBack }: WaliTunggakanPageProps) {
               <iframe
                 src={proofViewerUrl}
                 title="Bukti transfer PDF"
-                className="h-96 w-full rounded-xl border border-[#E5DCCB]"
+                className="h-96 w-full rounded-xl border border-border/60"
               />
             ) : (
               <img
                 src={proofViewerUrl}
                 alt="Bukti transfer santri"
-                className="max-h-[420px] w-full rounded-xl border border-[#E5DCCB] object-contain bg-[#F2ECE0]/40 dark:bg-[#0B261F]"
+                className="max-h-[420px] w-full rounded-xl border border-border/60 object-contain bg-black/5 dark:bg-white/5"
               />
             ))}
-          <div className="flex justify-end border-t border-[#E5DCCB] pt-3 dark:border-[#C6A66B]/20">
+          <div className="flex justify-end border-t border-border/60 pt-3">
             <button
               type="button"
               onClick={() => setProofViewerTx(null)}

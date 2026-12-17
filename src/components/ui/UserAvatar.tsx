@@ -45,7 +45,7 @@ export function UserAvatar({
   if (showImage) {
     return (
       <div
-        className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#C6A66B]/65 bg-[#F2ECE0] dark:border-[#C6A66B]/55 dark:bg-[#0B261F] ${sizeClass} ${className}`}
+        className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#C6A66B]/45 bg-[#FFFDF8] dark:bg-[#0B261F] ${sizeClass} ${className}`}
       >
         <img
           src={src!}
@@ -61,7 +61,7 @@ export function UserAvatar({
   return (
     <div
       aria-label={alt ?? `Avatar ${name}`}
-      className={`inline-flex shrink-0 select-none items-center justify-center rounded-full border border-[#C6A66B]/55 font-bold tracking-tight shadow-xs ${sizeClass} ${toneClass} ${className}`}
+      className={`inline-flex shrink-0 select-none items-center justify-center rounded-full border border-[#C6A66B]/40 font-bold tracking-tight shadow-xs ${sizeClass} ${toneClass} ${className}`}
     >
       <span>{initials}</span>
     </div>

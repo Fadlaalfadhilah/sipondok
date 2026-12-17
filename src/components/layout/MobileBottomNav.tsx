@@ -50,7 +50,7 @@ export function MobileBottomNav({
   return (
     <nav
       aria-label="Navigasi cepat mobile"
-      className="fixed inset-x-0 bottom-0 z-30 flex h-14 items-center justify-around border-t border-border bg-card/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 flex h-14 items-center justify-around border-t border-[#E5DCCB] bg-[#FFFDF8] px-1 pb-[env(safe-area-inset-bottom)] shadow-sm dark:border-[#C6A66B]/20 dark:bg-[#0B261F] lg:hidden"
     >
       {items.map((item) => {
         const Icon = item.icon;
@@ -60,16 +60,16 @@ export function MobileBottomNav({
             key={item.id}
             type="button"
             onClick={() => onSelectRoute(item.id)}
-            className={`relative flex min-h-[44px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-1 text-[10px] sm:text-[11px] font-semibold transition-colors ${
+            className={`relative flex min-h-[44px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1 text-[10px] sm:text-[11px] font-semibold transition-colors ${
               active
-                ? 'text-primary'
+                ? 'text-[#123D32] dark:text-[#C6A66B]'
                 : 'text-muted-foreground hover:text-foreground'
             }`}
           >
             {active && (
               <span
                 aria-hidden="true"
-                className="absolute top-0 h-[2px] w-7 bg-[#C6A66B]"
+                className="absolute top-0 h-[2.5px] w-7 rounded-full bg-[#123D32] dark:bg-[#C6A66B]"
               />
             )}
             <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />

@@ -71,7 +71,7 @@ export function SidebarProvider({
     <SidebarContext.Provider value={value}>
       <div
         data-slot="sidebar-wrapper"
-        className="flex min-h-screen w-full bg-background text-foreground"
+        className="flex min-h-screen w-full bg-[#F8F5ED] text-foreground dark:bg-[#0B261F]"
       >
         {children}
       </div>
@@ -99,12 +99,12 @@ export function Sidebar({ children, className }: SidebarProps) {
 
   return (
     <>
-      {/* Desktop Fixed Rail / Expanded Sidebar */}
+      {/* Desktop Flush Deep-Emerald Sidebar */}
       <aside
         data-slot="sidebar"
         data-state={open ? 'expanded' : 'collapsed'}
         className={cn(
-          'hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:flex-col border-r border-[var(--sidebar-border)] bg-[var(--sidebar)] text-[var(--sidebar-foreground)] transition-[width] duration-250 ease-out',
+          'hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:flex-col border-r border-[#C6A66B]/20 bg-[#0B261F] text-[#FFFDF8] transition-[width] duration-200 ease-out',
           open ? 'lg:w-64' : 'lg:w-[72px]',
           className
         )}
@@ -126,7 +126,7 @@ export function Sidebar({ children, className }: SidebarProps) {
               animate={{ opacity: 1 }}
               exit={shouldReduceMotion ? undefined : { opacity: 0 }}
               transition={{ duration: shouldReduceMotion ? 0 : 0.18 }}
-              className="fixed inset-0 bg-[#0B261F]/70 backdrop-blur-[2px]"
+              className="fixed inset-0 bg-black/55"
               onClick={() => setOpenMobile(false)}
               aria-hidden="true"
             />
@@ -139,7 +139,7 @@ export function Sidebar({ children, className }: SidebarProps) {
                 ease: [0.22, 1, 0.36, 1],
               }}
               className={cn(
-                'relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r border-[var(--sidebar-border)] bg-[var(--sidebar)] text-[var(--sidebar-foreground)]',
+                'relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r border-[#C6A66B]/25 bg-[#0B261F] text-[#FFFDF8] shadow-2xl',
                 className
               )}
             >
@@ -164,12 +164,12 @@ export function SidebarInset({
     <div
       data-slot="sidebar-inset"
       className={cn(
-        'flex min-h-screen min-w-0 flex-1 flex-col transition-[padding] duration-250 ease-out',
+        'flex min-h-screen min-w-0 flex-1 flex-col transition-[padding] duration-200 ease-out',
         open ? 'lg:pl-64' : 'lg:pl-[72px]',
         className
       )}
     >
-      <div className="flex min-h-screen min-w-0 flex-1 flex-col bg-background lg:m-2 lg:min-h-[calc(100vh-1rem)] lg:border lg:border-border lg:bg-background">
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col bg-[#F8F5ED] dark:bg-[#0B261F]">
         {children}
       </div>
     </div>
@@ -200,7 +200,7 @@ export function SidebarTrigger({
             : 'Perluas sidebar'
       }
       className={cn(
-        'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground transition-colors hover:border-[#C6A66B] hover:bg-secondary cursor-pointer',
+        'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#E5DCCB] bg-[#FFFDF8] text-[#123D32] transition-colors hover:border-[#C6A66B] hover:bg-[#F2ECE0] dark:border-[#C6A66B]/25 dark:bg-[#0B261F] dark:text-[#C6A66B] dark:hover:bg-[#16473A] cursor-pointer',
         className
       )}
       {...props}
@@ -217,7 +217,7 @@ export function SidebarHeader({
   return (
     <div
       data-slot="sidebar-header"
-      className={cn('shrink-0 border-b border-[var(--sidebar-border)]', className)}
+      className={cn('shrink-0 border-b border-[#C6A66B]/20', className)}
       {...props}
     />
   );
@@ -243,10 +243,7 @@ export function SidebarFooter({
   return (
     <div
       data-slot="sidebar-footer"
-      className={cn(
-        'shrink-0 border-t border-[var(--sidebar-border)] bg-black/15 p-3',
-        className
-      )}
+      className={cn('shrink-0 border-t border-[#C6A66B]/20 p-3', className)}
       {...props}
     />
   );
@@ -273,7 +270,7 @@ export function SidebarGroupLabel({
     <p
       data-slot="sidebar-group-label"
       className={cn(
-        'px-3 pb-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#C6A66B]/85',
+        'px-3 pb-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#C6A66B]/90',
         className
       )}
       {...props}

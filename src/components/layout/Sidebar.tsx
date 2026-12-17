@@ -2,19 +2,15 @@ import { useEffect, useState } from 'react';
 import {
   BarChart3,
   BellRing,
-  BookOpen,
   Building2,
   ChevronDown,
-  Database,
   FileSpreadsheet,
-  FileText,
   History,
   Home,
   LayoutDashboard,
   LogOut,
   Megaphone,
   ReceiptText,
-  ShieldCheck,
   User,
   UserCheck,
   Users,
@@ -81,17 +77,6 @@ const ADMIN_GROUPS: Array<{
       { id: 'riwayat', label: 'Riwayat', icon: History },
     ],
   },
-  {
-    key: 'sistem',
-    label: 'Sistem & Dokumentasi',
-    items: [
-      { id: 'pengguna', label: 'Manajemen Pengguna', icon: ShieldCheck },
-      { id: 'profil', label: 'Profil Saya', icon: User },
-      { id: 'pengaturan-supabase', label: 'Status Supabase', icon: Database },
-      { id: 'panduan-supabase', label: 'Panduan Supabase', icon: BookOpen },
-      { id: 'rencana-apsi', label: 'Analisis & Rencana APSI', icon: FileText },
-    ],
-  },
 ];
 
 const WALI_NAV: NavItem<WaliRoute>[] = [
@@ -117,7 +102,6 @@ export function Sidebar({
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
     lembaga: true,
     keuangan: false,
-    sistem: false,
   });
 
   useEffect(() => {
@@ -142,10 +126,10 @@ export function Sidebar({
 
   return (
     <PrimitiveSidebar>
-      {/* Top Champagne Gold hairline rule */}
+      {/* Top Gold hairline */}
       <div
         aria-hidden="true"
-        className="h-[2px] w-full shrink-0 bg-gradient-to-r from-[#C6A66B]/30 via-[#C6A66B] to-[#C6A66B]/30"
+        className="h-[2px] w-full shrink-0 bg-gradient-to-r from-[#123D32] via-[#C6A66B] to-[#123D32]"
       />
 
       {/* Brand Header */}
@@ -195,14 +179,14 @@ export function Sidebar({
                       type="button"
                       onClick={() => toggleGroup(group.key)}
                       aria-expanded={isOpen}
-                      className="flex w-full items-center justify-between px-2.5 pb-1.5 text-left cursor-pointer"
+                      className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-[#194B3C]/60 cursor-pointer"
                     >
                       <SidebarGroupLabel className="p-0">
                         {group.label}
                       </SidebarGroupLabel>
                       <ChevronDown
                         className={cn(
-                          'h-3.5 w-3.5 text-[#C6A66B]/75 transition-transform duration-200',
+                          'h-3.5 w-3.5 text-[#C6A66B] transition-transform duration-200',
                           isOpen ? 'rotate-0' : '-rotate-90'
                         )}
                       />
@@ -227,7 +211,7 @@ export function Sidebar({
                             : { opacity: 0, height: 0 }
                         }
                         transition={{ duration: 0.16 }}
-                        className="space-y-0.5 overflow-hidden"
+                        className="mt-1 space-y-1 overflow-hidden"
                       >
                         {group.items.map((item) => {
                           const Icon = item.icon;
@@ -240,17 +224,17 @@ export function Sidebar({
                                 title={isCompact ? item.label : undefined}
                                 onClick={() => handleNavigate(item.id)}
                                 className={cn(
-                                  'relative flex w-full items-center gap-3 rounded-lg py-2 text-[13px] font-medium transition-colors whitespace-nowrap cursor-pointer',
+                                  'group relative flex w-full items-center gap-3 rounded-xl py-2.5 text-[13px] font-medium transition-colors whitespace-nowrap cursor-pointer',
                                   isCompact ? 'justify-center px-2' : 'px-3',
                                   active
-                                    ? 'border border-[#C6A66B]/55 bg-[#194B3C] text-[#FFFDF8]'
-                                    : 'border border-transparent text-[#E5DCCB]/85 hover:bg-[#194B3C]/65 hover:text-[#FFFDF8]'
+                                    ? 'border border-[#C6A66B]/45 bg-[#194B3C] text-[#FFFDF8] shadow-xs'
+                                    : 'border border-transparent text-[#E5DCCB] hover:bg-[#194B3C]/55 hover:text-[#FFFDF8]'
                                 )}
                               >
                                 {active && !isCompact && (
                                   <span
                                     aria-hidden="true"
-                                    className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-sm bg-[#C6A66B]"
+                                    className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[#C6A66B]"
                                   />
                                 )}
                                 <Icon
@@ -258,7 +242,7 @@ export function Sidebar({
                                     'h-4 w-4 shrink-0',
                                     active
                                       ? 'text-[#C6A66B]'
-                                      : 'text-[#C9C2B0]'
+                                      : 'text-[#C9C2B0] group-hover:text-[#FFFDF8]'
                                   )}
                                 />
                                 {!isCompact && (
@@ -292,23 +276,25 @@ export function Sidebar({
                       title={isCompact ? item.label : undefined}
                       onClick={() => handleNavigate(item.id)}
                       className={cn(
-                        'relative flex w-full items-center gap-3 rounded-lg py-2.5 text-[13px] font-medium transition-colors whitespace-nowrap cursor-pointer',
+                        'group relative flex w-full items-center gap-3 rounded-xl py-2.5 text-[13px] font-medium transition-colors whitespace-nowrap cursor-pointer',
                         isCompact ? 'justify-center px-2' : 'px-3',
                         active
-                          ? 'border border-[#C6A66B]/55 bg-[#194B3C] text-[#FFFDF8]'
-                          : 'border border-transparent text-[#E5DCCB]/85 hover:bg-[#194B3C]/65 hover:text-[#FFFDF8]'
+                          ? 'border border-[#C6A66B]/45 bg-[#194B3C] text-[#FFFDF8] shadow-xs'
+                          : 'border border-transparent text-[#E5DCCB] hover:bg-[#194B3C]/55 hover:text-[#FFFDF8]'
                       )}
                     >
                       {active && !isCompact && (
                         <span
                           aria-hidden="true"
-                          className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-sm bg-[#C6A66B]"
+                          className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[#C6A66B]"
                         />
                       )}
                       <Icon
                         className={cn(
                           'h-4 w-4 shrink-0',
-                          active ? 'text-[#C6A66B]' : 'text-[#C9C2B0]'
+                          active
+                            ? 'text-[#C6A66B]'
+                            : 'text-[#C9C2B0] group-hover:text-[#FFFDF8]'
                         )}
                       />
                       {!isCompact && (
@@ -329,7 +315,7 @@ export function Sidebar({
           <button
             type="button"
             onClick={() => handleNavigate(isAdmin ? 'profil' : 'wali-profil')}
-            className="flex w-full items-center gap-2.5 rounded-lg border border-transparent px-2 py-1.5 text-left transition-colors hover:border-[#C6A66B]/30 hover:bg-[#194B3C]/70"
+            className="flex w-full items-center gap-2.5 rounded-xl border border-[#C6A66B]/20 bg-[#123D32]/70 px-2.5 py-2 text-left transition-colors hover:border-[#C6A66B]/45 hover:bg-[#194B3C]"
           >
             <UserAvatar
               name={user.nama_lengkap}
@@ -372,7 +358,7 @@ export function Sidebar({
             onLogout();
           }}
           title={isCompact ? 'Keluar Akun' : undefined}
-          className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#C6A66B]/30 bg-[#194B3C]/80 px-3 py-2 text-xs font-semibold text-[#F8F5ED] transition-colors hover:border-[#C6A66B] hover:bg-[#762F3B] hover:text-[#FFFDF8] cursor-pointer"
+          className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#C6A66B]/25 bg-[#123D32] px-3 py-2 text-xs font-semibold text-[#FFFDF8] transition-colors hover:border-[#C6A66B]/55 hover:bg-[#762F3B] cursor-pointer"
         >
           <LogOut className="h-3.5 w-3.5 shrink-0" />
           {!isCompact && <span>Keluar Akun</span>}

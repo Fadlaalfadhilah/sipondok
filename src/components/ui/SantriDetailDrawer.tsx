@@ -114,7 +114,7 @@ export function SantriDetailDrawer() {
         </div>
       ) : (
         <div className="space-y-6">
-          <div className="luxury-surface-soft rounded-xl p-4">
+          <div className="luxury-surface-soft rounded-2xl p-4">
             <div className="flex items-start gap-3.5">
               <UserAvatar
                 name={santri.nama_santri}
@@ -124,13 +124,13 @@ export function SantriDetailDrawer() {
                 alt={`Foto santri ${santri.nama_santri}`}
               />
               <div className="min-w-0 flex-1 space-y-1">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#C6A66B]">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8C6D32] dark:text-[#C6A66B]">
                   Wali Santri Penanggung Jawab
                 </p>
-                <p className="text-sm font-bold text-[#252822] dark:text-[#F8F5ED]">
+                <p className="text-sm font-bold text-foreground">
                   {santri.nama_wali}
                 </p>
-                <div className="flex flex-wrap items-center gap-2 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                   <span className="inline-flex items-center gap-1 tabular-nums">
                     <Phone className="h-3.5 w-3.5 text-[#C6A66B]" />
                     {santri.no_wa_wali}
@@ -139,7 +139,7 @@ export function SantriDetailDrawer() {
                   <span
                     className={
                       waValid
-                        ? 'font-semibold text-[#194B3C] dark:text-[#D5EFE4]'
+                        ? 'font-semibold text-[#123D32] dark:text-[#98E2C6]'
                         : 'font-semibold text-[#762F3B] dark:text-[#E89AA6]'
                     }
                   >
@@ -157,27 +157,27 @@ export function SantriDetailDrawer() {
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="luxury-card rounded-xl p-3.5">
-              <p className="text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+            <div className="luxury-card rounded-2xl p-3.5">
+              <p className="text-xs text-muted-foreground">
                 Sisa Tunggakan
               </p>
               <p className="mt-1 text-sm font-bold text-[#762F3B] tabular-nums dark:text-[#E89AA6]">
                 {formatRupiah(totalTunggakan)}
               </p>
             </div>
-            <div className="luxury-card rounded-xl p-3.5">
-              <p className="text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+            <div className="luxury-card rounded-2xl p-3.5">
+              <p className="text-xs text-muted-foreground">
                 Saldo Tabungan
               </p>
-              <p className="mt-1 text-sm font-bold text-[#123D32] tabular-nums dark:text-[#C6A66B]">
+              <p className="mt-1 text-sm font-bold text-primary tabular-nums">
                 {formatRupiah(Number(santri.saldo_tabungan))}
               </p>
             </div>
-            <div className="luxury-card rounded-xl p-3.5">
-              <p className="text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+            <div className="luxury-card rounded-2xl p-3.5">
+              <p className="text-xs text-muted-foreground">
                 Total Bayar Sah
               </p>
-              <p className="mt-1 text-sm font-bold text-[#252822] tabular-nums dark:text-[#F8F5ED]">
+              <p className="mt-1 text-sm font-bold text-foreground tabular-nums">
                 {formatRupiah(totalPembayaran)}
               </p>
             </div>
@@ -190,7 +190,7 @@ export function SantriDetailDrawer() {
                 closeSantriDetail();
                 navigateWithIntent('santri', { editSantriId: santri.id });
               }}
-              className="luxury-btn-outline inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold whitespace-nowrap"
+              className="luxury-btn-outline inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold whitespace-nowrap"
             >
               <Edit3 className="h-3.5 w-3.5" />
               <span>Edit Data Santri</span>
@@ -201,7 +201,7 @@ export function SantriDetailDrawer() {
                 closeSantriDetail();
                 navigateWithIntent('pembayaran', { santriId: santri.id });
               }}
-              className="luxury-btn-emerald inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold whitespace-nowrap"
+              className="luxury-btn-emerald inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold whitespace-nowrap"
             >
               <CreditCard className="h-3.5 w-3.5" />
               <span>Catat Pembayaran</span>
@@ -212,7 +212,7 @@ export function SantriDetailDrawer() {
                 closeSantriDetail();
                 navigateWithIntent('tabungan', { santriId: santri.id });
               }}
-              className="luxury-btn-outline inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold whitespace-nowrap"
+              className="luxury-btn-outline inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold whitespace-nowrap"
             >
               <Wallet className="h-3.5 w-3.5" />
               <span>Kelola Tabungan</span>
@@ -220,7 +220,7 @@ export function SantriDetailDrawer() {
           </div>
 
           <div>
-            <div className="grid grid-cols-3 gap-1 rounded-xl border border-[#E5DCCB] bg-[#F8F5ED] p-1 dark:border-[#C6A66B]/25 dark:bg-[#0B261F]">
+            <div className="grid grid-cols-3 gap-1 rounded-xl border border-[#E5DCCB] bg-[#F2ECE0] p-1 dark:border-[#C6A66B]/20 dark:bg-[#0B261F]">
               {(
                 [
                   { id: 'tunggakan', label: `Tagihan (${tunggakan.length})` },
@@ -232,10 +232,10 @@ export function SantriDetailDrawer() {
                   key={t.id}
                   type="button"
                   onClick={() => setTab(t.id)}
-                  className={`min-w-0 truncate rounded-lg px-2 py-1.5 text-[11px] sm:text-xs font-semibold transition-colors ${
+                  className={`min-w-0 truncate rounded-lg px-2 py-1.5 text-[11px] sm:text-xs font-semibold transition-all ${
                     tab === t.id
-                      ? 'bg-[#123D32] text-[#FFFDF8] shadow-xs dark:bg-[#C6A66B] dark:text-[#123D32]'
-                      : 'text-[#5A5C52] hover:text-[#252822] dark:text-[#C9C2B0] dark:hover:text-[#F8F5ED]'
+                      ? 'bg-[#123D32] text-[#FFFDF8] shadow-sm dark:bg-[#194B3C] dark:text-[#C6A66B]'
+                      : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
                   {t.label}
@@ -243,10 +243,10 @@ export function SantriDetailDrawer() {
               ))}
             </div>
 
-            <div className="luxury-card mt-4 divide-y divide-[#E5DCCB] rounded-xl dark:divide-[#C6A66B]/20">
+            <div className="luxury-card mt-4 divide-y divide-border/70 rounded-2xl">
               {tab === 'tunggakan' &&
                 (tunggakan.length === 0 ? (
-                  <p className="p-6 text-center text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+                  <p className="p-6 text-center text-xs text-muted-foreground">
                     Tidak ada catatan tagihan untuk santri ini.
                   </p>
                 ) : (
@@ -256,16 +256,16 @@ export function SantriDetailDrawer() {
                       className="flex items-start justify-between gap-3 p-3.5 text-xs"
                     >
                       <div>
-                        <p className="font-bold text-[#252822] dark:text-[#F8F5ED]">
+                        <p className="font-bold text-foreground">
                           {t.jenis_tagihan}
                         </p>
-                        <p className="text-[#5A5C52] dark:text-[#C9C2B0]">
+                        <p className="text-muted-foreground">
                           {t.keterangan} · Batas{' '}
                           {formatTanggalIndonesia(t.batas_pembayaran)}
                         </p>
                       </div>
-                      <div className="text-right shrink-0">
-                        <p className="font-bold text-[#252822] dark:text-[#F8F5ED] tabular-nums">
+                      <div className="shrink-0 text-right">
+                        <p className="font-bold text-foreground tabular-nums">
                           {t.status_lunas === 'lunas'
                             ? 'Lunas'
                             : formatRupiah(Number(t.sisa_nominal))}
@@ -282,7 +282,7 @@ export function SantriDetailDrawer() {
 
               {tab === 'pembayaran' &&
                 (pembayaran.length === 0 ? (
-                  <p className="p-6 text-center text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+                  <p className="p-6 text-center text-xs text-muted-foreground">
                     Belum ada riwayat pembayaran santri ini.
                   </p>
                 ) : (
@@ -293,22 +293,22 @@ export function SantriDetailDrawer() {
                     >
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <p className="font-bold text-[#252822] dark:text-[#F8F5ED]">
+                          <p className="font-bold text-foreground">
                             {p.jenis_pembayaran}
                           </p>
                           <span
-                            className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                            className={`rounded-lg px-1.5 py-0.5 text-[10px] font-bold ${
                               p.status_verifikasi === 'sah'
-                                ? 'bg-[#194B3C]/12 text-[#123D32] dark:bg-[#194B3C]/40 dark:text-[#D5EFE4]'
+                                ? 'bg-[#194B3C]/12 text-[#123D32] dark:bg-[#194B3C]/50 dark:text-[#98E2C6]'
                                 : p.status_verifikasi === 'menunggu_verifikasi'
-                                  ? 'bg-[#C6A66B]/20 text-[#8B6A2E] dark:text-[#E2C893]'
-                                  : 'bg-[#762F3B]/15 text-[#762F3B] dark:text-[#E89AA6]'
+                                  ? 'bg-[#C6A66B]/20 text-[#8C6D32] dark:text-[#C6A66B]'
+                                  : 'bg-[#762F3B]/12 text-[#762F3B] dark:bg-[#762F3B]/30 dark:text-[#E89AA6]'
                             }`}
                           >
                             {getStatusVerifikasiLabel(p.status_verifikasi)}
                           </span>
                         </div>
-                        <p className="text-[#5A5C52] dark:text-[#C9C2B0]">
+                        <p className="text-muted-foreground">
                           {p.nomor_kuitansi} · {p.metode_pembayaran} ·{' '}
                           {formatTanggalIndonesia(p.tanggal_bayar)}
                         </p>
@@ -319,7 +319,7 @@ export function SantriDetailDrawer() {
                             </p>
                           )}
                       </div>
-                      <p className="font-bold text-[#194B3C] dark:text-[#C6A66B] tabular-nums shrink-0">
+                      <p className="shrink-0 font-bold text-primary tabular-nums">
                         {formatRupiah(Number(p.nominal))}
                       </p>
                     </div>
@@ -328,7 +328,7 @@ export function SantriDetailDrawer() {
 
               {tab === 'tabungan' &&
                 (tabungan.length === 0 ? (
-                  <p className="p-6 text-center text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+                  <p className="p-6 text-center text-xs text-muted-foreground">
                     Belum ada mutasi tabungan santri ini.
                   </p>
                 ) : (
@@ -341,7 +341,7 @@ export function SantriDetailDrawer() {
                         <p
                           className={`inline-flex items-center gap-1 font-bold ${
                             tx.jenis_transaksi === 'setoran'
-                              ? 'text-[#194B3C] dark:text-[#C6A66B]'
+                              ? 'text-[#123D32] dark:text-[#98E2C6]'
                               : 'text-[#762F3B] dark:text-[#E89AA6]'
                           }`}
                         >
@@ -354,17 +354,17 @@ export function SantriDetailDrawer() {
                             ? 'Setoran'
                             : 'Penarikan'}
                         </p>
-                        <p className="text-[#5A5C52] dark:text-[#C9C2B0]">
+                        <p className="text-muted-foreground">
                           {formatTanggalIndonesia(tx.tanggal_transaksi)} ·{' '}
                           {tx.keterangan || '-'}
                         </p>
                       </div>
-                      <div className="text-right shrink-0">
-                        <p className="font-bold text-[#252822] dark:text-[#F8F5ED] tabular-nums">
+                      <div className="shrink-0 text-right">
+                        <p className="font-bold text-foreground tabular-nums">
                           {tx.jenis_transaksi === 'setoran' ? '+' : '-'}
                           {formatRupiah(Number(tx.nominal))}
                         </p>
-                        <p className="text-[#5A5C52] tabular-nums dark:text-[#C9C2B0]">
+                        <p className="text-muted-foreground tabular-nums">
                           Saldo {formatRupiah(Number(tx.saldo_baru))}
                         </p>
                       </div>

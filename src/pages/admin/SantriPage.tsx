@@ -350,7 +350,7 @@ export function SantriPage() {
       {loadError && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-2xl border border-[#762F3B]/45 bg-[#FFFDF8] px-4 py-3 text-xs text-[#762F3B] dark:bg-[#2A1418] dark:text-[#E89AA6]"
+          className="flex items-start gap-2.5 rounded-2xl border border-[#762F3B]/35 bg-[#762F3B]/10 px-4 py-3 text-xs text-[#762F3B] dark:border-[#E89AA6]/35 dark:bg-[#762F3B]/25 dark:text-[#E89AA6]"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{loadError}</span>
@@ -360,21 +360,21 @@ export function SantriPage() {
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         {/* Tabel & Pencarian Santri */}
         <section className="luxury-card xl:col-span-7 min-w-0 overflow-hidden rounded-2xl self-start">
-          <div className="border-b border-[#E5DCCB] p-4 sm:p-6 space-y-4 dark:border-[#C6A66B]/20">
+          <div className="border-b border-border/60 p-4 sm:p-6 space-y-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
                 <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#C6A66B]">
                   Buku Induk Santri
                 </p>
-                <h2 className="mt-0.5 text-base font-bold text-[#123D32] dark:text-[#FFFDF8]">
+                <h2 className="mt-0.5 text-base font-bold text-foreground">
                   Daftar &amp; Pencarian Data Santri
                 </h2>
-                <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+                <p className="mt-0.5 text-xs text-muted-foreground">
                   Klik nama santri untuk melihat profil lengkap. Penonaktifan hanya mengubah status tanpa menghapus riwayat transaksi.
                 </p>
               </div>
               <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
-                <span className="rounded-lg border border-[#E5DCCB] bg-[#F2ECE0] px-2.5 py-1 text-xs font-bold text-[#123D32] tabular-nums dark:border-[#C6A66B]/25 dark:bg-[#0B261F] dark:text-[#C6A66B]">
+                <span className="rounded-lg border border-[#E5DCCB] bg-[#F2ECE0] dark:border-[#C6A66B]/20 dark:bg-[#16473A] px-2.5 py-1 text-xs font-bold text-primary tabular-nums">
                   {filteredSantri.length} santri
                 </span>
                 <button
@@ -460,7 +460,7 @@ export function SantriPage() {
           </div>
 
           {/* Mobile Card View (< md) */}
-          <div className="md:hidden divide-y divide-[#E5DCCB]/70 dark:divide-[#C6A66B]/15">
+          <div className="md:hidden divide-y divide-border/50">
             {loading ? (
               <div className="p-4 space-y-3">
                 {[1, 2, 3].map((i) => (
@@ -492,11 +492,11 @@ export function SantriPage() {
                         />
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-xs font-bold text-[#123D32] tabular-nums dark:text-[#C6A66B]">
+                            <span className="text-xs font-bold text-primary tabular-nums">
                               {s.nomor_induk}
                             </span>
                             <span className="text-xs text-[#C6A66B]">·</span>
-                            <span className="text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+                            <span className="text-xs text-muted-foreground">
                               {s.kelas}
                             </span>
                             {hasDuplicateName && (
@@ -508,7 +508,7 @@ export function SantriPage() {
                           <button
                             type="button"
                             onClick={() => openSantriDetail(s.id)}
-                            className="mt-1 text-left text-sm font-bold text-[#252822] hover:text-[#123D32] dark:text-[#FFFDF8] dark:hover:text-[#C6A66B]"
+                            className="mt-1 text-left text-sm font-bold text-foreground hover:text-primary"
                           >
                             {s.nama_santri}
                           </button>
@@ -517,8 +517,8 @@ export function SantriPage() {
                       <span
                         className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider capitalize ${
                           s.status_aktif === 'aktif'
-                            ? 'border border-[#194B3C]/25 bg-[#194B3C]/10 text-[#123D32] dark:border-[#C6A66B]/30 dark:bg-[#194B3C]/50 dark:text-[#C6A66B]'
-                            : 'border border-[#E5DCCB] bg-[#F2ECE0] text-[#5A5C52] dark:border-[#C6A66B]/20 dark:bg-[#0B261F] dark:text-[#C9C2B0]'
+                            ? 'border border-[#194B3C]/35 bg-[#194B3C]/10 text-[#123D32] dark:border-[#C6A66B]/30 dark:bg-[#194B3C]/50 dark:text-[#98E2C6]'
+                            : 'border border-border bg-[#F2ECE0] dark:bg-[#16473A] text-muted-foreground'
                         }`}
                       >
                         {s.status_aktif}
@@ -526,13 +526,13 @@ export function SantriPage() {
                     </div>
 
                     <div className="luxury-surface-soft rounded-xl px-3.5 py-2.5 text-xs space-y-1.5">
-                      <p className="font-bold text-[#252822] dark:text-[#FFFDF8]">
+                      <p className="font-bold text-foreground">
                         Wali: {s.nama_wali}
                       </p>
                       <p
                         className={`text-[11px] tabular-nums break-all ${
                           validWa
-                            ? 'text-[#5A5C52] dark:text-[#C9C2B0]'
+                            ? 'text-muted-foreground'
                             : 'text-[#762F3B] font-bold dark:text-[#E89AA6]'
                         }`}
                       >
@@ -555,7 +555,7 @@ export function SantriPage() {
                                 message: `Kode ${s.kode_verifikasi} untuk ${s.nama_santri} siap dikirim ke wali.`,
                               });
                             }}
-                            className="inline-flex items-center gap-1 rounded-lg border border-[#C6A66B]/50 bg-[#FFFDF8] px-2.5 py-1 text-[11px] font-bold text-[#123D32] dark:bg-[#0B261F] dark:text-[#C6A66B]"
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#C6A66B]/45 bg-[#FFFDF8] dark:bg-[#0B261F] px-2.5 py-1 text-[11px] font-bold text-primary"
                           >
                             <KeyRound className="h-3 w-3 text-[#C6A66B]" />
                             <span className="tabular-nums">
@@ -629,14 +629,14 @@ export function SantriPage() {
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
-                <tr className="border-b border-[#E5DCCB] bg-[#F2ECE0]/80 text-[11px] font-bold uppercase tracking-wider text-[#123D32] dark:border-[#C6A66B]/20 dark:bg-[#0B261F] dark:text-[#C6A66B]">
+                <tr className="border-b border-border bg-[#F2ECE0]/80 dark:bg-[#0B261F]/80 text-[11px] font-bold uppercase tracking-wider text-primary">
                   <th className="px-5 py-3.5">No. Induk</th>
                   <th className="px-4 py-3.5">Santri &amp; Status</th>
                   <th className="px-4 py-3.5">Wali &amp; Akun Login</th>
                   <th className="px-5 py-3.5 text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E5DCCB]/70 dark:divide-[#C6A66B]/15">
+              <tbody className="divide-y divide-border/50">
                 {loading ? (
                   <TableRowsSkeleton rows={5} columns={4} />
                 ) : paginatedSantri.length === 0 ? (
@@ -658,9 +658,9 @@ export function SantriPage() {
                     return (
                       <tr
                         key={s.id}
-                        className="hover:bg-[#F2ECE0]/45 transition-colors dark:hover:bg-[#16473A]/35"
+                        className="hover:bg-[#F2ECE0]/60 dark:hover:bg-[#16473A]/60 transition-colors"
                       >
-                        <td className="px-5 py-3.5 text-xs font-bold text-[#123D32] tabular-nums dark:text-[#C6A66B]">
+                        <td className="px-5 py-3.5 text-xs font-bold text-primary tabular-nums">
                           {s.nomor_induk}
                         </td>
                         <td className="px-4 py-3.5">
@@ -676,17 +676,17 @@ export function SantriPage() {
                               <button
                                 type="button"
                                 onClick={() => openSantriDetail(s.id)}
-                                className="text-left font-bold text-[#252822] hover:text-[#123D32] hover:underline dark:text-[#FFFDF8] dark:hover:text-[#C6A66B]"
+                                className="text-left font-bold text-foreground hover:text-primary hover:underline"
                               >
                                 {s.nama_santri}
                               </button>
-                              <p className="text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+                              <p className="text-xs text-muted-foreground">
                                 {s.kelas} ·{' '}
                                 <span
                                   className={
                                     s.status_aktif === 'aktif'
-                                      ? 'font-bold text-[#123D32] dark:text-[#C6A66B]'
-                                      : 'text-[#5A5C52] dark:text-[#C9C2B0]'
+                                      ? 'font-bold text-[#123D32] dark:text-[#98E2C6]'
+                                      : 'text-muted-foreground'
                                   }
                                 >
                                   {s.status_aktif}
@@ -702,13 +702,13 @@ export function SantriPage() {
                           </div>
                         </td>
                         <td className="px-4 py-3.5">
-                          <p className="font-semibold text-[#252822] dark:text-[#FFFDF8]">
+                          <p className="font-semibold text-foreground">
                             {s.nama_wali}
                           </p>
                           <p
                             className={`text-xs tabular-nums ${
                               validWa
-                                ? 'text-[#5A5C52] dark:text-[#C9C2B0]'
+                                ? 'text-muted-foreground'
                                 : 'text-[#762F3B] font-bold dark:text-[#E89AA6]'
                             }`}
                           >
@@ -732,7 +732,7 @@ export function SantriPage() {
                                     message: `Kode ${s.kode_verifikasi} (${s.nomor_induk}) disalin.`,
                                   });
                                 }}
-                                className="inline-flex items-center gap-1 rounded-md border border-[#C6A66B]/50 bg-[#F2ECE0] px-2 py-0.5 text-[11px] font-bold text-[#123D32] hover:border-[#C6A66B] dark:bg-[#0B261F] dark:text-[#C6A66B]"
+                                className="inline-flex items-center gap-1 rounded-md border border-[#C6A66B]/45 bg-[#FFFDF8] dark:bg-[#0B261F] px-2 py-0.5 text-[11px] font-bold text-primary hover:border-[#C6A66B]"
                               >
                                 <KeyRound className="h-2.5 w-2.5 text-[#C6A66B]" />
                                 <span className="tabular-nums">
@@ -822,16 +822,16 @@ export function SantriPage() {
             ref={formCardRef}
             className="luxury-card min-w-0 rounded-2xl p-5 sm:p-6"
           >
-            <div className="border-b border-[#E5DCCB] pb-4 dark:border-[#C6A66B]/20">
+            <div className="border-b border-border/60 pb-4">
               <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#C6A66B]">
                 Formulir Induk
               </p>
-              <h2 className="mt-0.5 text-base font-bold text-[#123D32] dark:text-[#FFFDF8]">
+              <h2 className="mt-0.5 text-base font-bold text-foreground">
                 {editingId
                   ? `Perbarui Data Santri (${nomorInduk})`
                   : 'Tambah Data Santri Baru'}
               </h2>
-              <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 Pastikan Nomor Induk unik untuk membedakan santri yang memiliki nama sama.
               </p>
             </div>
@@ -840,7 +840,7 @@ export function SantriPage() {
               {formError && (
                 <div
                   role="alert"
-                  className="flex items-start gap-2 rounded-xl border border-[#762F3B]/45 bg-[#FFFDF8] px-3.5 py-2.5 text-xs text-[#762F3B] dark:bg-[#2A1418] dark:text-[#E89AA6]"
+                  className="flex items-start gap-2 rounded-xl border border-[#762F3B]/35 bg-[#762F3B]/10 px-3.5 py-2.5 text-xs text-[#762F3B] dark:border-[#E89AA6]/35 dark:bg-[#762F3B]/25 dark:text-[#E89AA6]"
                 >
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>{formError}</span>
@@ -848,7 +848,7 @@ export function SantriPage() {
               )}
 
               <div className="luxury-surface-soft rounded-xl p-3.5">
-                <p className="mb-2.5 text-xs font-bold text-[#123D32] dark:text-[#FFFDF8]">
+                <p className="mb-2.5 text-xs font-bold text-foreground">
                   Foto Profil Santri (Opsional)
                 </p>
                 <PhotoPickerField
@@ -872,7 +872,7 @@ export function SantriPage() {
                 <div>
                   <label
                     htmlFor="s-nis"
-                    className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+                    className="block text-xs font-semibold text-foreground mb-1.5"
                   >
                     Nomor Induk (Unik)
                   </label>
@@ -889,7 +889,7 @@ export function SantriPage() {
                 <div>
                   <label
                     htmlFor="s-kelas"
-                    className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+                    className="block text-xs font-semibold text-foreground mb-1.5"
                   >
                     Kelas
                   </label>
@@ -907,7 +907,7 @@ export function SantriPage() {
               <div>
                 <label
                   htmlFor="s-nama"
-                  className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+                  className="block text-xs font-semibold text-foreground mb-1.5"
                 >
                   Nama Lengkap Santri
                 </label>
@@ -925,7 +925,7 @@ export function SantriPage() {
                 <div>
                   <label
                     htmlFor="s-wali"
-                    className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+                    className="block text-xs font-semibold text-foreground mb-1.5"
                   >
                     Nama Wali Santri
                   </label>
@@ -941,7 +941,7 @@ export function SantriPage() {
                 <div>
                   <label
                     htmlFor="s-wa"
-                    className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+                    className="block text-xs font-semibold text-foreground mb-1.5"
                   >
                     No. WhatsApp Wali
                   </label>
@@ -960,7 +960,7 @@ export function SantriPage() {
                 <div>
                   <label
                     htmlFor="s-akun"
-                    className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+                    className="block text-xs font-semibold text-foreground mb-1.5"
                   >
                     Tautkan Akun Wali (Opsional)
                   </label>
@@ -982,7 +982,7 @@ export function SantriPage() {
                 <div>
                   <label
                     htmlFor="s-status"
-                    className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+                    className="block text-xs font-semibold text-foreground mb-1.5"
                   >
                     Status Santri
                   </label>
@@ -1005,10 +1005,10 @@ export function SantriPage() {
                 <div className="luxury-surface-soft rounded-xl border-[#C6A66B]/45 p-3.5 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <p className="font-bold text-[#123D32] dark:text-[#FFFDF8]">
+                      <p className="font-bold text-foreground">
                         Kode Verifikasi Pondok (Pendaftaran Mandiri Wali)
                       </p>
-                      <p className="text-[11px] text-[#5A5C52] dark:text-[#C9C2B0]">
+                      <p className="text-[11px] text-muted-foreground">
                         Berikan kode ini hanya kepada orang tua/wali resmi agar dapat menautkan akunnya.
                       </p>
                     </div>
@@ -1026,7 +1026,7 @@ export function SantriPage() {
                               message: `Kode ${editingKodeVerifikasi} berhasil disalin.`,
                             });
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#C6A66B]/50 bg-[#FFFDF8] px-2.5 py-1 text-xs font-bold text-[#123D32] tabular-nums dark:bg-[#0B261F] dark:text-[#C6A66B]"
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#C6A66B]/45 bg-[#FFFDF8] dark:bg-[#0B261F] px-2.5 py-1 text-xs font-bold text-primary tabular-nums"
                         >
                           <span>{editingKodeVerifikasi}</span>
                           <Copy className="h-3 w-3" />
@@ -1082,15 +1082,15 @@ export function SantriPage() {
 
           {/* Buat Akun Wali Santri */}
           <section className="luxury-card min-w-0 rounded-2xl p-5 sm:p-6">
-            <div className="flex items-center gap-2.5 border-b border-[#E5DCCB] pb-3.5 dark:border-[#C6A66B]/20">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#C6A66B]/45 bg-[#123D32] text-[#C6A66B]">
+            <div className="flex items-center gap-2.5 border-b border-border/60 pb-3.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#C6A66B]/45 bg-[#123D32] text-[#C6A66B] shadow-sm">
                 <UserPlus className="h-4 w-4" />
               </div>
               <div>
-                <h2 className="text-sm font-bold text-[#123D32] dark:text-[#FFFDF8]">
+                <h2 className="text-sm font-bold text-foreground">
                   Buat Akun Login Wali Santri
                 </h2>
-                <p className="text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+                <p className="text-xs text-muted-foreground">
                   Wali hanya dapat melihat data santri yang ditautkan ke akunnya.
                 </p>
               </div>
@@ -1100,7 +1100,7 @@ export function SantriPage() {
               {userError && (
                 <div
                   role="alert"
-                  className="rounded-xl border border-[#762F3B]/45 bg-[#FFFDF8] px-3.5 py-2 text-xs text-[#762F3B] dark:bg-[#2A1418] dark:text-[#E89AA6]"
+                  className="rounded-xl border border-[#762F3B]/35 bg-[#762F3B]/10 px-3.5 py-2 text-xs text-[#762F3B] dark:border-[#E89AA6]/35 dark:bg-[#762F3B]/25 dark:text-[#E89AA6]"
                 >
                   {userError}
                 </div>
@@ -1110,7 +1110,7 @@ export function SantriPage() {
                 <div>
                   <label
                     htmlFor="u-nama"
-                    className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+                    className="block text-xs font-semibold text-foreground mb-1.5"
                   >
                     Nama Wali
                   </label>
@@ -1126,7 +1126,7 @@ export function SantriPage() {
                 <div>
                   <label
                     htmlFor="u-user"
-                    className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+                    className="block text-xs font-semibold text-foreground mb-1.5"
                   >
                     Username Wali
                   </label>
@@ -1145,7 +1145,7 @@ export function SantriPage() {
                 <div>
                   <label
                     htmlFor="u-wa"
-                    className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+                    className="block text-xs font-semibold text-foreground mb-1.5"
                   >
                     No. WA Wali
                   </label>
@@ -1161,7 +1161,7 @@ export function SantriPage() {
                 <div>
                   <label
                     htmlFor="u-pin"
-                    className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+                    className="block text-xs font-semibold text-foreground mb-1.5"
                   >
                     PIN Awal 6 Angka (Opsional)
                   </label>
@@ -1199,7 +1199,7 @@ export function SantriPage() {
               <button
                 type="submit"
                 disabled={savingUser}
-                className="luxury-btn-outline w-full rounded-xl border-[#123D32]/35 px-4 py-2.5 text-xs font-bold text-[#123D32] disabled:opacity-50 dark:border-[#C6A66B]/40 dark:text-[#C6A66B]"
+                className="luxury-btn-outline w-full rounded-xl px-4 py-2.5 text-xs font-bold text-primary disabled:opacity-50"
               >
                 {savingUser ? 'Membuat Akun...' : 'Buat Akun Wali Santri'}
               </button>

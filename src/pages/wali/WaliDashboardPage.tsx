@@ -274,7 +274,7 @@ export function WaliDashboardPage({
     return (
       <div className="mx-auto max-w-6xl space-y-5">
         <KpiGridSkeleton count={3} />
-        <div className="luxury-skeleton h-64 border border-border" />
+        <div className="luxury-skeleton h-64 rounded-2xl border border-[#E5DCCB]" />
       </div>
     );
   }
@@ -283,7 +283,7 @@ export function WaliDashboardPage({
     return (
       <div
         role="alert"
-        className="mx-auto flex max-w-5xl items-start justify-between gap-4 border border-[#762F3B]/40 bg-[#762F3B]/10 p-5 text-sm text-[#762F3B] dark:text-[#F8F5ED]"
+        className="luxury-card mx-auto flex max-w-5xl items-start justify-between gap-4 rounded-2xl border-[#762F3B]/40 bg-[#762F3B]/8 p-5 text-sm text-[#762F3B] dark:text-[#E89AA6]"
       >
         <div className="flex items-start gap-3">
           <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
@@ -326,7 +326,7 @@ export function WaliDashboardPage({
           <p className="text-sm leading-relaxed text-foreground">
             {selectedPengumuman.isi}
           </p>
-          <div className="flex items-center justify-between gap-2 border-t border-border pt-4">
+          <div className="flex items-center justify-between gap-2 border-t border-border/70 pt-4">
             <Button
               variant="outline"
               size="sm"
@@ -347,12 +347,12 @@ export function WaliDashboardPage({
         </div>
       ) : (
         <div className="space-y-3">
-          <div className="grid grid-cols-1 overflow-hidden border border-[#C6A66B]/35 bg-[#123D32] text-[#FFFDF8] sm:grid-cols-12">
+          <div className="grid grid-cols-1 overflow-hidden rounded-2xl border border-[#C6A66B]/35 bg-gradient-to-br from-[#123D32] via-[#194B3C] to-[#0B261F] text-white shadow-md sm:grid-cols-12">
             <div className="flex flex-col justify-center p-4 sm:col-span-7">
               <p className="text-[11px] font-bold uppercase tracking-wider text-[#C6A66B]">
                 Warta Resmi Pesantren
               </p>
-              <p className="mt-1 text-xs leading-relaxed text-[#E5DCCB]">
+              <p className="mt-1 text-xs leading-relaxed text-white/85">
                 Agenda keagamaan, kalender akademik KMI, dan pemberitahuan
                 administrasi pondok.
               </p>
@@ -378,10 +378,10 @@ export function WaliDashboardPage({
                   key={ann.id}
                   type="button"
                   onClick={() => setSelectedPengumuman(ann)}
-                  className="w-full border border-border bg-background p-4 text-left transition-colors hover:border-[#C6A66B]"
+                  className="institutional-inset w-full rounded-xl p-4 text-left transition-all hover:border-[#C6A66B]"
                 >
                   <div className="flex items-center justify-between gap-2 text-[11px]">
-                    <span className="font-bold uppercase tracking-wider text-[#762F3B] dark:text-[#C6A66B]">
+                    <span className="font-bold uppercase tracking-wider text-[#8C6D32] dark:text-[#C6A66B]">
                       {ann.kategori}
                     </span>
                     <span className="tabular-nums text-muted-foreground">
@@ -412,13 +412,13 @@ export function WaliDashboardPage({
   if (anakList.length === 0) {
     return (
       <div className="mx-auto max-w-3xl space-y-5">
-        <Card className="overflow-hidden rounded-xl">
+        <Card className="overflow-hidden rounded-2xl">
           <div aria-hidden="true" className="pondok-accent-line h-[2px] w-full" />
           <CardContent className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex min-w-0 items-center gap-3.5">
               <SipondokLogo size="md" />
               <div className="min-w-0">
-                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#C6A66B]">
+                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#8C6D32] dark:text-[#C6A66B]">
                   Assalamu&apos;alaikum, {user.nama_lengkap} (@{user.username})
                 </p>
                 <h2 className="mt-0.5 text-lg font-bold text-foreground sm:text-xl">
@@ -436,7 +436,7 @@ export function WaliDashboardPage({
                 size="sm"
                 onClick={() => onNavigate('wali-tentang-pondok')}
               >
-                <BookOpen className="h-3.5 w-3.5 text-[#C6A66B]" />
+                <BookOpen className="h-3.5 w-3.5 text-[#8C6D32] dark:text-[#C6A66B]" />
                 <span>Tentang Pondok</span>
               </Button>
               <Button size="sm" onClick={() => void loadData()}>
@@ -447,9 +447,9 @@ export function WaliDashboardPage({
         </Card>
 
         {pendingRequests.length > 0 && (
-          <Card className="rounded-xl border-[#C6A66B]/55 p-5">
+          <Card className="rounded-2xl border-[#C6A66B]/45 p-5">
             <div className="flex items-start gap-3">
-              <Clock className="mt-0.5 h-5 w-5 shrink-0 text-[#C6A66B]" />
+              <Clock className="mt-0.5 h-5 w-5 shrink-0 text-[#8C6D32] dark:text-[#C6A66B]" />
               <div className="min-w-0 flex-1 space-y-2">
                 <h3 className="text-sm font-bold text-foreground">
                   Pengajuan Sedang Menunggu Persetujuan Admin
@@ -462,7 +462,7 @@ export function WaliDashboardPage({
                   {pendingRequests.map((req) => (
                     <div
                       key={req.id}
-                      className="flex flex-wrap items-center justify-between gap-2 border border-border bg-background px-3.5 py-2.5 text-xs"
+                      className="institutional-inset flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-xs"
                     >
                       <div>
                         <p className="font-bold text-foreground tabular-nums">
@@ -489,8 +489,8 @@ export function WaliDashboardPage({
         )}
 
         {rejectedRequests.length > 0 && (
-          <Card className="rounded-xl border-[#762F3B]/40 bg-[#762F3B]/10 p-4">
-            <div className="flex items-start gap-2.5 text-xs text-[#762F3B] dark:text-[#F8F5ED]">
+          <Card className="rounded-2xl border-[#762F3B]/40 bg-[#762F3B]/10 p-4">
+            <div className="flex items-start gap-2.5 text-xs text-[#762F3B] dark:text-[#E89AA6]">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <div className="space-y-1">
                 <p className="font-bold">
@@ -510,10 +510,10 @@ export function WaliDashboardPage({
           </Card>
         )}
 
-        <Card className="rounded-xl">
-          <CardHeader className="border-b border-border">
+        <Card className="rounded-2xl">
+          <CardHeader className="border-b border-border/70">
             <div className="flex items-start gap-2.5">
-              <KeyRound className="mt-0.5 h-5 w-5 shrink-0 text-[#C6A66B]" />
+              <KeyRound className="mt-0.5 h-5 w-5 shrink-0 text-[#8C6D32] dark:text-[#C6A66B]" />
               <div>
                 <CardTitle>Verifikasi Nomor Induk &amp; Kode Pondok</CardTitle>
                 <CardDescription className="mt-0.5">
@@ -529,7 +529,7 @@ export function WaliDashboardPage({
               {linkError && (
                 <div
                   role="alert"
-                  className="flex items-start gap-2 border border-[#762F3B]/40 bg-[#762F3B]/10 px-3 py-2.5 text-xs text-[#762F3B] dark:text-[#F8F5ED]"
+                  className="flex items-start gap-2 rounded-xl border border-[#762F3B]/40 bg-[#762F3B]/10 px-3 py-2.5 text-xs text-[#762F3B] dark:text-[#E89AA6]"
                 >
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>{linkError}</span>
@@ -572,14 +572,14 @@ export function WaliDashboardPage({
                 </div>
               </div>
 
-              <label className="flex cursor-pointer items-start gap-2.5 border border-border bg-background px-3.5 py-3 text-xs text-foreground">
+              <label className="institutional-inset flex cursor-pointer items-start gap-2.5 rounded-xl px-3.5 py-3 text-xs text-foreground">
                 <input
                   type="checkbox"
                   checked={requestAdminApprovalOnly}
                   onChange={(e) =>
                     setRequestAdminApprovalOnly(e.target.checked)
                   }
-                  className="mt-0.5 h-4 w-4 rounded border-[#C6A66B] text-primary"
+                  className="mt-0.5 h-4 w-4 rounded border-[#123D32] text-primary"
                 />
                 <span>
                   Saya belum memiliki Kode Verifikasi Pondok —{' '}
@@ -663,10 +663,10 @@ export function WaliDashboardPage({
 
   return (
     <div className="mx-auto max-w-6xl min-w-0 space-y-4 sm:space-y-5">
-      {/* 1. COMPACT DEEP EMERALD GREETING HEADER (Space-Saving Hero) */}
+      {/* 1. EMERALD GREETING HERO */}
       <section
         aria-label="Sambutan dan ringkasan administrasi putra"
-        className="rounded-xl border border-[#C6A66B]/35 bg-gradient-to-br from-[#123D32] via-[#154437] to-[#194B3C] px-4 py-4 text-[#FFFDF8] shadow-[0_8px_24px_-12px_rgba(18,61,50,0.45)] sm:px-6 sm:py-5"
+        className="rounded-2xl border border-[#C6A66B]/30 bg-gradient-to-br from-[#123D32] via-[#194B3C] to-[#0B261F] px-4 py-4 text-white shadow-md sm:px-6 sm:py-5"
       >
         <p
           dir="rtl"
@@ -678,11 +678,11 @@ export function WaliDashboardPage({
 
         <div className="mt-2.5 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
           <div className="min-w-0">
-            <p className="text-xs text-[#E5DCCB]">Assalamu&apos;alaikum,</p>
-            <h2 className="truncate text-xl font-bold tracking-tight text-[#FFFDF8] sm:text-2xl">
+            <p className="text-xs text-white/80">Assalamu&apos;alaikum,</p>
+            <h2 className="truncate text-xl font-bold tracking-tight text-white sm:text-2xl">
               {user.nama_lengkap}
             </h2>
-            <p className="mt-0.5 text-[11px] text-[#E5DCCB]/85 tabular-nums">
+            <p className="mt-0.5 text-[11px] text-white/75 tabular-nums">
               {todayFormatted}
             </p>
           </div>
@@ -691,7 +691,7 @@ export function WaliDashboardPage({
             <button
               type="button"
               onClick={() => setProfilOpen(true)}
-              className="flex min-w-0 items-center gap-2 rounded-lg border border-[#C6A66B]/35 bg-[#0B261F]/55 px-2.5 py-1.5 text-left transition-colors hover:border-[#C6A66B] hover:bg-[#0B261F]/80 cursor-pointer"
+              className="flex min-w-0 items-center gap-2 rounded-xl border border-[#C6A66B]/30 bg-[#0B261F]/55 px-2.5 py-1.5 text-left transition-all hover:border-[#C6A66B]/60 hover:bg-[#0B261F]/80 cursor-pointer"
             >
               <UserAvatar
                 name={santri.nama_santri}
@@ -701,7 +701,7 @@ export function WaliDashboardPage({
                 alt={`Foto santri ${santri.nama_santri}`}
               />
               <div className="min-w-0">
-                <p className="truncate text-xs font-bold text-[#FFFDF8]">
+                <p className="truncate text-xs font-bold text-white">
                   {santri.nama_santri}
                 </p>
                 <p className="truncate text-[10px] text-[#C6A66B] tabular-nums">
@@ -716,7 +716,7 @@ export function WaliDashboardPage({
                 setLinkError('');
                 setLinkModalOpen(true);
               }}
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-[#C6A66B]/40 bg-[#194B3C]/80 px-2.5 text-[11px] font-semibold text-[#FFFDF8] transition-colors hover:border-[#C6A66B] hover:bg-[#1E5947] cursor-pointer"
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl border border-[#C6A66B]/35 bg-[#0B261F]/45 px-2.5 text-[11px] font-semibold text-white transition-all hover:border-[#C6A66B] hover:bg-[#0B261F]/70 cursor-pointer"
             >
               <Link2 className="h-3.5 w-3.5 text-[#C6A66B]" />
               <span>Tautkan Santri</span>
@@ -725,7 +725,7 @@ export function WaliDashboardPage({
         </div>
 
         {(anakList.length > 1 || pendingRequests.length > 0) && (
-          <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[#C6A66B]/20 pt-2.5">
+          <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-white/18 pt-2.5">
             {anakList.length > 1 &&
               anakList.map((a) => {
                 const active = a.id === santri.id;
@@ -737,10 +737,10 @@ export function WaliDashboardPage({
                       setSelectedSantriId(a.id);
                       setSelectedWaliSantriId(a.id);
                     }}
-                    className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer ${
                       active
-                        ? 'border-[#C6A66B] bg-[#C6A66B] text-[#123D32]'
-                        : 'border-[#C6A66B]/30 bg-[#0B261F]/40 text-[#E5DCCB] hover:border-[#C6A66B]/70'
+                        ? 'border-[#C6A66B] bg-[#FFFDF8] text-[#123D32] shadow-xs'
+                        : 'border-white/25 bg-[#0B261F]/45 text-white/85 hover:border-[#C6A66B]/60'
                     }`}
                   >
                     <span>{a.nama_santri}</span>
@@ -748,7 +748,7 @@ export function WaliDashboardPage({
                 );
               })}
             {pendingRequests.length > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-md border border-[#C6A66B]/40 bg-[#0B261F]/50 px-2 py-1 text-[10px] font-semibold text-[#C6A66B]">
+              <span className="inline-flex items-center gap-1 rounded-lg border border-[#C6A66B]/35 bg-[#0B261F]/50 px-2 py-1 text-[10px] font-semibold text-[#C6A66B]">
                 <Clock className="h-3 w-3" />
                 {pendingRequests.length} pengajuan menunggu
               </span>
@@ -756,19 +756,19 @@ export function WaliDashboardPage({
           </div>
         )}
 
-        <div className="mt-3 grid grid-cols-3 gap-2 border-t border-[#C6A66B]/25 pt-3">
+        <div className="mt-3 grid grid-cols-3 gap-2 border-t border-white/20 pt-3">
           <button
             type="button"
             onClick={() => onNavigate('wali-tunggakan')}
-            className="min-w-0 text-left transition-opacity hover:opacity-85 cursor-pointer"
+            className="min-w-0 rounded-xl p-1.5 text-left transition-colors hover:bg-white/10 cursor-pointer"
           >
             <p className="text-[10px] font-bold uppercase tracking-wider text-[#C6A66B]">
               Tagihan Aktif
             </p>
-            <p className="mt-0.5 truncate text-xs font-bold text-[#FFFDF8] tabular-nums sm:text-sm">
+            <p className="mt-0.5 truncate text-xs font-bold text-white tabular-nums sm:text-sm">
               <CountUpNumber value={totalTunggakan} format="rupiah" />
             </p>
-            <p className="truncate text-[10px] text-[#E5DCCB]/75">
+            <p className="truncate text-[10px] text-white/75">
               {totalTunggakan === 0
                 ? 'Lunas'
                 : adaLewatBatas
@@ -780,32 +780,32 @@ export function WaliDashboardPage({
           <button
             type="button"
             onClick={() => onNavigate('wali-tabungan')}
-            className="min-w-0 border-l border-[#C6A66B]/20 pl-2.5 text-left transition-opacity hover:opacity-85 cursor-pointer sm:pl-4"
+            className="min-w-0 border-l border-white/20 pl-2.5 text-left transition-colors hover:bg-white/10 cursor-pointer sm:pl-4"
           >
             <p className="text-[10px] font-bold uppercase tracking-wider text-[#C6A66B]">
               Tabungan
             </p>
-            <p className="mt-0.5 truncate text-xs font-bold text-[#FFFDF8] tabular-nums sm:text-sm">
+            <p className="mt-0.5 truncate text-xs font-bold text-white tabular-nums sm:text-sm">
               <CountUpNumber
                 value={Number(santri.saldo_tabungan)}
                 format="rupiah"
               />
             </p>
-            <p className="truncate text-[10px] text-[#E5DCCB]/75">
+            <p className="truncate text-[10px] text-white/75">
               Uang saku putra
             </p>
           </button>
 
-          <div className="min-w-0 border-l border-[#C6A66B]/20 pl-2.5 sm:pl-4">
+          <div className="min-w-0 border-l border-white/20 pl-2.5 sm:pl-4">
             <div className="flex items-center justify-between gap-1">
               <p className="truncate text-[10px] font-bold uppercase tracking-wider text-[#C6A66B]">
                 Pelunasan
               </p>
-              <span className="text-[11px] font-bold text-[#E5C98B] tabular-nums">
+              <span className="text-[11px] font-bold text-white tabular-nums">
                 {progress.paidPercent}%
               </span>
             </div>
-            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#0B261F]">
+            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-black/30">
               <motion.div
                 initial={
                   shouldReduceMotion
@@ -818,10 +818,10 @@ export function WaliDashboardPage({
                     ? { duration: 0 }
                     : { duration: 0.85, ease: [0.22, 1, 0.36, 1] }
                 }
-                className="h-full bg-gradient-to-r from-[#C6A66B] to-[#E5C98B]"
+                className="h-full bg-gradient-to-r from-[#C6A66B] to-[#FFFDF8]"
               />
             </div>
-            <p className="mt-1 truncate text-[10px] text-[#E5DCCB]/75 tabular-nums">
+            <p className="mt-1 truncate text-[10px] text-white/75 tabular-nums">
               {progress.settledCount}/{progress.totalBillsCount} tagihan
             </p>
           </div>
@@ -897,7 +897,7 @@ export function WaliDashboardPage({
         {/* Left 7 Cols: Rincian Tagihan Berjalan + Kuitansi Pembayaran */}
         <div className="bento-cell col-span-12 flex flex-col lg:col-span-7">
           {/* Tagihan Aktif Putra */}
-          <CardHeader className="border-b border-border">
+          <CardHeader className="border-b border-border/70">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#762F3B] dark:text-[#E89AA6]">
                 Kewajiban Administrasi
@@ -922,9 +922,9 @@ export function WaliDashboardPage({
             </CardAction>
           </CardHeader>
 
-          <div className="border-b border-border">
+          <div className="border-b border-border/70">
             {tunggakanBelumLunas.length === 0 ? (
-              <div className="flex items-center gap-2.5 bg-background/60 px-5 py-6 text-xs text-primary">
+              <div className="flex items-center gap-2.5 bg-[#194B3C]/8 px-5 py-6 text-xs text-[#123D32] dark:bg-[#194B3C]/30 dark:text-[#98E2C6]">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <span className="font-semibold">
                   Alhamdulillah, tidak ada tunggakan aktif yang belum dilunasi
@@ -975,9 +975,9 @@ export function WaliDashboardPage({
           </div>
 
           {/* Riwayat Pembayaran & Kuitansi */}
-          <CardHeader className="border-b border-border">
+          <CardHeader className="border-b border-border/70">
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#C6A66B]">
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#8C6D32] dark:text-[#C6A66B]">
                 Arsip Kuitansi
               </p>
               <CardTitle className="mt-0.5">
@@ -996,7 +996,7 @@ export function WaliDashboardPage({
             </CardAction>
           </CardHeader>
 
-          <div className="flex-1 divide-y divide-border">
+          <div className="flex-1 divide-y divide-border/70">
             {allPembayaranAnak.length === 0 ? (
               <p className="px-5 py-8 text-center text-xs text-muted-foreground">
                 Belum ada catatan pembayaran untuk santri ini.
@@ -1005,7 +1005,7 @@ export function WaliDashboardPage({
               allPembayaranAnak.slice(0, 4).map((p) => (
                 <div
                   key={p.id}
-                  className="flex items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-secondary/60"
+                  className="flex items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-[#F2ECE0]/60 dark:hover:bg-[#194B3C]/40"
                 >
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -1049,22 +1049,24 @@ export function WaliDashboardPage({
         </div>
 
         {/* Right 5 Cols: Buku Tabungan + Pengumuman + Profil Pondok */}
-        <div className="bento-cell col-span-12 flex flex-col divide-y divide-border lg:col-span-5">
+        <div className="bento-cell col-span-12 flex flex-col divide-y divide-border/70 lg:col-span-5">
           {/* Block 1: Tabungan Uang Saku */}
           <div className="p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#C6A66B]">
+                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#8C6D32] dark:text-[#C6A66B]">
                   Uang Saku Santri
                 </p>
                 <h3 className="mt-0.5 text-base font-bold text-foreground">
                   Buku Tabungan Putra
                 </h3>
               </div>
-              <Wallet className="h-4 w-4 text-[#C6A66B]" />
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#C6A66B]/30 bg-[#C6A66B]/15 text-[#8C6D32] dark:text-[#C6A66B]">
+                <Wallet className="h-4 w-4" />
+              </span>
             </div>
 
-            <div className="mt-3 border border-border bg-background p-4">
+            <div className="institutional-inset mt-3 rounded-2xl p-4">
               <p className="text-[11px] text-muted-foreground">
                 Saldo Terkini
               </p>
@@ -1104,7 +1106,7 @@ export function WaliDashboardPage({
           <div className="p-5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Megaphone className="h-4 w-4 text-[#762F3B] dark:text-[#C6A66B]" />
+                <Megaphone className="h-4 w-4 text-[#8C6D32] dark:text-[#C6A66B]" />
                 <h3 className="text-sm font-bold text-foreground">
                   Pengumuman Pondok
                 </h3>
@@ -1121,7 +1123,7 @@ export function WaliDashboardPage({
               </button>
             </div>
 
-            <div className="mt-3 divide-y divide-border border border-border bg-background">
+            <div className="institutional-inset mt-3 divide-y divide-border/70 overflow-hidden rounded-2xl">
               {pengumumanList.length === 0 ? (
                 <p className="px-4 py-6 text-center text-xs text-muted-foreground">
                   Belum ada pengumuman aktif saat ini.
@@ -1135,10 +1137,10 @@ export function WaliDashboardPage({
                       setSelectedPengumuman(ann);
                       setPengumumanModalOpen(true);
                     }}
-                    className="block w-full px-3.5 py-2.5 text-left transition-colors hover:bg-secondary/70"
+                    className="block w-full px-3.5 py-2.5 text-left transition-colors hover:bg-[#FFFDF8]/70 dark:hover:bg-[#194B3C]/40"
                   >
                     <div className="flex items-center justify-between gap-2 text-[10px]">
-                      <span className="font-bold uppercase tracking-wider text-[#762F3B] dark:text-[#C6A66B]">
+                      <span className="font-bold uppercase tracking-wider text-[#8C6D32] dark:text-[#C6A66B]">
                         {ann.kategori}
                       </span>
                       <span className="tabular-nums text-muted-foreground">
@@ -1156,18 +1158,18 @@ export function WaliDashboardPage({
 
           {/* Block 3: Hubungi TU & Profil Lembaga */}
           <div className="flex flex-1 flex-col justify-between gap-3 p-5">
-            <div className="grid grid-cols-12 gap-3 items-stretch">
-              <div className="col-span-5 border border-[#C6A66B]/40 bg-[#123D32]">
+            <div className="grid grid-cols-12 items-stretch gap-3">
+              <div className="col-span-5 overflow-hidden rounded-xl border border-[#E5DCCB] bg-[#F2ECE0] p-0.5 dark:border-[#C6A66B]/20 dark:bg-[#0B261F]">
                 <PondokPhoto
                   src={PONDOK_MEDIA.kegiatanPanggung.src}
                   alt={PONDOK_MEDIA.kegiatanPanggung.alt}
-                  className="h-24 w-full"
-                  imgClassName="h-full w-full object-cover object-[76%_24%]"
+                  className="h-24 w-full rounded-lg"
+                  imgClassName="h-full w-full rounded-lg object-cover object-[76%_24%]"
                 />
               </div>
               <div className="col-span-7 flex flex-col justify-between">
                 <div>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#C6A66B]">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#8C6D32] dark:text-[#C6A66B]">
                     Layanan Wali Santri
                   </p>
                   <p className="mt-0.5 text-xs font-bold text-foreground">
@@ -1194,7 +1196,7 @@ export function WaliDashboardPage({
                 size="sm"
                 onClick={() => setInfoPesantrenOpen(true)}
               >
-                <Building2 className="h-3.5 w-3.5 text-[#C6A66B]" />
+                <Building2 className="h-3.5 w-3.5 text-[#8C6D32] dark:text-[#C6A66B]" />
                 <span>Info Pesantren</span>
               </Button>
             </div>
@@ -1202,10 +1204,10 @@ export function WaliDashboardPage({
         </div>
       </section>
 
-      {/* 3. CLEAN FOOTER QUICK ACTION RIBBON (No App-Launcher Square Grid) */}
+      {/* 3. CLEAN FOOTER QUICK ACTION RIBBON */}
       <section
         aria-label="Pintasan layanan wali santri"
-        className="flex flex-wrap items-center justify-between gap-3 border border-border bg-card px-5 py-3.5"
+        className="luxury-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-3.5"
       >
         <span className="text-xs font-bold text-foreground">
           Akses Cepat Portal Wali:
@@ -1240,7 +1242,7 @@ export function WaliDashboardPage({
             size="sm"
             onClick={() => onNavigate('wali-tentang-pondok')}
           >
-            <BookOpen className="h-3.5 w-3.5 text-[#C6A66B]" />
+            <BookOpen className="h-3.5 w-3.5 text-[#8C6D32] dark:text-[#C6A66B]" />
             <span>Tentang Pondok</span>
           </Button>
         </div>
@@ -1255,7 +1257,7 @@ export function WaliDashboardPage({
         variant="modal"
       >
         <div className="space-y-4">
-          <div className="flex items-center gap-3.5 border border-border bg-background p-3.5">
+          <div className="institutional-inset flex items-center gap-3.5 rounded-2xl p-3.5">
             <UserAvatar
               name={santri.nama_santri}
               src={santri.foto_santri}
@@ -1334,7 +1336,7 @@ export function WaliDashboardPage({
             </div>
             <div className="flex justify-between gap-4 py-2.5">
               <dt className="text-muted-foreground">Sisa Tunggakan Aktif</dt>
-              <dd className="text-right font-bold text-[#762F3B] tabular-nums dark:text-[#C6A66B]">
+              <dd className="text-right font-bold text-[#762F3B] dark:text-[#E89AA6] tabular-nums">
                 {formatRupiah(totalTunggakan)}
               </dd>
             </div>
@@ -1451,36 +1453,36 @@ export function WaliDashboardPage({
       >
         {selectedPembayaran && (
           <div className="space-y-4">
-            <div className="border border-[#C6A66B]/45 bg-[#123D32] p-4 text-[#FFFDF8]">
+            <div className="rounded-2xl border border-[#C6A66B]/30 bg-gradient-to-br from-[#123D32] to-[#0B261F] p-4 text-white shadow-md">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-bold uppercase tracking-wider text-[#C6A66B]">
                   Nominal Pembayaran
                 </p>
-                <span className="rounded bg-[#FFFDF8]/15 px-2 py-0.5 text-[11px] font-bold">
+                <span className="rounded-lg bg-white/15 px-2 py-0.5 text-[11px] font-bold">
                   {getStatusVerifikasiLabel(selectedPembayaran.status_verifikasi)}
                 </span>
               </div>
-              <p className="mt-1 text-2xl font-bold text-[#FFFDF8] tabular-nums">
+              <p className="mt-1 text-2xl font-bold text-white tabular-nums">
                 {formatRupiah(Number(selectedPembayaran.nominal))}
               </p>
             </div>
 
             {selectedPembayaran.status_verifikasi === 'menunggu_verifikasi' && (
-              <p className="border border-[#C6A66B]/45 bg-[#C6A66B]/10 px-3 py-2 text-xs text-foreground">
+              <p className="rounded-xl border border-[#C6A66B]/45 bg-[#C6A66B]/12 px-3 py-2 text-xs text-foreground">
                 Pembayaran ini sedang menunggu verifikasi Admin pondok. Sisa
                 tagihan akan otomatis berkurang setelah disetujui.
               </p>
             )}
 
             {selectedPembayaran.status_verifikasi === 'ditolak' && (
-              <p className="border border-[#762F3B]/45 bg-[#762F3B]/10 px-3 py-2 text-xs text-[#762F3B] dark:text-[#E89AA6]">
+              <p className="rounded-xl border border-[#762F3B]/45 bg-[#762F3B]/10 px-3 py-2 text-xs text-[#762F3B] dark:text-[#E89AA6]">
                 <strong>Ditolak Admin:</strong>{' '}
                 {selectedPembayaran.alasan_penolakan ||
                   'Nominal tidak dihitung sebagai pembayaran sah.'}
               </p>
             )}
 
-            <dl className="divide-y divide-border text-xs">
+            <dl className="divide-y divide-border/70 text-xs">
               <div className="flex justify-between gap-4 py-2.5">
                 <dt className="text-muted-foreground">Santri</dt>
                 <dd className="font-bold text-foreground">
@@ -1520,7 +1522,7 @@ export function WaliDashboardPage({
               </div>
             </dl>
 
-            <div className="flex items-center justify-between gap-2 border-t border-border pt-4">
+            <div className="flex items-center justify-between gap-2 border-t border-border/70 pt-4">
               {selectedPembayaran.status_verifikasi === 'sah' ? (
                 <Button
                   variant="outline"
@@ -1563,16 +1565,16 @@ export function WaliDashboardPage({
       >
         <div className="space-y-4 text-xs">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-12 sm:items-stretch">
-            <div className="aspect-[3/4] max-h-48 overflow-hidden border border-[#C6A66B]/40 bg-[#123D32] sm:col-span-4 sm:max-h-none">
+            <div className="aspect-[3/4] max-h-48 overflow-hidden rounded-2xl border border-[#E5DCCB] bg-[#F2ECE0] p-0.5 dark:border-[#C6A66B]/20 dark:bg-[#0B261F] sm:col-span-4 sm:max-h-none">
               <PondokPhoto
                 src={PONDOK_MEDIA.pimpinanPortrait.src}
                 alt={PONDOK_MEDIA.pimpinanPortrait.alt}
-                className="h-full w-full"
-                imgClassName="h-full w-full object-cover object-[center_14%]"
+                className="h-full w-full rounded-xl"
+                imgClassName="h-full w-full rounded-xl object-cover object-[center_14%]"
               />
             </div>
 
-            <div className="flex flex-col justify-between gap-3 border border-border bg-background p-4 sm:col-span-8">
+            <div className="institutional-inset flex flex-col justify-between gap-3 rounded-2xl p-4 sm:col-span-8">
               <div className="flex items-start gap-3">
                 <SipondokLogo size="md" />
                 <div className="min-w-0 space-y-1">
@@ -1588,7 +1590,7 @@ export function WaliDashboardPage({
                 </div>
               </div>
 
-              <div className="relative h-24 overflow-hidden border border-[#C6A66B]/30 bg-[#123D32]">
+              <div className="relative h-24 overflow-hidden rounded-xl border border-[#C6A66B]/30">
                 <PondokPhoto
                   src={PONDOK_MEDIA.lingkunganPondok.src}
                   alt={PONDOK_MEDIA.lingkunganPondok.alt}
@@ -1599,14 +1601,14 @@ export function WaliDashboardPage({
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0B261F]/90 via-transparent to-transparent"
                 />
-                <p className="absolute bottom-2 left-2.5 right-2.5 text-[11px] font-bold text-[#FFFDF8]">
+                <p className="absolute bottom-2 left-2.5 right-2.5 text-[11px] font-bold text-white">
                   Lingkungan Asrama Putra · Suasana Siang &amp; Malam
                 </p>
               </div>
             </div>
           </div>
 
-          <dl className="divide-y divide-border">
+          <dl className="divide-y divide-border/70">
             <div className="flex justify-between gap-4 py-2.5">
               <dt className="flex items-center gap-1.5 text-muted-foreground">
                 <Clock className="h-3.5 w-3.5 text-[#C6A66B]" />
@@ -1630,7 +1632,7 @@ export function WaliDashboardPage({
             </div>
           </dl>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-4">
             <Button
               variant="outline"
               size="sm"
@@ -1658,7 +1660,7 @@ export function WaliDashboardPage({
         variant="modal"
       >
         <div className="space-y-4 text-xs">
-          <div className="space-y-1.5 border border-border bg-background p-4">
+          <div className="institutional-inset space-y-1.5 rounded-2xl p-4">
             <p className="text-muted-foreground">
               WhatsApp Resmi Tata Usaha Putra
             </p>
@@ -1670,16 +1672,16 @@ export function WaliDashboardPage({
             </p>
           </div>
 
-          <div className="border border-border bg-background p-3.5">
+          <div className="institutional-inset rounded-2xl p-3.5">
             <p className="font-bold text-foreground">
               Format Pesan Konfirmasi Siap Kirim:
             </p>
-            <p className="mt-1.5 border border-border bg-card p-2.5 leading-relaxed text-foreground">
+            <p className="mt-1.5 rounded-xl border border-[#E5DCCB] bg-[#FFFDF8] p-2.5 leading-relaxed text-foreground dark:border-[#C6A66B]/20 dark:bg-[#0B261F]">
               {waTemplate}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-4">
             <Button
               variant="outline"
               size="sm"
@@ -1701,7 +1703,7 @@ export function WaliDashboardPage({
               href={`https://wa.me/${ADMIN_WA_INTL}?text=${encodeURIComponent(waTemplate)}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#123D32] px-3.5 text-xs font-semibold text-[#FFFDF8] hover:bg-[#194B3C]"
+              className="luxury-btn-emerald inline-flex h-8 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold"
             >
               <MessageCircle className="h-3.5 w-3.5 text-[#C6A66B]" />
               <span>Chat WhatsApp Admin</span>
@@ -1722,7 +1724,7 @@ export function WaliDashboardPage({
           {linkError && (
             <div
               role="alert"
-              className="flex items-start gap-2 border border-[#762F3B]/40 bg-[#762F3B]/10 px-3 py-2 text-xs text-[#762F3B] dark:text-[#F8F5ED]"
+              className="flex items-start gap-2 rounded-xl border border-[#762F3B]/40 bg-[#762F3B]/10 px-3 py-2 text-xs text-[#762F3B] dark:text-[#E89AA6]"
             >
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{linkError}</span>

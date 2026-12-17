@@ -107,7 +107,7 @@ export function PhotoPickerField({
             disabled={reading}
             aria-label={hasPhoto ? `Ganti ${entityLabel}` : `Pilih ${entityLabel}`}
             title={hasPhoto ? 'Ganti Foto' : 'Pilih Foto dari Galeri'}
-            className="luxury-btn-emerald absolute bottom-0 right-0 inline-flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#FFFDF8] shadow-sm dark:border-[#123D32]"
+            className="luxury-btn-emerald absolute bottom-0 right-0 inline-flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#FFFDF8] shadow-sm dark:border-[#0B261F]"
           >
             <Camera className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -144,7 +144,7 @@ export function PhotoPickerField({
                 type="button"
                 onClick={() => setConfirmDeleteOpen(true)}
                 disabled={reading}
-                className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-[#762F3B]/35 bg-[#FFFDF8] px-3 py-2 text-xs font-semibold text-[#762F3B] transition-colors hover:bg-[#762F3B]/10 disabled:opacity-60 dark:border-[#A14A58]/50 dark:bg-[#0B261F] dark:text-[#E89AA6]"
+                className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-[#762F3B]/35 bg-[#FFFDF8] px-3 py-2 text-xs font-semibold text-[#762F3B] transition-colors hover:bg-[#762F3B]/10 disabled:opacity-60 dark:border-[#762F3B]/45 dark:bg-[#0B261F] dark:text-[#E89AA6]"
               >
                 <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>Hapus Foto</span>
@@ -152,7 +152,7 @@ export function PhotoPickerField({
             )}
           </div>
 
-          <p className="text-[11px] leading-relaxed text-[#5A5C52] dark:text-[#C9C2B0]">
+          <p className="text-[11px] leading-relaxed text-muted-foreground">
             Format JPG, JPEG, PNG, atau WEBP (maks. 5 MB).
             {hasUnsavedPhotoChange
               ? ' Pratinjau baru siap — klik Simpan Perubahan untuk mengunggah ke Supabase Storage.'
@@ -166,7 +166,7 @@ export function PhotoPickerField({
       {errorMsg && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-xl border border-[#762F3B]/40 bg-[#762F3B]/10 px-3 py-2 text-xs text-[#762F3B] dark:text-[#E89AA6]"
+          className="flex items-start gap-2 rounded-xl border border-[#762F3B]/35 bg-[#762F3B]/10 px-3 py-2 text-xs text-[#762F3B] dark:bg-[#762F3B]/25 dark:text-[#E89AA6]"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{errorMsg}</span>
@@ -190,16 +190,16 @@ export function PhotoPickerField({
               alt="Pratinjau avatar default"
             />
             <div className="min-w-0 text-xs">
-              <p className="font-bold text-[#252822] dark:text-[#F8F5ED]">
+              <p className="font-bold text-foreground">
                 Avatar Default ({name})
               </p>
-              <p className="mt-0.5 text-[#5A5C52] dark:text-[#C9C2B0]">
+              <p className="mt-0.5 text-muted-foreground">
                 Tampilan akan kembali memakai avatar inisial seperti pratinjau di samping.
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#E5DCCB] pt-4 dark:border-[#C6A66B]/20">
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border/70 pt-4">
             <button
               type="button"
               onClick={() => setConfirmDeleteOpen(false)}

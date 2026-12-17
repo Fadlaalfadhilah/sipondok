@@ -82,8 +82,10 @@ function SipondokShell() {
   const showSplash = !splashDismissed;
 
   const mainContent = !authReady ? (
-    <div className="min-h-screen bg-background flex items-center justify-center text-sm font-semibold text-muted-foreground">
-      Memuat sesi SIPONDOK...
+    <div className="min-h-screen bg-[#F8F5ED] flex items-center justify-center p-4 dark:bg-[#0B261F]">
+      <div className="rounded-2xl border border-[#E5DCCB] bg-[#FFFDF8] px-6 py-4 text-sm font-semibold text-[#123D32] shadow-sm dark:border-[#C6A66B]/25 dark:bg-[#123D32] dark:text-[#FFFDF8]">
+        Memuat sesi SIPONDOK...
+      </div>
     </div>
   ) : !user ? (
     <LoginPage />
@@ -117,7 +119,7 @@ function SipondokShell() {
                     type="button"
                     onClick={goBack}
                     aria-label="Kembali ke halaman sebelumnya"
-                    className="luxury-btn-emerald inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold shadow-sm cursor-pointer"
+                    className="luxury-btn-emerald inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold cursor-pointer"
                   >
                     <ArrowLeft className="h-4 w-4 shrink-0" />
                     <span>Kembali</span>

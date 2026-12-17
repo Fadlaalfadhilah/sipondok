@@ -111,16 +111,16 @@ export function WaliPinSetupGate() {
 
   if (waliHasPin === null) {
     return (
-      <div className="min-h-screen bg-[#FAF7F2] dark:bg-[#0B261F] flex items-center justify-center px-4">
-        <div className="luxury-card w-full max-w-md rounded-2xl p-6 text-center space-y-4">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[#123D32] text-[#C6A66B]">
+      <div className="min-h-screen flex items-center justify-center bg-[#F8F5ED] px-4 dark:bg-[#0B261F]">
+        <div className="luxury-card w-full max-w-md rounded-3xl p-6 text-center space-y-4">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#123D32] text-[#C6A66B] shadow-md dark:bg-[#194B3C]">
             <ShieldCheck className="h-6 w-6" />
           </div>
           <div className="space-y-1">
-            <h1 className="text-base font-bold text-[#123D32] dark:text-[#FFFDF8]">
+            <h1 className="text-base font-bold text-foreground">
               Memeriksa Status Akun Wali
             </h1>
-            <p className="text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+            <p className="text-xs text-muted-foreground">
               Menyiapkan pemeriksaan data santri dan PIN keamanan 6 angka Anda...
             </p>
           </div>
@@ -234,16 +234,16 @@ export function WaliPinSetupGate() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF7F2] dark:bg-[#0B261F] flex flex-col items-center justify-center px-4 py-8">
-      <div className="luxury-card w-full max-w-lg rounded-2xl p-6 sm:p-8 space-y-5">
-        <div className="flex items-center justify-between gap-3 border-b border-[#E5DCCB] pb-4 dark:border-[#C6A66B]/20">
+    <div className="min-h-screen overflow-x-hidden flex flex-col items-center justify-center bg-[#F8F5ED] px-4 py-8 dark:bg-[#0B261F]">
+      <div className="luxury-card w-full max-w-lg rounded-3xl p-6 sm:p-8 space-y-5">
+        <div className="flex items-center justify-between gap-3 border-b border-border/60 pb-4">
           <div className="flex items-center gap-3 min-w-0">
             <SipondokLogo size="md" />
             <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#C6A66B]">
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#8C6D32] dark:text-[#C6A66B]">
                 Aktivasi Portal Wali Santri
               </p>
-              <h1 className="text-base font-bold text-[#123D32] dark:text-[#FFFDF8] truncate">
+              <h1 className="text-base font-bold text-foreground truncate">
                 {needsChildSelection
                   ? 'Pilih Anak, Lengkapi Data & Buat PIN'
                   : 'Buat PIN Keamanan 6 Angka'}
@@ -255,16 +255,16 @@ export function WaliPinSetupGate() {
             onClick={() => void logout()}
             className="luxury-btn-outline inline-flex shrink-0 items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold"
           >
-            <LogOut className="h-3.5 w-3.5 text-[#C6A66B]" />
+            <LogOut className="h-3.5 w-3.5 text-[#762F3B] dark:text-[#E89AA6]" />
             <span>Keluar</span>
           </button>
         </div>
 
-        <div className="luxury-surface-soft rounded-xl p-3.5 text-xs space-y-1">
-          <p className="font-bold text-[#123D32] dark:text-[#FFFDF8]">
+        <div className="luxury-surface-soft rounded-2xl p-3.5 text-xs space-y-1">
+          <p className="font-bold text-foreground">
             Assalamu&apos;alaikum, {user.nama_lengkap}
           </p>
-          <p className="leading-relaxed text-[#5A5C52] dark:text-[#C9C2B0]">
+          <p className="leading-relaxed text-muted-foreground">
             {needsChildSelection
               ? 'Karena ini login pertama Anda dengan Google, silakan pilih kelas dan nama putra Anda, lengkapi data kontak wali, lalu buat PIN 6 angka seperti sistem perbankan untuk login selanjutnya.'
               : 'Silakan buat PIN baru 6 angka untuk akun wali Anda agar dapat masuk langsung di kunjungan berikutnya tanpa password.'}
@@ -274,7 +274,7 @@ export function WaliPinSetupGate() {
         {errorMsg && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-xl border border-[#762F3B]/45 bg-[#FFFDF8] px-3.5 py-2.5 text-xs text-[#762F3B] dark:bg-[#2A1418] dark:text-[#E89AA6]"
+            className="flex items-start gap-2 rounded-2xl border border-[#762F3B]/40 bg-[#762F3B]/10 px-3.5 py-2.5 text-xs text-[#762F3B] dark:bg-[#762F3B]/25 dark:text-[#E89AA6]"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{errorMsg}</span>
@@ -283,17 +283,17 @@ export function WaliPinSetupGate() {
 
         {loadingInit ? (
           <div className="space-y-3 py-4">
-            <div className="luxury-skeleton h-12 rounded-xl" />
-            <div className="luxury-skeleton h-12 rounded-xl" />
-            <div className="luxury-skeleton h-12 rounded-xl" />
+            <div className="luxury-skeleton h-12 rounded-2xl" />
+            <div className="luxury-skeleton h-12 rounded-2xl" />
+            <div className="luxury-skeleton h-12 rounded-2xl" />
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-5">
             {/* Bagian 1: Pilih Anak Berdasarkan Kelas atau Tampilkan Anak Tertaut */}
             {needsChildSelection ? (
-              <div className="space-y-3 rounded-xl border border-[#C6A66B]/45 bg-[#FFFDF8] p-4 dark:bg-[#0B261F]/70">
+              <div className="luxury-surface-soft space-y-3 rounded-2xl p-4">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#123D32] dark:text-[#C6A66B]">
+                  <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-primary">
                     <Users className="h-3.5 w-3.5" />
                     <span>1. Pilih Putra Anda Berdasarkan Kelas</span>
                   </p>
@@ -301,7 +301,7 @@ export function WaliPinSetupGate() {
                     <button
                       type="button"
                       onClick={() => void loadOnboardingContext()}
-                      className="text-[11px] font-bold text-[#123D32] hover:underline dark:text-[#C6A66B]"
+                      className="text-[11px] font-bold text-primary hover:underline"
                     >
                       Muat Ulang
                     </button>
@@ -317,7 +317,7 @@ export function WaliPinSetupGate() {
                 <div>
                   <label
                     htmlFor="onb-kelas"
-                    className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+                    className="block text-xs font-semibold text-foreground mb-1.5"
                   >
                     Pilih Kelas Santri
                   </label>
@@ -347,7 +347,7 @@ export function WaliPinSetupGate() {
                 <div>
                   <label
                     htmlFor="onb-santri"
-                    className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+                    className="block text-xs font-semibold text-foreground mb-1.5"
                   >
                     Pilih Nama Putra Anda
                   </label>
@@ -380,8 +380,8 @@ export function WaliPinSetupGate() {
                 </div>
               </div>
             ) : (
-              <div className="space-y-2 rounded-xl border border-[#C6A66B]/45 bg-[#FFFDF8] p-4 dark:bg-[#0B261F]/70">
-                <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#123D32] dark:text-[#C6A66B]">
+              <div className="luxury-surface-soft space-y-2 rounded-2xl p-4">
+                <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-primary">
                   <Users className="h-3.5 w-3.5" />
                   <span>Santri Terhubung dengan Akun Anda</span>
                 </p>
@@ -389,7 +389,7 @@ export function WaliPinSetupGate() {
                   {linkedAnak.map((anak) => (
                     <span
                       key={anak.id}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#C6A66B]/40 bg-[#F2ECE0] px-2.5 py-1 text-xs font-bold text-[#123D32] dark:bg-[#123D32] dark:text-[#FFFDF8]"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#194B3C]/25 bg-[#194B3C]/10 px-2.5 py-1 text-xs font-bold text-[#123D32] dark:border-[#C6A66B]/30 dark:bg-[#194B3C]/40 dark:text-[#FFFDF8]"
                     >
                       <span>{anak.nama_santri}</span>
                       <span className="text-[11px] opacity-80">
@@ -402,8 +402,8 @@ export function WaliPinSetupGate() {
             )}
 
             {/* Bagian 2: Data Pribadi Wali Santri */}
-            <div className="space-y-3 rounded-xl border border-[#E5DCCB] bg-[#FFFDF8] p-4 dark:border-[#C6A66B]/20 dark:bg-[#0B261F]/70">
-              <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#123D32] dark:text-[#C6A66B]">
+            <div className="luxury-surface-soft space-y-3 rounded-2xl p-4">
+              <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-primary">
                 <UserIcon className="h-3.5 w-3.5" />
                 <span>
                   {needsChildSelection
@@ -415,7 +415,7 @@ export function WaliPinSetupGate() {
               <div>
                 <label
                   htmlFor="onb-nama"
-                  className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+                  className="block text-xs font-semibold text-foreground mb-1.5"
                 >
                   Nama Lengkap Wali Santri
                 </label>
@@ -433,7 +433,7 @@ export function WaliPinSetupGate() {
               <div>
                 <label
                   htmlFor="onb-wa"
-                  className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+                  className="block text-xs font-semibold text-foreground mb-1.5"
                 >
                   Nomor WhatsApp Aktif (Wajib)
                 </label>
@@ -455,7 +455,7 @@ export function WaliPinSetupGate() {
                 <div>
                   <label
                     htmlFor="onb-email"
-                    className="block text-xs font-semibold text-[#123D32] mb-1 dark:text-[#E5DCCB]"
+                    className="block text-xs font-semibold text-foreground mb-1"
                   >
                     Email Google Terhubung
                   </label>
@@ -464,16 +464,16 @@ export function WaliPinSetupGate() {
                     type="email"
                     value={user.email}
                     readOnly
-                    className="luxury-surface-soft w-full cursor-not-allowed rounded-xl px-3.5 py-2 text-xs text-[#5A5C52] dark:text-[#C9C2B0]"
+                    className="luxury-surface-soft w-full cursor-not-allowed rounded-xl px-3.5 py-2 text-xs text-muted-foreground"
                   />
                 </div>
               )}
             </div>
 
             {/* Bagian 3: Buat PIN Login 6 Angka */}
-            <div className="space-y-3 rounded-xl border border-[#E5DCCB] bg-[#FFFDF8] p-4 dark:border-[#C6A66B]/20 dark:bg-[#0B261F]/70">
+            <div className="luxury-surface-soft space-y-3 rounded-2xl p-4">
               <div className="flex items-center justify-between gap-2">
-                <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#123D32] dark:text-[#C6A66B]">
+                <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-primary">
                   <KeyRound className="h-3.5 w-3.5" />
                   <span>
                     {needsChildSelection
@@ -484,7 +484,7 @@ export function WaliPinSetupGate() {
                 <button
                   type="button"
                   onClick={() => setShowPin((prev) => !prev)}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C6A66B] hover:underline"
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline"
                 >
                   {showPin ? (
                     <>
@@ -504,7 +504,7 @@ export function WaliPinSetupGate() {
                 <div>
                   <label
                     htmlFor="first-pin"
-                    className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+                    className="block text-xs font-semibold text-foreground mb-1.5"
                   >
                     PIN Baru (6 Digit)
                   </label>
@@ -527,7 +527,7 @@ export function WaliPinSetupGate() {
                 <div>
                   <label
                     htmlFor="first-pin-confirm"
-                    className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+                    className="block text-xs font-semibold text-foreground mb-1.5"
                   >
                     Ulangi PIN (Konfirmasi)
                   </label>
@@ -548,7 +548,7 @@ export function WaliPinSetupGate() {
                 </div>
               </div>
 
-              <div className="flex items-start gap-2 text-[11px] text-[#5A5C52] dark:text-[#C9C2B0]">
+              <div className="flex items-start gap-2 text-[11px] text-muted-foreground">
                 <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#C6A66B]" />
                 <span>
                   Akun Wali Santri memakai PIN 6 angka tanpa username dan tanpa password. Pada kunjungan berikutnya Anda cukup memasukkan PIN 6 angka ini untuk langsung masuk.

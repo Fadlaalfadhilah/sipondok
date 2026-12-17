@@ -198,7 +198,7 @@ export function ManajemenPenggunaPage() {
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-1 rounded-xl border border-[#E5DCCB] bg-[#F2ECE0] p-1 sm:inline-flex dark:border-[#C6A66B]/20 dark:bg-[#0B261F]">
+          <div className="flex flex-wrap items-center gap-1 rounded-xl border border-[#E5DCCB] bg-[#F2ECE0] dark:border-[#C6A66B]/20 dark:bg-[#0B261F] p-1 sm:inline-flex">
             {(
               [
                 { id: 'semua', label: 'Semua' },
@@ -210,10 +210,10 @@ export function ManajemenPenggunaPage() {
                 key={opt.id}
                 type="button"
                 onClick={() => setRoleFilter(opt.id)}
-                className={`flex-1 sm:flex-initial rounded-lg px-2.5 py-1.5 sm:py-1 text-xs font-bold transition-colors whitespace-nowrap ${
+                className={`flex-1 sm:flex-initial rounded-lg px-2.5 py-1.5 sm:py-1 text-xs font-bold transition-all whitespace-nowrap ${
                   roleFilter === opt.id
-                    ? 'bg-[#123D32] text-[#FFFDF8] shadow-xs dark:bg-[#194B3C] dark:text-[#C6A66B]'
-                    : 'text-[#5A5C52] hover:text-[#123D32] dark:text-[#C9C2B0] dark:hover:text-[#FFFDF8]'
+                    ? 'bg-[#123D32] text-[#FFFDF8] shadow-sm dark:bg-[#194B3C] dark:text-[#C6A66B]'
+                    : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
                 {opt.label}
@@ -235,7 +235,7 @@ export function ManajemenPenggunaPage() {
       {errorMsg && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-2xl border border-[#762F3B]/45 bg-[#FFFDF8] px-4 py-3 text-xs text-[#762F3B] dark:bg-[#2A1418] dark:text-[#E89AA6]"
+          className="flex items-start gap-2.5 rounded-2xl border border-[#762F3B]/35 bg-[#762F3B]/10 px-4 py-3 text-xs text-[#762F3B] dark:border-[#E89AA6]/35 dark:bg-[#762F3B]/25 dark:text-[#E89AA6]"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{errorMsg}</span>
@@ -244,20 +244,20 @@ export function ManajemenPenggunaPage() {
 
       {/* Daftar Pengguna */}
       <section className="luxury-card min-w-0 overflow-hidden rounded-2xl">
-        <div className="border-b border-[#E5DCCB] px-4 py-4 sm:px-6 dark:border-[#C6A66B]/20">
+        <div className="border-b border-border/60 px-4 py-4 sm:px-6">
           <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#C6A66B]">
             Kontrol Akses Portal
           </p>
-          <h2 className="mt-0.5 text-base font-bold text-[#123D32] dark:text-[#FFFDF8]">
+          <h2 className="mt-0.5 text-base font-bold text-foreground">
             Daftar Akun Terdaftar ({filtered.length})
           </h2>
-          <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             Hak akses dibedakan antara Staf Administrasi dan Wali Santri.
           </p>
         </div>
 
         {/* Mobile Card View */}
-        <div className="divide-y divide-[#E5DCCB]/70 md:hidden dark:divide-[#C6A66B]/15">
+        <div className="divide-y divide-border/50 md:hidden">
           {loading ? (
             <div className="space-y-3 p-4">
               {[1, 2, 3].map((i) => (
@@ -279,10 +279,10 @@ export function ManajemenPenggunaPage() {
                 <div key={u.id} className="space-y-2 p-4 text-xs">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="font-bold text-[#252822] dark:text-[#FFFDF8]">
+                      <p className="font-bold text-foreground">
                         {u.nama_lengkap}
                       </p>
-                      <p className="text-[#123D32] dark:text-[#C6A66B]">
+                      <p className="text-primary font-medium">
                         @{u.username}
                       </p>
                     </div>
@@ -290,7 +290,7 @@ export function ManajemenPenggunaPage() {
                       className={`inline-flex shrink-0 items-center gap-1 font-bold ${
                         u.role === 'admin'
                           ? 'text-[#8C6D32] dark:text-[#C6A66B]'
-                          : 'text-[#123D32] dark:text-[#D5EFE4]'
+                          : 'text-primary'
                       }`}
                     >
                       {u.role === 'admin' ? (
@@ -301,13 +301,13 @@ export function ManajemenPenggunaPage() {
                       {u.role === 'admin' ? 'Admin Pondok' : 'Wali Santri'}
                     </span>
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[#5A5C52] dark:text-[#C9C2B0]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground">
                     <span className="tabular-nums">WA: {u.no_wa || '-'}</span>
                     <span className="tabular-nums">
                       {formatTanggalIndonesia(u.created_at.slice(0, 10))}
                     </span>
                   </div>
-                  <p className="text-[#252822] dark:text-[#E5DCCB]">
+                  <p className="text-foreground/85">
                     Santri:{' '}
                     {u.role === 'admin'
                       ? 'Seluruh Santri'
@@ -342,7 +342,7 @@ export function ManajemenPenggunaPage() {
         <div className="hidden md:block w-full overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
-              <tr className="border-b border-[#E5DCCB] bg-[#F2ECE0]/80 text-[11px] font-bold uppercase tracking-wider text-[#123D32] dark:border-[#C6A66B]/20 dark:bg-[#0B261F] dark:text-[#C6A66B]">
+              <tr className="border-b border-border bg-[#F2ECE0]/80 dark:bg-[#0B261F]/80 text-[11px] font-bold uppercase tracking-wider text-primary">
                 <th className="px-5 py-3.5">Nama Lengkap</th>
                 <th className="px-4 py-3.5">Username</th>
                 <th className="px-4 py-3.5">Peran</th>
@@ -352,7 +352,7 @@ export function ManajemenPenggunaPage() {
                 <th className="px-4 py-3.5 text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E5DCCB]/70 dark:divide-[#C6A66B]/15">
+            <tbody className="divide-y divide-border/50">
               {loading ? (
                 <TableRowsSkeleton rows={5} columns={7} />
               ) : filtered.length === 0 ? (
@@ -373,12 +373,12 @@ export function ManajemenPenggunaPage() {
                   return (
                     <tr
                       key={u.id}
-                      className="hover:bg-[#F2ECE0]/45 transition-colors dark:hover:bg-[#16473A]/35"
+                      className="hover:bg-[#F2ECE0]/60 dark:hover:bg-[#16473A]/60 transition-colors"
                     >
-                      <td className="px-5 py-3.5 text-xs font-bold text-[#252822] dark:text-[#FFFDF8]">
+                      <td className="px-5 py-3.5 text-xs font-bold text-foreground">
                         {u.nama_lengkap}
                       </td>
-                      <td className="px-4 py-3.5 text-xs font-semibold text-[#123D32] dark:text-[#C6A66B]">
+                      <td className="px-4 py-3.5 text-xs font-semibold text-primary">
                         @{u.username}
                       </td>
                       <td className="px-4 py-3.5">
@@ -386,7 +386,7 @@ export function ManajemenPenggunaPage() {
                           className={`inline-flex items-center gap-1 text-xs font-bold ${
                             u.role === 'admin'
                               ? 'text-[#8C6D32] dark:text-[#C6A66B]'
-                              : 'text-[#123D32] dark:text-[#D5EFE4]'
+                              : 'text-primary'
                           }`}
                         >
                           {u.role === 'admin' ? (
@@ -397,17 +397,17 @@ export function ManajemenPenggunaPage() {
                           {u.role === 'admin' ? 'Admin Pondok' : 'Wali Santri'}
                         </span>
                       </td>
-                      <td className="px-4 py-3.5 text-xs text-[#5A5C52] tabular-nums dark:text-[#C9C2B0]">
+                      <td className="px-4 py-3.5 text-xs text-muted-foreground tabular-nums">
                         {u.no_wa || '-'}
                       </td>
-                      <td className="px-5 py-3.5 text-xs text-[#252822] dark:text-[#E5DCCB]">
+                      <td className="px-5 py-3.5 text-xs text-foreground/85">
                         {u.role === 'admin'
                           ? 'Seluruh Santri'
                           : anak.length > 0
                             ? anak.map((a) => a.nama_santri).join(', ')
                             : 'Belum ditautkan'}
                       </td>
-                      <td className="px-5 py-3.5 text-xs text-[#5A5C52] tabular-nums whitespace-nowrap dark:text-[#C9C2B0]">
+                      <td className="px-5 py-3.5 text-xs text-muted-foreground tabular-nums whitespace-nowrap">
                         {formatTanggalIndonesia(u.created_at.slice(0, 10))}
                       </td>
                       <td className="px-4 py-3.5 text-right whitespace-nowrap">
@@ -426,7 +426,7 @@ export function ManajemenPenggunaPage() {
                             </span>
                           </button>
                         ) : (
-                          <span className="text-[11px] text-[#5A5C52] dark:text-[#C9C2B0]">
+                          <span className="text-[11px] text-muted-foreground">
                             —
                           </span>
                         )}
@@ -452,7 +452,7 @@ export function ManajemenPenggunaPage() {
           {formError && (
             <p
               role="alert"
-              className="rounded-xl border border-[#762F3B]/45 bg-[#FFFDF8] px-3.5 py-2 text-xs text-[#762F3B] dark:bg-[#2A1418] dark:text-[#E89AA6]"
+              className="rounded-xl border border-[#762F3B]/35 bg-[#762F3B]/10 px-3.5 py-2 text-xs text-[#762F3B] dark:border-[#E89AA6]/35 dark:bg-[#762F3B]/25 dark:text-[#E89AA6]"
             >
               {formError}
             </p>
@@ -461,7 +461,7 @@ export function ManajemenPenggunaPage() {
           <div>
             <label
               htmlFor="user-role"
-              className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+              className="block text-xs font-semibold text-foreground mb-1.5"
             >
               Peran Akun
             </label>
@@ -481,7 +481,7 @@ export function ManajemenPenggunaPage() {
           <div>
             <label
               htmlFor="user-nama"
-              className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+              className="block text-xs font-semibold text-foreground mb-1.5"
             >
               Nama Lengkap
             </label>
@@ -499,7 +499,7 @@ export function ManajemenPenggunaPage() {
             <div>
               <label
                 htmlFor="user-username"
-                className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+                className="block text-xs font-semibold text-foreground mb-1.5"
               >
                 Username
               </label>
@@ -515,7 +515,7 @@ export function ManajemenPenggunaPage() {
             <div>
               <label
                 htmlFor="user-wa"
-                className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+                className="block text-xs font-semibold text-foreground mb-1.5"
               >
                 No. WhatsApp (Opsional)
               </label>
@@ -534,7 +534,7 @@ export function ManajemenPenggunaPage() {
             <div>
               <label
                 htmlFor="user-password"
-                className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+                className="block text-xs font-semibold text-foreground mb-1.5"
               >
                 Password Staf Admin (minimal 6 karakter)
               </label>
@@ -551,7 +551,7 @@ export function ManajemenPenggunaPage() {
             <div>
               <label
                 htmlFor="user-pin"
-                className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+                className="block text-xs font-semibold text-foreground mb-1.5"
               >
                 PIN Login Awal Wali 6 Angka (Opsional)
               </label>
@@ -567,7 +567,7 @@ export function ManajemenPenggunaPage() {
                 placeholder="Contoh: 123456 (kosongkan jika via Google)"
                 className="luxury-input px-3.5 py-2 text-sm font-bold tracking-[0.22em] tabular-nums"
               />
-              <p className="mt-1 text-[11px] text-[#5A5C52] dark:text-[#C9C2B0]">
+              <p className="mt-1 text-[11px] text-muted-foreground">
                 Akun Wali Santri tidak memakai password—hanya Google dan PIN 6 angka. Jika dikosongkan, wali akan membuat PIN sendiri saat pertama masuk dengan Google.
               </p>
             </div>
@@ -592,7 +592,7 @@ export function ManajemenPenggunaPage() {
             </div>
           )}
 
-          <div className="flex justify-end gap-2 border-t border-[#E5DCCB] pt-4 dark:border-[#C6A66B]/20">
+          <div className="flex justify-end gap-2 border-t border-border/60 pt-4">
             <button
               type="button"
               onClick={() => setModalOpen(false)}

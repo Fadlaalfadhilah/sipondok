@@ -34,21 +34,21 @@ export function TentangPondokPage({
           onClick={() => onNavigate(backRoute)}
           className="luxury-btn-outline inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold"
         >
-          <ArrowLeft className="h-3.5 w-3.5 text-[#123D32] dark:text-[#C6A66B]" aria-hidden="true" />
+          <ArrowLeft className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
           <span>
             Kembali ke {role === 'admin' ? 'Dashboard Admin' : 'Beranda Wali'}
           </span>
         </button>
 
-        <p className="text-xs italic text-[#5A5C52] dark:text-[#C9C2B0]">
+        <p className="text-xs italic text-muted-foreground">
           Profil Resmi · Pondok Pesantren Ulumul Qur&apos;an Putra
         </p>
       </div>
 
-      {/* 1. Hero Informasi & Kegiatan Keagamaan Pondok (BG 5 — Split 2 Kolom agar Penceramah Terlihat Jelas Utuh) */}
+      {/* 1. Hero Informasi & Kegiatan Keagamaan Pondok */}
       <section
         aria-label="Hero informasi dan kegiatan pondok"
-        className="overflow-hidden rounded-2xl border border-[#C6A66B]/40 bg-[#123D32] text-[#F8F5ED] shadow-sm"
+        className="overflow-hidden rounded-2xl border border-[#C6A66B]/40 bg-gradient-to-br from-[#123D32] via-[#194B3C] to-[#0B261F] text-white shadow-md"
       >
         <div aria-hidden="true" className="pondok-accent-line h-1 w-full" />
         <div className="grid grid-cols-1 lg:grid-cols-12">
@@ -59,18 +59,18 @@ export function TentangPondokPage({
                 <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#C6A66B]">
                   Profil Resmi Lembaga
                 </p>
-                <p className="text-xs text-[#F8F5ED]/85">
+                <p className="text-xs text-white/80">
                   Duren Mekar, Bojongsari · Kota Depok
                 </p>
               </div>
             </div>
 
             <div className="mt-7 space-y-3">
-              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#FFFDF8] leading-snug">
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white leading-snug">
                 Pondok Pesantren Ulumul Qur&apos;an Putra
               </h2>
               <div className="luxury-gold-rule max-w-[180px]" />
-              <p className="text-sm leading-relaxed text-[#F8F5ED]/90">
+              <p className="text-sm leading-relaxed text-white/85">
                 Membina generasi santri berilmu, berakhlak karimah, dan tertib
                 amanah bersama keluarga besar dewan guru serta dukungan penuh wali
                 santri.
@@ -95,7 +95,7 @@ export function TentangPondokPage({
         </div>
       </section>
 
-      {/* 2. Sambutan & Profil Pimpinan Pondok (BG 4) */}
+      {/* 2. Sambutan & Profil Pimpinan Pondok */}
       <section
         aria-label="Sambutan pimpinan pondok"
         className="luxury-card overflow-hidden rounded-2xl"
@@ -114,7 +114,7 @@ export function TentangPondokPage({
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#0B261F]/95 via-[#0B261F]/55 to-transparent"
               />
-              <div className="absolute inset-x-0 bottom-0 p-3.5 text-[#FFFDF8]">
+              <div className="absolute inset-x-0 bottom-0 p-3.5 text-white">
                 <p className="text-xs font-bold leading-snug">
                   Pimpinan Pondok Pesantren
                 </p>
@@ -127,15 +127,15 @@ export function TentangPondokPage({
 
           <div className="lg:col-span-8 space-y-4">
             <div className="space-y-1.5">
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#762F3B] dark:text-[#E89AA6]">
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#8C6D32] dark:text-[#C6A66B]">
                 Sambutan Pimpinan Pondok
               </p>
-              <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-[#252822] dark:text-[#FFFDF8]">
+              <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
                 Sinergi Amanah antara Pondok dan Wali Santri
               </h3>
             </div>
 
-            <blockquote className="border border-[#C6A66B]/45 bg-background p-4 sm:p-5 text-sm italic leading-relaxed text-foreground">
+            <blockquote className="rounded-xl border border-[#C6A66B]/35 bg-[#F2ECE0] dark:bg-[#16473A] p-4 sm:p-5 text-sm italic leading-relaxed text-foreground">
               &ldquo;Keberkahan pendidikan santri tumbuh dari ketekunan belajar di
               pondok serta doa dan dukungan tertib dari orang tua di rumah.
               Melalui SIPONDOK, seluruh informasi kewajiban administrasi dan
@@ -145,29 +145,29 @@ export function TentangPondokPage({
 
             <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-3 text-xs">
               <div className="luxury-surface-soft rounded-xl p-3.5">
-                <p className="flex items-center gap-1.5 font-bold text-[#123D32] dark:text-[#C6A66B]">
+                <p className="flex items-center gap-1.5 font-bold text-primary">
                   <Clock className="h-3.5 w-3.5 shrink-0" />
                   <span>Jam Kantor TU</span>
                 </p>
-                <p className="mt-1 text-[#5A5C52] dark:text-[#E8E2D4]">
+                <p className="mt-1 text-muted-foreground">
                   Sabtu – Kamis · 08.00 – 15.30 WIB
                 </p>
               </div>
               <div className="luxury-surface-soft rounded-xl p-3.5">
-                <p className="flex items-center gap-1.5 font-bold text-[#123D32] dark:text-[#C6A66B]">
+                <p className="flex items-center gap-1.5 font-bold text-primary">
                   <Landmark className="h-3.5 w-3.5 shrink-0" />
                   <span>Kanal Pembayaran</span>
                 </p>
-                <p className="mt-1 text-[#5A5C52] dark:text-[#E8E2D4]">
+                <p className="mt-1 text-muted-foreground">
                   Tunai Satu Pintu &amp; VA Bank Syariah Indonesia
                 </p>
               </div>
               <div className="luxury-surface-soft rounded-xl p-3.5">
-                <p className="flex items-center gap-1.5 font-bold text-[#762F3B] dark:text-[#E89AA6]">
+                <p className="flex items-center gap-1.5 font-bold text-[#8C6D32] dark:text-[#C6A66B]">
                   <MapPin className="h-3.5 w-3.5 shrink-0" />
                   <span>Jadwal Sambang</span>
                 </p>
-                <p className="mt-1 text-[#5A5C52] dark:text-[#E8E2D4]">
+                <p className="mt-1 text-muted-foreground">
                   Ahad · 09.00 – 16.00 WIB
                 </p>
               </div>
@@ -176,14 +176,14 @@ export function TentangPondokPage({
         </div>
       </section>
 
-      {/* 3. Potret Dewan Guru (BG 2 — Poster utuh object-contain tanpa memotong logo/teks) */}
+      {/* 3. Potret Dewan Guru */}
       <section
         aria-label="Potret dewan guru"
         className="luxury-card overflow-hidden rounded-2xl p-5 sm:p-7"
       >
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-center">
           <div className="lg:col-span-6">
-            <div className="mx-auto aspect-square w-full max-w-md overflow-hidden rounded-xl border border-[#C6A66B]/40 bg-[#F2ECE0] p-2 dark:bg-[#0B261F]">
+            <div className="mx-auto aspect-square w-full max-w-md overflow-hidden rounded-xl border border-[#C6A66B]/35 bg-[#F2ECE0] dark:bg-[#16473A] p-2">
               <PondokPhoto
                 src={PONDOK_MEDIA.dewanGuruPoster.src}
                 alt={PONDOK_MEDIA.dewanGuruPoster.alt}
@@ -195,13 +195,13 @@ export function TentangPondokPage({
 
           <div className="lg:col-span-6 space-y-4">
             <div className="space-y-1.5">
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#123D32] dark:text-[#C6A66B]">
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">
                 Tenaga Pendidik &amp; Pembina Asrama
               </p>
-              <h3 className="text-xl font-bold tracking-tight text-[#252822] dark:text-[#FFFDF8]">
+              <h3 className="text-xl font-bold tracking-tight text-foreground">
                 Potret Dewan Guru Pondok Pesantren Ulumul Qur&apos;an
               </h3>
-              <p className="text-sm leading-relaxed text-[#5A5C52] dark:text-[#C9C2B0]">
+              <p className="text-sm leading-relaxed text-muted-foreground">
                 Didampingi oleh para ustadz dan mu&apos;allimin yang mengampu
                 kurikulum Kulliyatul Mu&apos;allimin Al-Islamiyah (KMI),
                 tahfidzul Qur&apos;an, pembinaan bahasa Arab &amp; Inggris,
@@ -209,38 +209,38 @@ export function TentangPondokPage({
               </p>
             </div>
 
-            <div className="space-y-3 border-t border-[#E5DCCB] pt-4 text-xs dark:border-[#C6A66B]/20">
+            <div className="space-y-3 border-t border-border/60 pt-4 text-xs">
               <div className="flex items-start gap-2.5">
-                <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-[#123D32] dark:text-[#C6A66B]" />
+                <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                 <div>
-                  <p className="font-bold text-[#252822] dark:text-[#F8F5ED]">
+                  <p className="font-bold text-foreground">
                     Kurikulum Terpadu KMI &amp; Tahfidz
                   </p>
-                  <p className="text-[#5A5C52] dark:text-[#C9C2B0]">
+                  <p className="text-muted-foreground">
                     Pengajaran ilmu syar&apos;i, umum, dan setoran hafalan
                     Al-Qur&apos;an terstruktur setiap hari.
                   </p>
                 </div>
               </div>
               <div className="flex items-start gap-2.5">
-                <Users className="mt-0.5 h-4 w-4 shrink-0 text-[#123D32] dark:text-[#C6A66B]" />
+                <Users className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                 <div>
-                  <p className="font-bold text-[#252822] dark:text-[#F8F5ED]">
+                  <p className="font-bold text-foreground">
                     Pendampingan 24 Jam di Asrama
                   </p>
-                  <p className="text-[#5A5C52] dark:text-[#C9C2B0]">
+                  <p className="text-muted-foreground">
                     Pembina asrama memantau ibadah berjamaah, kesehatan, serta
                     kemandirian santri putra.
                   </p>
                 </div>
               </div>
               <div className="flex items-start gap-2.5">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#762F3B] dark:text-[#E89AA6]" />
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#8C6D32] dark:text-[#C6A66B]" />
                 <div>
-                  <p className="font-bold text-[#252822] dark:text-[#F8F5ED]">
+                  <p className="font-bold text-foreground">
                     Komunikasi Tertib dengan Wali Santri
                   </p>
-                  <p className="text-[#5A5C52] dark:text-[#C9C2B0]">
+                  <p className="text-muted-foreground">
                     Staf administrasi dan wali kelas terhubung melalui kanal
                     resmi pesantren dan SIPONDOK.
                   </p>
@@ -251,7 +251,7 @@ export function TentangPondokPage({
         </div>
       </section>
 
-      {/* 4. Lingkungan & Fasilitas Pondok Siang & Malam (BG 3) */}
+      {/* 4. Lingkungan & Fasilitas Pondok Siang & Malam */}
       <section
         aria-label="Lingkungan dan fasilitas pondok siang dan malam"
         className="luxury-card overflow-hidden rounded-2xl p-5 sm:p-7"
@@ -259,13 +259,13 @@ export function TentangPondokPage({
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-center">
           <div className="lg:col-span-7 space-y-4 order-2 lg:order-1">
             <div className="space-y-1.5">
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#123D32] dark:text-[#C6A66B]">
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">
                 Lingkungan &amp; Fasilitas Asrama
               </p>
-              <h3 className="text-xl font-bold tracking-tight text-[#252822] dark:text-[#FFFDF8]">
+              <h3 className="text-xl font-bold tracking-tight text-foreground">
                 Suasana Kompleks Pondok Siang dan Malam
               </h3>
-              <p className="text-sm leading-relaxed text-[#5A5C52] dark:text-[#C9C2B0]">
+              <p className="text-sm leading-relaxed text-muted-foreground">
                 Kompleks asrama putra berlantai tiga dan lapangan utama dirancang
                 untuk menunjang aktivitas belajar di siang hari maupun suasana
                 tenang beribadah serta istirahat di malam hari.
@@ -274,20 +274,20 @@ export function TentangPondokPage({
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
               <div className="luxury-surface-soft rounded-xl p-4">
-                <p className="flex items-center gap-1.5 font-bold text-[#123D32] dark:text-[#F8F5ED]">
+                <p className="flex items-center gap-1.5 font-bold text-foreground">
                   <Building2 className="h-3.5 w-3.5 text-[#C6A66B]" />
                   <span>Aktivitas Siang Hari</span>
                 </p>
-                <p className="mt-1.5 leading-relaxed text-[#5A5C52] dark:text-[#C9C2B0]">
+                <p className="mt-1.5 leading-relaxed text-muted-foreground">
                   Kegiatan KBM kelas KMI, halaqah Al-Qur&apos;an, ekstrakurikuler,
                   serta olahraga santri di lapangan utama.
                 </p>
               </div>
-              <div className="rounded-xl border border-[#C6A66B]/35 bg-[#123D32] p-4 text-[#F8F5ED]">
-                <p className="font-bold text-[#FFFDF8]">
+              <div className="rounded-xl border border-[#C6A66B]/35 bg-gradient-to-br from-[#123D32] to-[#0B261F] p-4 text-white">
+                <p className="font-bold text-white">
                   Ketenangan Malam Hari
                 </p>
-                <p className="mt-1.5 leading-relaxed text-[#F8F5ED]/85">
+                <p className="mt-1.5 leading-relaxed text-white/85">
                   Belajar malam terbimbing (muwajjah), pengawasan asrama, serta
                   penerangan penuh di seluruh koridor gedung.
                 </p>
@@ -308,10 +308,10 @@ export function TentangPondokPage({
         </div>
       </section>
 
-      {/* 5. Kebersamaan & Kegiatan Besar Pondok (BG 1 — Split agar Foto Panggung Tidak Tertutup Overlay) */}
+      {/* 5. Kebersamaan & Kegiatan Besar Pondok */}
       <section
         aria-label="Kebersamaan santri dan kegiatan panggung pondok"
-        className="overflow-hidden rounded-2xl border border-[#C6A66B]/40 bg-[#123D32] text-[#F8F5ED] shadow-xs"
+        className="overflow-hidden rounded-2xl border border-[#C6A66B]/40 bg-gradient-to-br from-[#123D32] via-[#194B3C] to-[#0B261F] text-white shadow-md"
       >
         <div className="grid grid-cols-1 lg:grid-cols-12">
           <div className="relative aspect-[16/10] lg:aspect-auto lg:min-h-[280px] lg:col-span-7 bg-[#0B261F]">
@@ -326,11 +326,11 @@ export function TentangPondokPage({
             <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#C6A66B]">
               Kebersamaan Santri &amp; Asatidz
             </p>
-            <h3 className="text-xl sm:text-2xl font-bold leading-snug text-[#FFFDF8]">
+            <h3 className="text-xl sm:text-2xl font-bold leading-snug text-white">
               Panggung Gembira &amp; Pembinaan Kreativitas Santri
             </h3>
             <div className="luxury-gold-rule max-w-[140px]" />
-            <p className="text-xs sm:text-sm leading-relaxed text-[#F8F5ED]/90">
+            <p className="text-xs sm:text-sm leading-relaxed text-white/85">
               Menumbuhkan ukhuwah, kepercayaan diri, serta jiwa kepemimpinan
               santri melalui kegiatan seni, dakwah, dan organisasi pesantren.
             </p>

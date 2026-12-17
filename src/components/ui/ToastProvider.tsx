@@ -60,26 +60,26 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={shouldReduceMotion ? undefined : { opacity: 0, y: 8, scale: 0.97 }}
               transition={{ duration: 0.18 }}
-              className={`pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 shadow-xl ${
+              className={`pointer-events-auto flex items-start gap-3 rounded-2xl border px-4 py-3 shadow-lg ${
                 t.variant === 'success'
-                  ? 'border-[#194B3C]/45 bg-[#FFFDF8] text-[#252822] dark:border-[#C6A66B]/45 dark:bg-[#123D32] dark:text-[#F8F5ED]'
+                  ? 'border-[#194B3C]/35 bg-[#FFFDF8] text-[#123D32] dark:border-[#C6A66B]/35 dark:bg-[#123D32] dark:text-[#FFFDF8]'
                   : t.variant === 'error'
-                    ? 'border-[#762F3B]/55 bg-[#FFFDF8] text-[#252822] dark:border-[#A14A58]/70 dark:bg-[#2A1418] dark:text-[#F8F5ED]'
-                    : 'border-[#C6A66B]/60 bg-[#FFFDF8] text-[#252822] dark:border-[#C6A66B]/45 dark:bg-[#123D32] dark:text-[#F8F5ED]'
+                    ? 'border-[#762F3B]/45 bg-[#FFFDF8] text-[#762F3B] dark:border-[#762F3B]/60 dark:bg-[#2A1418] dark:text-[#E89AA6]'
+                    : 'border-[#E5DCCB] bg-[#FFFDF8] text-[#252822] dark:border-[#C6A66B]/30 dark:bg-[#123D32] dark:text-[#FFFDF8]'
               }`}
             >
               {t.variant === 'success' ? (
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#194B3C] dark:text-[#C6A66B]" />
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#123D32] dark:text-[#C6A66B]" />
               ) : t.variant === 'error' ? (
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#762F3B] dark:text-[#E89AA6]" />
               ) : (
-                <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#C6A66B]" />
+                <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#123D32] dark:text-[#C6A66B]" />
               )}
 
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-bold">{t.title}</p>
                 {t.message && (
-                  <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+                  <p className="mt-0.5 text-xs text-muted-foreground">
                     {t.message}
                   </p>
                 )}
@@ -89,7 +89,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 type="button"
                 onClick={() => dismiss(t.id)}
                 aria-label="Tutup notifikasi"
-                className="rounded-md p-1 text-[#5A5C52] hover:bg-[#F2ECE0] hover:text-[#252822] dark:text-[#C9C2B0] dark:hover:bg-[#194B3C]"
+                className="rounded-lg p-1 text-muted-foreground hover:bg-black/5 hover:text-foreground dark:hover:bg-white/10"
               >
                 <X className="h-3.5 w-3.5" />
               </button>

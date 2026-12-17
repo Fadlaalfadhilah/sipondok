@@ -28,9 +28,11 @@ import type {
 import {
   buildTunggakanWhatsAppMessage,
   extractSortedKelasOptions,
+  formatRibuanInput,
   formatRupiah,
   formatTanggalIndonesia,
   isPastDueDate,
+  parseRibuanInput,
   validateTunggakanWhatsAppNumber,
 } from '../../utils/sipondokLogic';
 
@@ -322,7 +324,7 @@ export function TunggakanPage() {
     setActionError('');
 
     const parsedSantriId = Number(santriId);
-    const parsedNominal = Number(nominalInput.replace(/\D/g, ''));
+    const parsedNominal = parseRibuanInput(nominalInput);
 
     if (!parsedSantriId || !keterangan.trim() || parsedNominal <= 0) {
       setActionError(
@@ -363,7 +365,7 @@ export function TunggakanPage() {
       {loadError && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-2xl border border-[#762F3B]/45 bg-[#FFFDF8] px-4 py-3 text-xs text-[#762F3B] dark:bg-[#2A1418] dark:text-[#E89AA6]"
+          className="flex items-start gap-2.5 rounded-2xl border border-[#762F3B]/40 bg-[#762F3B]/10 px-4 py-3 text-xs text-[#762F3B] dark:border-[#E89AA6]/35 dark:bg-[#762F3B]/25 dark:text-[#E89AA6]"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{loadError}</span>
@@ -372,16 +374,16 @@ export function TunggakanPage() {
 
       {/* Daftar Tunggakan & Aksi Pengiriman */}
       <section className="luxury-card min-w-0 overflow-hidden rounded-2xl">
-        <div className="border-b border-[#E5DCCB] p-4 sm:p-6 space-y-4 dark:border-[#C6A66B]/20">
+        <div className="border-b border-border/60 p-4 sm:p-6 space-y-4">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#C6A66B]">
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-primary">
                 Penagihan &amp; Pemberitahuan
               </p>
-              <h2 className="mt-0.5 text-base font-bold text-[#123D32] dark:text-[#FFFDF8]">
+              <h2 className="mt-0.5 text-base font-bold text-foreground">
                 Daftar Tunggakan &amp; Penyampaian Informasi
               </h2>
-              <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 Kelola tagihan santri dan kirim status pengingat tagihan tanpa membuka aplikasi WhatsApp eksternal.
               </p>
             </div>
@@ -392,7 +394,7 @@ export function TunggakanPage() {
                 onClick={() => setShowCreateForm((v) => !v)}
                 className="luxury-btn-outline inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold"
               >
-                <Plus className="h-3.5 w-3.5 text-[#C6A66B] shrink-0" />
+                <Plus className="h-3.5 w-3.5 text-primary shrink-0" />
                 <span>
                   {showCreateForm ? 'Tutup Form Tagihan' : 'Tambah Tagihan'}
                 </span>
@@ -404,7 +406,7 @@ export function TunggakanPage() {
                 onClick={() => void handleAutoReminder()}
                 className="luxury-btn-burgundy inline-flex items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold disabled:opacity-60"
               >
-                <BellRing className="h-3.5 w-3.5 shrink-0" />
+                <BellRing className="h-3.5 w-3.5 shrink-0 text-[#C6A66B]" />
                 <span>Pengingat Jatuh Tempo</span>
               </button>
 
@@ -424,15 +426,15 @@ export function TunggakanPage() {
             </div>
           </div>
 
-          <div className="flex items-start gap-2 rounded-xl border border-[#E5DCCB] bg-[#F2ECE0]/65 px-3.5 py-2.5 text-xs text-[#5A5C52] dark:border-[#C6A66B]/20 dark:bg-[#0B261F] dark:text-[#C9C2B0]">
-            <MessageCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#123D32] dark:text-[#C6A66B]" />
+          <div className="flex items-start gap-2 rounded-xl border border-[#E5DCCB] bg-[#F2ECE0] px-3.5 py-2.5 text-xs text-muted-foreground dark:border-[#C6A66B]/20 dark:bg-[#16473A]">
+            <MessageCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
             <span>
               Pengiriman pesan tidak menautkan atau membuka WhatsApp (wa.me). Status akan tampil{' '}
-              <strong className="font-bold text-[#123D32] dark:text-[#FFFDF8]">
+              <strong className="font-bold text-foreground">
                 Berhasil terkirim
               </strong>{' '}
               jika nomor wali terdiri dari{' '}
-              <strong className="font-bold text-[#123D32] dark:text-[#FFFDF8]">
+              <strong className="font-bold text-foreground">
                 12 angka yang diawali 08
               </strong>
               ; jika kurang dari 12 angka atau format salah, sistem akan menampilkan peringatan.
@@ -442,9 +444,9 @@ export function TunggakanPage() {
           {showCreateForm && (
             <form
               onSubmit={handleCreateTunggakan}
-              className="luxury-surface-soft rounded-xl p-4 space-y-3"
+              className="luxury-surface-soft rounded-2xl p-4 space-y-3"
             >
-              <p className="text-xs font-bold text-[#123D32] dark:text-[#FFFDF8]">
+              <p className="text-xs font-bold text-foreground">
                 Tambah Tagihan Tunggakan Baru
               </p>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -461,7 +463,7 @@ export function TunggakanPage() {
                 <div>
                   <label
                     htmlFor="tg-jenis"
-                    className="block text-xs font-semibold text-[#123D32] mb-1 dark:text-[#E5DCCB]"
+                    className="block text-xs font-semibold text-foreground mb-1"
                   >
                     Jenis Tagihan
                   </label>
@@ -484,7 +486,7 @@ export function TunggakanPage() {
                 <div>
                   <label
                     htmlFor="tg-nominal"
-                    className="block text-xs font-semibold text-[#123D32] mb-1 dark:text-[#E5DCCB]"
+                    className="block text-xs font-semibold text-foreground mb-1"
                   >
                     Nominal (Rp)
                   </label>
@@ -493,8 +495,10 @@ export function TunggakanPage() {
                     type="text"
                     inputMode="numeric"
                     value={nominalInput}
-                    onChange={(e) => setNominalInput(e.target.value)}
-                    placeholder="800000"
+                    onChange={(e) =>
+                      setNominalInput(formatRibuanInput(e.target.value))
+                    }
+                    placeholder="Contoh: 800.000"
                     className="luxury-input px-3 py-2 text-xs tabular-nums font-bold"
                   />
                 </div>
@@ -502,7 +506,7 @@ export function TunggakanPage() {
                 <div>
                   <label
                     htmlFor="tg-batas"
-                    className="block text-xs font-semibold text-[#123D32] mb-1 dark:text-[#E5DCCB]"
+                    className="block text-xs font-semibold text-foreground mb-1"
                   >
                     Batas Pembayaran
                   </label>
@@ -520,7 +524,7 @@ export function TunggakanPage() {
                 <div className="flex-1">
                   <label
                     htmlFor="tg-ket"
-                    className="block text-xs font-semibold text-[#123D32] mb-1 dark:text-[#E5DCCB]"
+                    className="block text-xs font-semibold text-foreground mb-1"
                   >
                     Keterangan Tagihan
                   </label>
@@ -591,7 +595,7 @@ export function TunggakanPage() {
             </div>
 
             <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5">
-              <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 rounded-xl border border-[#E5DCCB] bg-[#F2ECE0] p-1 w-full sm:w-auto dark:border-[#C6A66B]/20 dark:bg-[#0B261F]">
+              <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 rounded-2xl border border-[#E5DCCB] bg-[#F2ECE0] p-1 w-full sm:w-auto dark:border-[#C6A66B]/20 dark:bg-[#0B261F]">
                 {(
                   [
                     { id: 'semua', label: 'Semua' },
@@ -607,10 +611,10 @@ export function TunggakanPage() {
                       setFilter(tab.id);
                       setPage(1);
                     }}
-                    className={`rounded-lg px-2.5 sm:px-3 py-1.5 text-center text-xs font-bold transition-colors ${
+                    className={`rounded-xl px-2.5 sm:px-3 py-1.5 text-center text-xs font-bold transition-all ${
                       filter === tab.id
-                        ? 'bg-[#123D32] text-[#FFFDF8] shadow-xs dark:bg-[#194B3C] dark:text-[#C6A66B]'
-                        : 'text-[#5A5C52] hover:text-[#123D32] dark:text-[#C9C2B0] dark:hover:text-[#FFFDF8]'
+                        ? 'bg-[#123D32] text-[#FFFDF8] shadow-sm dark:bg-[#194B3C] dark:text-[#C6A66B]'
+                        : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
                     {tab.label}
@@ -622,7 +626,7 @@ export function TunggakanPage() {
                 <button
                   type="button"
                   onClick={toggleSelectAllUnpaid}
-                  className="self-start sm:self-center text-xs font-bold text-[#123D32] hover:underline dark:text-[#C6A66B] whitespace-nowrap"
+                  className="self-start sm:self-center text-xs font-bold text-primary hover:underline whitespace-nowrap"
                 >
                   {selectedIds.length === unpaidIds.length
                     ? 'Batalkan pilihan'
@@ -635,7 +639,7 @@ export function TunggakanPage() {
           {sendSuccessMessage && (
             <div
               role="status"
-              className="flex items-start gap-2 rounded-xl border border-[#194B3C]/35 bg-[#EFF8F3] px-3.5 py-2.5 text-xs text-[#123D32] dark:border-[#9ED8BE]/30 dark:bg-[#113329] dark:text-[#9ED8BE]"
+              className="flex items-start gap-2 rounded-xl border border-[#194B3C]/35 bg-[#194B3C]/10 px-3.5 py-2.5 text-xs text-[#123D32] dark:border-[#C6A66B]/30 dark:bg-[#194B3C]/50 dark:text-[#98E2C6]"
             >
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
               <span className="font-semibold">{sendSuccessMessage}</span>
@@ -645,7 +649,7 @@ export function TunggakanPage() {
           {actionError && (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-xl border border-[#762F3B]/45 bg-[#FFFDF8] px-3.5 py-2.5 text-xs text-[#762F3B] dark:bg-[#2A1418] dark:text-[#E89AA6]"
+              className="flex items-start gap-2 rounded-xl border border-[#762F3B]/40 bg-[#762F3B]/10 px-3.5 py-2.5 text-xs text-[#762F3B] dark:border-[#E89AA6]/35 dark:bg-[#762F3B]/25 dark:text-[#E89AA6]"
             >
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <span className="font-semibold">{actionError}</span>
@@ -654,7 +658,7 @@ export function TunggakanPage() {
         </div>
 
         {/* Mobile Card View (< md) */}
-        <div className="md:hidden divide-y divide-[#E5DCCB]/70 dark:divide-[#C6A66B]/15">
+        <div className="md:hidden divide-y divide-border/50">
           {loading ? (
             <div className="p-4 space-y-3">
               {[1, 2, 3].map((i) => (
@@ -683,7 +687,7 @@ export function TunggakanPage() {
                         checked={checked}
                         onChange={() => toggleSelect(t.id)}
                         aria-label={`Pilih tunggakan ${t.nama_santri}`}
-                        className="mt-1 h-4 w-4 shrink-0 rounded border-[#C6A66B] accent-[#123D32]"
+                        className="mt-1 h-4 w-4 shrink-0 rounded border-[#123D32]/50 accent-[#123D32]"
                       />
                     )}
                     <div className="min-w-0 flex-1">
@@ -692,14 +696,14 @@ export function TunggakanPage() {
                           <button
                             type="button"
                             onClick={() => openSantriDetail(t.santri_id)}
-                            className="text-left text-sm font-bold text-[#252822] hover:text-[#123D32] dark:text-[#FFFDF8] dark:hover:text-[#C6A66B]"
+                            className="text-left text-sm font-bold text-foreground hover:text-primary"
                           >
                             {t.nama_santri}
                           </button>
-                          <p className="text-xs text-[#5A5C52] dark:text-[#C9C2B0] break-words">
+                          <p className="text-xs text-muted-foreground break-words">
                             <span className="tabular-nums">{t.nomor_induk}</span>
                             {' · '}
-                            <span className="font-semibold text-[#123D32] dark:text-[#C6A66B]">
+                            <span className="font-semibold text-primary">
                               {t.kelas}
                             </span>
                             {' · '}
@@ -710,7 +714,7 @@ export function TunggakanPage() {
                           <p
                             className={`text-sm font-bold tabular-nums ${
                               t.status_lunas === 'lunas' || sisa === 0
-                                ? 'text-[#123D32] dark:text-[#C6A66B]'
+                                ? 'text-[#123D32] dark:text-[#98E2C6]'
                                 : 'text-[#762F3B] dark:text-[#E89AA6]'
                             }`}
                           >
@@ -718,24 +722,24 @@ export function TunggakanPage() {
                               ? 'Lunas'
                               : formatRupiah(sisa)}
                           </p>
-                          <p className="text-[11px] text-[#5A5C52] tabular-nums dark:text-[#C9C2B0]">
+                          <p className="text-[11px] text-muted-foreground tabular-nums">
                             dari {formatRupiah(Number(t.nominal_tagihan))}
                           </p>
                         </div>
                       </div>
 
                       <div className="luxury-surface-soft mt-2 rounded-xl px-3 py-2 text-xs">
-                        <p className="font-bold text-[#252822] dark:text-[#FFFDF8]">
+                        <p className="font-bold text-foreground">
                           {t.jenis_tagihan}
                         </p>
-                        <p className="text-[#5A5C52] dark:text-[#C9C2B0]">
+                        <p className="text-muted-foreground">
                           {t.keterangan}
                         </p>
                         <p
                           className={`mt-1 tabular-nums ${
                             overdue
                               ? 'text-[#762F3B] font-bold dark:text-[#E89AA6]'
-                              : 'text-[#5A5C52] dark:text-[#C9C2B0]'
+                              : 'text-muted-foreground'
                           }`}
                         >
                           Batas: {formatTanggalIndonesia(t.batas_pembayaran)}
@@ -753,7 +757,7 @@ export function TunggakanPage() {
                               </span>
                             </span>
                           ) : t.status_pengiriman === 'terkirim' ? (
-                            <span className="inline-flex items-center gap-1 text-xs font-bold text-[#123D32] dark:text-[#9ED8BE]">
+                            <span className="inline-flex items-center gap-1 text-xs font-bold text-[#123D32] dark:text-[#98E2C6]">
                               <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                               <span className="truncate">
                                 Berhasil terkirim
@@ -763,8 +767,8 @@ export function TunggakanPage() {
                               </span>
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#5A5C52] dark:text-[#C9C2B0]">
-                              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#123D32] dark:text-[#C6A66B]" />
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground">
+                              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#123D32] dark:text-[#98E2C6]" />
                               <span>Siap dikirim (12 angka 08)</span>
                             </span>
                           )}
@@ -799,7 +803,7 @@ export function TunggakanPage() {
                             onClick={() => setSelectedTunggakan(t)}
                             className="luxury-btn-outline inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold"
                           >
-                            <Eye className="h-3.5 w-3.5 text-[#C6A66B]" />
+                            <Eye className="h-3.5 w-3.5 text-primary" />
                             <span>Detail</span>
                           </button>
                         </div>
@@ -815,7 +819,7 @@ export function TunggakanPage() {
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
-              <tr className="border-b border-[#E5DCCB] bg-[#F2ECE0]/80 text-[11px] font-bold uppercase tracking-wider text-[#123D32] dark:border-[#C6A66B]/20 dark:bg-[#0B261F] dark:text-[#C6A66B]">
+              <tr className="border-b border-border bg-[#F2ECE0]/80 text-[11px] font-bold uppercase tracking-wider text-primary dark:bg-[#0B261F]/80">
                 <th className="w-10 px-5 py-3.5">
                   <span className="sr-only">Pilih</span>
                 </th>
@@ -826,7 +830,7 @@ export function TunggakanPage() {
                 <th className="px-5 py-3.5 text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E5DCCB]/70 dark:divide-[#C6A66B]/15">
+            <tbody className="divide-y divide-border/50">
               {loading ? (
                 <TableRowsSkeleton rows={5} columns={6} />
               ) : paginated.length === 0 ? (
@@ -849,7 +853,7 @@ export function TunggakanPage() {
                   return (
                     <tr
                       key={t.id}
-                      className="hover:bg-[#F2ECE0]/45 transition-colors dark:hover:bg-[#16473A]/35"
+                      className="hover:bg-[#F2ECE0]/60 transition-colors dark:hover:bg-[#16473A]/60"
                     >
                       <td className="px-5 py-3.5">
                         {t.status_lunas !== 'lunas' && sisa > 0 && (
@@ -858,7 +862,7 @@ export function TunggakanPage() {
                             checked={checked}
                             onChange={() => toggleSelect(t.id)}
                             aria-label={`Pilih tunggakan ${t.nama_santri}`}
-                            className="h-4 w-4 rounded border-[#C6A66B] accent-[#123D32]"
+                            className="h-4 w-4 rounded border-[#123D32]/50 accent-[#123D32]"
                           />
                         )}
                       </td>
@@ -866,14 +870,14 @@ export function TunggakanPage() {
                         <button
                           type="button"
                           onClick={() => openSantriDetail(t.santri_id)}
-                          className="text-left font-bold text-[#252822] hover:text-[#123D32] hover:underline dark:text-[#FFFDF8] dark:hover:text-[#C6A66B]"
+                          className="text-left font-bold text-foreground hover:text-primary hover:underline"
                         >
                           {t.nama_santri}
                         </button>
-                        <p className="text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+                        <p className="text-xs text-muted-foreground">
                           <span className="tabular-nums">{t.nomor_induk}</span>
                           {' · '}
-                          <span className="font-semibold text-[#123D32] dark:text-[#C6A66B]">
+                          <span className="font-semibold text-primary">
                             {t.kelas}
                           </span>
                           {' · '}
@@ -885,17 +889,17 @@ export function TunggakanPage() {
                         </p>
                       </td>
                       <td className="px-4 py-3.5">
-                        <p className="font-semibold text-[#252822] dark:text-[#FFFDF8]">
+                        <p className="font-semibold text-foreground">
                           {t.jenis_tagihan}
                         </p>
-                        <p className="text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+                        <p className="text-xs text-muted-foreground">
                           {t.keterangan}
                         </p>
                         <p
                           className={`text-xs tabular-nums ${
                             overdue
                               ? 'text-[#762F3B] font-bold dark:text-[#E89AA6]'
-                              : 'text-[#5A5C52] dark:text-[#C9C2B0]'
+                              : 'text-muted-foreground'
                           }`}
                         >
                           Batas: {formatTanggalIndonesia(t.batas_pembayaran)}
@@ -906,7 +910,7 @@ export function TunggakanPage() {
                         <p
                           className={`font-bold tabular-nums ${
                             t.status_lunas === 'lunas' || sisa === 0
-                              ? 'text-[#123D32] dark:text-[#C6A66B]'
+                              ? 'text-[#123D32] dark:text-[#98E2C6]'
                               : 'text-[#762F3B] dark:text-[#E89AA6]'
                           }`}
                         >
@@ -914,7 +918,7 @@ export function TunggakanPage() {
                             ? 'Lunas'
                             : formatRupiah(sisa)}
                         </p>
-                        <p className="text-xs text-[#5A5C52] tabular-nums dark:text-[#C9C2B0]">
+                        <p className="text-xs text-muted-foreground tabular-nums">
                           dari {formatRupiah(Number(t.nominal_tagihan))}
                         </p>
                       </td>
@@ -925,7 +929,7 @@ export function TunggakanPage() {
                             <span>{getShortNumberWarningLabel(t.no_wa_wali)}</span>
                           </span>
                         ) : t.status_pengiriman === 'terkirim' ? (
-                          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#123D32] dark:text-[#9ED8BE]">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#123D32] dark:text-[#98E2C6]">
                             <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                             <span>
                               Berhasil terkirim
@@ -935,8 +939,8 @@ export function TunggakanPage() {
                             </span>
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5A5C52] dark:text-[#C9C2B0]">
-                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#123D32] dark:text-[#C6A66B]" />
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#123D32] dark:text-[#98E2C6]" />
                             <span>Siap dikirim (12 angka 08)</span>
                           </span>
                         )}
@@ -972,7 +976,7 @@ export function TunggakanPage() {
                             onClick={() => setSelectedTunggakan(t)}
                             className="luxury-btn-outline inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold"
                           >
-                            <Eye className="h-3.5 w-3.5 text-[#C6A66B]" />
+                            <Eye className="h-3.5 w-3.5 text-primary" />
                             <span>Detail</span>
                           </button>
                         </div>
@@ -992,11 +996,11 @@ export function TunggakanPage() {
           onPageChange={setPage}
         />
 
-        <div className="border-t border-[#E5DCCB] bg-[#F2ECE0]/70 px-4 sm:px-5 py-3 flex items-start sm:items-center gap-2 text-xs text-[#5A5C52] dark:border-[#C6A66B]/20 dark:bg-[#0B261F]/70 dark:text-[#C9C2B0]">
+        <div className="border-t border-border bg-[#F2ECE0]/60 px-4 sm:px-5 py-3 flex items-start sm:items-center gap-2 text-xs text-muted-foreground dark:bg-[#0B261F]/60">
           <AlertTriangle className="mt-0.5 sm:mt-0 h-4 w-4 shrink-0 text-[#C6A66B]" />
           <span>
             Nomor wali santri wajib{' '}
-            <strong className="font-bold text-[#252822] dark:text-[#FFFDF8]">
+            <strong className="font-bold text-foreground">
               12 angka yang diawali 08
             </strong>
             . Apabila kurang dari 12 angka, sistem menampilkan peringatan dan dapat diperbaiki di menu Data Santri.
@@ -1041,23 +1045,23 @@ export function TunggakanPage() {
 
             return (
               <div className="space-y-4 text-xs">
-                <div className="luxury-surface-soft rounded-xl p-4 space-y-2.5">
+                <div className="luxury-surface-soft rounded-2xl p-4 space-y-2.5">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <p className="text-sm font-bold text-[#123D32] dark:text-[#FFFDF8]">
+                      <p className="text-sm font-bold text-foreground">
                         {selectedTunggakan.jenis_tagihan}
                       </p>
-                      <p className="mt-0.5 text-[#5A5C52] dark:text-[#C9C2B0]">
+                      <p className="mt-0.5 text-muted-foreground">
                         {selectedTunggakan.keterangan}
                       </p>
                     </div>
                     <span
-                      className={`rounded-md px-2 py-1 font-bold whitespace-nowrap ${
+                      className={`rounded-lg px-2 py-1 font-bold whitespace-nowrap ${
                         sisa <= 0
-                          ? 'border border-[#194B3C]/25 bg-[#194B3C]/10 text-[#123D32] dark:bg-[#194B3C]/60 dark:text-[#C6A66B]'
+                          ? 'border border-[#194B3C]/30 bg-[#194B3C]/10 text-[#123D32] dark:border-[#C6A66B]/30 dark:bg-[#194B3C]/50 dark:text-[#98E2C6]'
                           : isPastDueDate(selectedTunggakan)
-                            ? 'border border-[#762F3B]/35 bg-[#762F3B]/10 text-[#762F3B] dark:bg-[#762F3B]/25 dark:text-[#E89AA6]'
-                            : 'border border-[#C6A66B]/45 bg-[#C6A66B]/18 text-[#8C6D32] dark:text-[#C6A66B]'
+                            ? 'border border-[#762F3B]/35 bg-[#762F3B]/10 text-[#762F3B] dark:border-[#E89AA6]/35 dark:bg-[#762F3B]/25 dark:text-[#E89AA6]'
+                            : 'border border-[#C6A66B]/55 bg-[#C6A66B]/18 text-[#8C6D32] dark:text-[#C6A66B]'
                       }`}
                     >
                       {sisa <= 0
@@ -1071,13 +1075,13 @@ export function TunggakanPage() {
                   </div>
 
                   <div className="pt-1">
-                    <div className="flex justify-between text-[11px] font-semibold text-[#5A5C52] mb-1.5 dark:text-[#C9C2B0]">
+                    <div className="flex justify-between text-[11px] font-semibold text-muted-foreground mb-1.5">
                       <span>Progres Pembayaran</span>
-                      <span className="tabular-nums font-bold text-[#123D32] dark:text-[#C6A66B]">
+                      <span className="tabular-nums font-bold text-primary">
                         {pct}%
                       </span>
                     </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-[#E5DCCB] dark:bg-[#0B261F]">
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-[#E5DCCB]/60 dark:bg-[#0B261F]">
                       <motion.div
                         initial={shouldReduceMotion ? false : { width: 0 }}
                         animate={{ width: `${pct}%` }}
@@ -1091,17 +1095,17 @@ export function TunggakanPage() {
                   </div>
                 </div>
 
-                <dl className="luxury-card grid grid-cols-1 gap-3 rounded-xl p-4 sm:grid-cols-2">
+                <dl className="luxury-card grid grid-cols-1 gap-3 rounded-2xl p-4 sm:grid-cols-2">
                   <div>
-                    <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">
+                    <dt className="text-muted-foreground">
                       Total Tagihan
                     </dt>
-                    <dd className="mt-0.5 text-sm font-bold text-[#252822] tabular-nums dark:text-[#FFFDF8]">
+                    <dd className="mt-0.5 text-sm font-bold text-foreground tabular-nums">
                       {formatRupiah(total)}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">
+                    <dt className="text-muted-foreground">
                       Sisa Belum Lunas
                     </dt>
                     <dd className="mt-0.5 text-sm font-bold text-[#762F3B] tabular-nums dark:text-[#E89AA6]">
@@ -1109,20 +1113,20 @@ export function TunggakanPage() {
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">
+                    <dt className="text-muted-foreground">
                       Batas Pembayaran
                     </dt>
-                    <dd className="mt-0.5 font-semibold text-[#252822] tabular-nums dark:text-[#FFFDF8]">
+                    <dd className="mt-0.5 font-semibold text-foreground tabular-nums">
                       {formatTanggalIndonesia(
                         selectedTunggakan.batas_pembayaran
                       )}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">
+                    <dt className="text-muted-foreground">
                       Wali &amp; Nomor WA
                     </dt>
-                    <dd className="mt-0.5 font-semibold text-[#252822] dark:text-[#FFFDF8]">
+                    <dd className="mt-0.5 font-semibold text-foreground">
                       {selectedTunggakan.nama_wali ?? '-'} (
                       <span className="tabular-nums">
                         {selectedTunggakan.no_wa_wali ?? '-'}
@@ -1133,12 +1137,12 @@ export function TunggakanPage() {
                 </dl>
 
                 {!detailWaCheck.ok ? (
-                  <div className="flex items-start gap-2 rounded-xl border border-[#762F3B]/45 bg-[#FFFDF8] p-3 text-[#762F3B] dark:bg-[#2A1418] dark:text-[#E89AA6]">
+                  <div className="flex items-start gap-2 rounded-xl border border-[#762F3B]/40 bg-[#762F3B]/10 p-3 text-[#762F3B] dark:border-[#E89AA6]/35 dark:bg-[#762F3B]/25 dark:text-[#E89AA6]">
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                     <span className="font-semibold">{detailWaCheck.warning}</span>
                   </div>
                 ) : selectedTunggakan.status_pengiriman === 'terkirim' ? (
-                  <div className="flex items-center gap-2 rounded-xl border border-[#194B3C]/35 bg-[#EFF8F3] p-3 text-[#123D32] dark:border-[#9ED8BE]/30 dark:bg-[#113329] dark:text-[#9ED8BE]">
+                  <div className="flex items-center gap-2 rounded-xl border border-[#194B3C]/35 bg-[#194B3C]/10 p-3 text-[#123D32] dark:border-[#C6A66B]/30 dark:bg-[#194B3C]/50 dark:text-[#98E2C6]">
                     <CheckCircle2 className="h-4 w-4 shrink-0" />
                     <span className="font-semibold">
                       Berhasil terkirim
@@ -1150,11 +1154,11 @@ export function TunggakanPage() {
                 ) : null}
 
                 {sisa > 0 && (
-                  <div className="luxury-surface-soft rounded-xl p-3.5 space-y-2">
-                    <p className="font-bold text-[#123D32] dark:text-[#FFFDF8]">
+                  <div className="luxury-surface-soft rounded-2xl p-3.5 space-y-2">
+                    <p className="font-bold text-foreground">
                       Pratinjau Pesan Informasi Tagihan
                     </p>
-                    <pre className="whitespace-pre-wrap font-sans rounded-lg border border-[#E5DCCB] bg-[#FFFDF8] p-3 text-[#252822] leading-relaxed dark:border-[#C6A66B]/20 dark:bg-[#0B261F] dark:text-[#E5DCCB]">
+                    <pre className="whitespace-pre-wrap font-sans rounded-xl border border-[#E5DCCB] bg-[#FFFDF8] p-3 text-foreground leading-relaxed dark:border-[#C6A66B]/20 dark:bg-[#0B261F]">
                       {detailMessage}
                     </pre>
                   </div>
@@ -1177,7 +1181,7 @@ export function TunggakanPage() {
                     }}
                     className="luxury-btn-outline inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-semibold"
                   >
-                    <User className="h-3.5 w-3.5 text-[#C6A66B]" />
+                    <User className="h-3.5 w-3.5 text-primary" />
                     <span>Profil Santri</span>
                   </button>
                   {sisa > 0 && (
@@ -1188,7 +1192,7 @@ export function TunggakanPage() {
                         const t = selectedTunggakan;
                         void handleSendSingle(t);
                       }}
-                      className="luxury-btn-outline inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold text-[#123D32] dark:text-[#C6A66B] disabled:opacity-60"
+                      className="luxury-btn-outline inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold text-primary disabled:opacity-60"
                     >
                       <Send className="h-3.5 w-3.5" />
                       <span>Kirim Pengingat</span>
@@ -1207,7 +1211,7 @@ export function TunggakanPage() {
                       }}
                       className="luxury-btn-emerald inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold"
                     >
-                      <CreditCard className="h-3.5 w-3.5" />
+                      <CreditCard className="h-3.5 w-3.5 text-[#C6A66B]" />
                       <span>Catat Pembayaran Tagihan Ini</span>
                     </button>
                   )}

@@ -296,7 +296,7 @@ export function WaliListPage() {
       {loadError && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-2xl border border-[#762F3B]/45 bg-[#FFFDF8] px-4 py-3 text-xs text-[#762F3B] dark:bg-[#2A1418] dark:text-[#E89AA6]"
+          className="flex items-start gap-2.5 rounded-2xl border border-[#762F3B]/35 bg-[#762F3B]/10 px-4 py-3 text-xs text-[#762F3B] dark:border-[#E89AA6]/35 dark:bg-[#762F3B]/25 dark:text-[#E89AA6]"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{loadError}</span>
@@ -305,14 +305,14 @@ export function WaliListPage() {
 
       {/* Antrean Persetujuan Permintaan Hubungan Wali - Santri */}
       <section className="luxury-card min-w-0 overflow-hidden rounded-2xl">
-        <div className="flex flex-col gap-3 border-b border-[#E5DCCB] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6 dark:border-[#C6A66B]/20">
+        <div className="flex flex-col gap-3 border-b border-border/60 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div className="flex items-start gap-3 min-w-0">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#C6A66B]/45 bg-[#123D32] text-[#C6A66B]">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#C6A66B]/45 bg-[#123D32] text-[#C6A66B] shadow-sm">
               <ShieldCheck className="h-5 w-5" />
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base font-bold text-[#123D32] dark:text-[#FFFDF8]">
+                <h2 className="text-base font-bold text-foreground">
                   Permintaan Penautan Akun Wali Santri
                 </h2>
                 {pendingCount > 0 && (
@@ -324,21 +324,21 @@ export function WaliListPage() {
                   </span>
                 )}
               </div>
-              <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 Wali yang mendaftar mandiri tanpa kode verifikasi pondok akan
                 muncul di sini untuk ditinjau sebelum memperoleh akses data santri.
               </p>
             </div>
           </div>
 
-          <div className="inline-flex rounded-xl border border-[#E5DCCB] bg-[#F2ECE0] p-1 self-start sm:self-auto dark:border-[#C6A66B]/20 dark:bg-[#0B261F]">
+          <div className="inline-flex rounded-xl border border-[#E5DCCB] bg-[#F2ECE0] dark:border-[#C6A66B]/20 dark:bg-[#0B261F] p-1 self-start sm:self-auto">
             <button
               type="button"
               onClick={() => setRequestFilter('menunggu')}
-              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
                 requestFilter === 'menunggu'
-                  ? 'bg-[#123D32] text-[#FFFDF8] shadow-xs dark:bg-[#194B3C] dark:text-[#C6A66B]'
-                  : 'text-[#5A5C52] hover:text-[#123D32] dark:text-[#C9C2B0] dark:hover:text-[#FFFDF8]'
+                  ? 'bg-[#123D32] text-[#FFFDF8] shadow-sm dark:bg-[#194B3C] dark:text-[#C6A66B]'
+                  : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               Menunggu ({pendingCount})
@@ -346,10 +346,10 @@ export function WaliListPage() {
             <button
               type="button"
               onClick={() => setRequestFilter('semua')}
-              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
                 requestFilter === 'semua'
-                  ? 'bg-[#123D32] text-[#FFFDF8] shadow-xs dark:bg-[#194B3C] dark:text-[#C6A66B]'
-                  : 'text-[#5A5C52] hover:text-[#123D32] dark:text-[#C9C2B0] dark:hover:text-[#FFFDF8]'
+                  ? 'bg-[#123D32] text-[#FFFDF8] shadow-sm dark:bg-[#194B3C] dark:text-[#C6A66B]'
+                  : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               Semua ({linkRequests.length})
@@ -357,9 +357,9 @@ export function WaliListPage() {
           </div>
         </div>
 
-        <div className="divide-y divide-[#E5DCCB]/70 dark:divide-[#C6A66B]/15">
+        <div className="divide-y divide-border/50">
           {visibleRequests.length === 0 ? (
-            <div className="px-5 py-8 text-center text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+            <div className="px-5 py-8 text-center text-xs text-muted-foreground">
               {requestFilter === 'menunggu'
                 ? 'Tidak ada permintaan penautan wali-santri yang sedang menunggu persetujuan.'
                 : 'Belum ada riwayat pengajuan penautan wali-santri.'}
@@ -375,19 +375,19 @@ export function WaliListPage() {
                 >
                   <div className="min-w-0 space-y-2 text-xs">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-bold text-[#252822] dark:text-[#FFFDF8]">
+                      <span className="text-sm font-bold text-foreground">
                         {reqItem.wali?.nama_lengkap ?? 'Akun Wali'}
                       </span>
-                      <span className="text-[#5A5C52] dark:text-[#C9C2B0]">
+                      <span className="text-muted-foreground">
                         @{reqItem.wali?.username ?? '-'}
                       </span>
                       <span
                         className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold ${
                           reqItem.status === 'disetujui'
-                            ? 'border border-[#194B3C]/25 bg-[#194B3C]/10 text-[#123D32] dark:border-[#C6A66B]/30 dark:bg-[#194B3C]/50 dark:text-[#C6A66B]'
+                            ? 'border border-[#194B3C]/30 bg-[#194B3C]/10 text-[#123D32] dark:border-[#C6A66B]/30 dark:bg-[#194B3C]/50 dark:text-[#98E2C6]'
                             : reqItem.status === 'ditolak'
-                              ? 'border border-[#762F3B]/35 bg-[#762F3B]/10 text-[#762F3B] dark:bg-[#762F3B]/25 dark:text-[#E89AA6]'
-                              : 'border border-[#C6A66B]/50 bg-[#C6A66B]/18 text-[#8C6D32] dark:text-[#C6A66B]'
+                              ? 'border border-[#762F3B]/35 bg-[#762F3B]/10 text-[#762F3B] dark:border-[#E89AA6]/35 dark:bg-[#762F3B]/25 dark:text-[#E89AA6]'
+                              : 'border border-[#C6A66B]/55 bg-[#C6A66B]/18 text-[#8C6D32] dark:text-[#C6A66B]'
                         }`}
                       >
                         {reqItem.status === 'disetujui' ? (
@@ -401,7 +401,7 @@ export function WaliListPage() {
                       </span>
                     </div>
 
-                    <p className="text-[#5A5C52] dark:text-[#C9C2B0]">
+                    <p className="text-muted-foreground">
                       WA:{' '}
                       <span className="tabular-nums font-semibold">
                         {reqItem.wali?.no_wa || '-'}
@@ -410,15 +410,15 @@ export function WaliListPage() {
                     </p>
 
                     <div className="luxury-surface-soft rounded-xl px-3.5 py-2.5">
-                      <p className="font-bold text-[#252822] dark:text-[#FFFDF8]">
+                      <p className="font-bold text-foreground">
                         Target Santri:{' '}
-                        <span className="tabular-nums text-[#123D32] dark:text-[#C6A66B]">
+                        <span className="tabular-nums text-primary">
                           {reqItem.santri?.nomor_induk ?? reqItem.nomor_induk_input}
                         </span>{' '}
                         — {reqItem.santri?.nama_santri ?? 'Santri'} (
                         {reqItem.santri?.kelas ?? '-'})
                       </p>
-                      <p className="mt-0.5 text-[11px] text-[#5A5C52] dark:text-[#C9C2B0]">
+                      <p className="mt-0.5 text-[11px] text-muted-foreground">
                         Wali tercatat di data santri:{' '}
                         <strong>{reqItem.santri?.nama_wali ?? '-'}</strong> (
                         <span className="tabular-nums">
@@ -428,12 +428,12 @@ export function WaliListPage() {
                         {formatTanggalIndonesia(reqItem.created_at.slice(0, 10))}
                       </p>
                       {reqItem.catatan_wali && (
-                        <p className="mt-1 text-[11px] italic text-[#252822] dark:text-[#E5DCCB]">
+                        <p className="mt-1 text-[11px] italic text-foreground/85">
                           Catatan wali: &ldquo;{reqItem.catatan_wali}&rdquo;
                         </p>
                       )}
                       {!isPending && reqItem.catatan_admin && (
-                        <p className="mt-1 text-[11px] text-[#5A5C52] dark:text-[#C9C2B0]">
+                        <p className="mt-1 text-[11px] text-muted-foreground">
                           Keterangan admin: {reqItem.catatan_admin}
                         </p>
                       )}
@@ -490,16 +490,16 @@ export function WaliListPage() {
       </section>
 
       <section className="luxury-card min-w-0 overflow-hidden rounded-2xl">
-        <div className="border-b border-[#E5DCCB] p-4 sm:p-6 space-y-4 dark:border-[#C6A66B]/20">
+        <div className="border-b border-border/60 p-4 sm:p-6 space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#C6A66B]">
                 Akun Orang Tua / Wali
               </p>
-              <h2 className="mt-0.5 text-base font-bold text-[#123D32] dark:text-[#FFFDF8]">
+              <h2 className="mt-0.5 text-base font-bold text-foreground">
                 Direktori Akun Wali Santri
               </h2>
-              <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 Kelola akun portal wali santri, validitas nomor WhatsApp, dan tautan ke data putra mereka.
               </p>
             </div>
@@ -556,7 +556,7 @@ export function WaliListPage() {
               />
             </div>
 
-            <div className="flex flex-wrap sm:inline-flex items-center gap-1 rounded-xl border border-[#E5DCCB] bg-[#F2ECE0] p-1 w-full sm:w-auto dark:border-[#C6A66B]/20 dark:bg-[#0B261F]">
+            <div className="flex flex-wrap sm:inline-flex items-center gap-1 rounded-xl border border-[#E5DCCB] bg-[#F2ECE0] dark:border-[#C6A66B]/20 dark:bg-[#0B261F] p-1 w-full sm:w-auto">
               {(
                 [
                   { id: 'semua', label: 'Semua' },
@@ -571,10 +571,10 @@ export function WaliListPage() {
                     setLinkFilter(item.id);
                     setPage(1);
                   }}
-                  className={`flex-1 sm:flex-initial rounded-lg px-3 py-1.5 text-center text-xs font-bold transition-colors ${
+                  className={`flex-1 sm:flex-initial rounded-lg px-3 py-1.5 text-center text-xs font-bold transition-all ${
                     linkFilter === item.id
-                      ? 'bg-[#123D32] text-[#FFFDF8] shadow-xs dark:bg-[#194B3C] dark:text-[#C6A66B]'
-                      : 'text-[#5A5C52] hover:text-[#123D32] dark:text-[#C9C2B0] dark:hover:text-[#FFFDF8]'
+                      ? 'bg-[#123D32] text-[#FFFDF8] shadow-sm dark:bg-[#194B3C] dark:text-[#C6A66B]'
+                      : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
                   {item.label}
@@ -585,7 +585,7 @@ export function WaliListPage() {
         </div>
 
         {/* Mobile Card View (< md) */}
-        <div className="md:hidden divide-y divide-[#E5DCCB]/70 dark:divide-[#C6A66B]/15">
+        <div className="md:hidden divide-y divide-border/50">
           {loading ? (
             <div className="p-4 space-y-3">
               {[1, 2, 3].map((i) => (
@@ -608,17 +608,17 @@ export function WaliListPage() {
                 <div key={w.id} className="p-4 space-y-2.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-sm font-bold text-[#252822] dark:text-[#FFFDF8]">
+                      <p className="text-sm font-bold text-foreground">
                         {w.nama_lengkap}
                       </p>
-                      <p className="text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+                      <p className="text-xs text-muted-foreground">
                         @{w.username}
                       </p>
                     </div>
                     <span
                       className={`shrink-0 text-xs font-bold ${
                         validWa
-                          ? 'text-[#123D32] dark:text-[#C6A66B]'
+                          ? 'text-[#123D32] dark:text-[#98E2C6]'
                           : 'text-[#762F3B] dark:text-[#E89AA6]'
                       }`}
                     >
@@ -626,14 +626,14 @@ export function WaliListPage() {
                     </span>
                   </div>
 
-                  <p className="inline-flex items-center gap-1.5 text-xs text-[#252822] tabular-nums dark:text-[#E5DCCB]">
+                  <p className="inline-flex items-center gap-1.5 text-xs text-foreground/85 tabular-nums">
                     <Phone className="h-3.5 w-3.5 text-[#C6A66B] shrink-0" />
                     <span>{w.no_wa || '-'}</span>
                   </p>
 
                   <div>
                     {linked.length === 0 ? (
-                      <span className="text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+                      <span className="text-xs text-muted-foreground">
                         Belum terhubung ke data santri
                       </span>
                     ) : (
@@ -643,9 +643,9 @@ export function WaliListPage() {
                             key={s.id}
                             type="button"
                             onClick={() => openSantriDetail(s.id)}
-                            className="inline-flex max-w-full items-center gap-1.5 rounded-xl border border-[#C6A66B]/45 bg-[#F2ECE0] px-2.5 py-1.5 text-xs font-bold text-[#123D32] hover:border-[#C6A66B] transition-colors dark:bg-[#0B261F] dark:text-[#C6A66B]"
+                            className="inline-flex max-w-full items-center gap-1.5 rounded-xl border border-[#C6A66B]/45 bg-[#F2ECE0] dark:bg-[#16473A] px-2.5 py-1.5 text-xs font-bold text-foreground hover:border-primary/45 transition-colors"
                           >
-                            <Users className="h-3 w-3 shrink-0" />
+                            <Users className="h-3 w-3 shrink-0 text-[#C6A66B]" />
                             <span className="truncate">{s.nama_santri}</span>
                             <span className="text-[11px] opacity-80 tabular-nums shrink-0">
                               ({s.nomor_induk})
@@ -680,14 +680,14 @@ export function WaliListPage() {
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
-              <tr className="border-b border-[#E5DCCB] bg-[#F2ECE0]/80 text-[11px] font-bold uppercase tracking-wider text-[#123D32] dark:border-[#C6A66B]/20 dark:bg-[#0B261F] dark:text-[#C6A66B]">
+              <tr className="border-b border-border bg-[#F2ECE0]/80 dark:bg-[#0B261F]/80 text-[11px] font-bold uppercase tracking-wider text-primary">
                 <th className="px-5 py-3.5">Wali Santri</th>
                 <th className="px-4 py-3.5">Kontak WhatsApp</th>
                 <th className="px-5 py-3.5">Santri Terhubung</th>
                 <th className="px-4 py-3.5 text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E5DCCB]/70 dark:divide-[#C6A66B]/15">
+            <tbody className="divide-y divide-border/50">
               {loading ? (
                 <TableRowsSkeleton rows={4} columns={4} />
               ) : paginated.length === 0 ? (
@@ -711,25 +711,25 @@ export function WaliListPage() {
                   return (
                     <tr
                       key={w.id}
-                      className="hover:bg-[#F2ECE0]/45 transition-colors dark:hover:bg-[#16473A]/35"
+                      className="hover:bg-[#F2ECE0]/60 dark:hover:bg-[#16473A]/60 transition-colors"
                     >
                       <td className="px-5 py-3.5">
-                        <p className="font-bold text-[#252822] dark:text-[#FFFDF8]">
+                        <p className="font-bold text-foreground">
                           {w.nama_lengkap}
                         </p>
-                        <p className="text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+                        <p className="text-xs text-muted-foreground">
                           @{w.username}
                         </p>
                       </td>
                       <td className="px-4 py-3.5">
-                        <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#252822] tabular-nums dark:text-[#E5DCCB]">
+                        <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground/85 tabular-nums">
                           <Phone className="h-3.5 w-3.5 text-[#C6A66B]" />
                           {w.no_wa || '-'}
                         </p>
                         <p
                           className={`mt-0.5 text-xs ${
                             validWa
-                              ? 'text-[#123D32] font-semibold dark:text-[#C6A66B]'
+                              ? 'text-[#123D32] font-semibold dark:text-[#98E2C6]'
                               : 'text-[#762F3B] font-bold dark:text-[#E89AA6]'
                           }`}
                         >
@@ -738,7 +738,7 @@ export function WaliListPage() {
                       </td>
                       <td className="px-5 py-3.5">
                         {linked.length === 0 ? (
-                          <span className="text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+                          <span className="text-xs text-muted-foreground">
                             Belum terhubung ke data santri
                           </span>
                         ) : (
@@ -748,9 +748,9 @@ export function WaliListPage() {
                                 key={s.id}
                                 type="button"
                                 onClick={() => openSantriDetail(s.id)}
-                                className="inline-flex items-center gap-1.5 rounded-xl border border-[#C6A66B]/45 bg-[#F2ECE0] px-2.5 py-1 text-xs font-bold text-[#123D32] hover:border-[#C6A66B] transition-colors dark:bg-[#0B261F] dark:text-[#C6A66B]"
+                                className="inline-flex items-center gap-1.5 rounded-xl border border-[#C6A66B]/45 bg-[#F2ECE0] dark:bg-[#16473A] px-2.5 py-1 text-xs font-bold text-foreground hover:border-primary/45 transition-colors"
                               >
-                                <Users className="h-3 w-3 shrink-0" />
+                                <Users className="h-3 w-3 shrink-0 text-[#C6A66B]" />
                                 <span>{s.nama_santri}</span>
                                 <span className="text-[11px] opacity-80 tabular-nums">
                                   ({s.nomor_induk})
@@ -800,7 +800,7 @@ export function WaliListPage() {
           {formError && (
             <div
               role="alert"
-              className="rounded-xl border border-[#762F3B]/45 bg-[#FFFDF8] px-3.5 py-2 text-xs text-[#762F3B] dark:bg-[#2A1418] dark:text-[#E89AA6]"
+              className="rounded-xl border border-[#762F3B]/35 bg-[#762F3B]/10 px-3.5 py-2 text-xs text-[#762F3B] dark:border-[#E89AA6]/35 dark:bg-[#762F3B]/25 dark:text-[#E89AA6]"
             >
               {formError}
             </div>
@@ -809,7 +809,7 @@ export function WaliListPage() {
           <div>
             <label
               htmlFor="wl-nama"
-              className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+              className="block text-xs font-semibold text-foreground mb-1.5"
             >
               Nama Lengkap Wali
             </label>
@@ -827,7 +827,7 @@ export function WaliListPage() {
             <div>
               <label
                 htmlFor="wl-user"
-                className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+                className="block text-xs font-semibold text-foreground mb-1.5"
               >
                 Username
               </label>
@@ -844,7 +844,7 @@ export function WaliListPage() {
             <div>
               <label
                 htmlFor="wl-wa"
-                className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+                className="block text-xs font-semibold text-foreground mb-1.5"
               >
                 Nomor WhatsApp
               </label>
@@ -862,7 +862,7 @@ export function WaliListPage() {
           <div>
             <label
               htmlFor="wl-pin"
-              className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+              className="block text-xs font-semibold text-foreground mb-1.5"
             >
               PIN Login Awal 6 Angka (Opsional)
             </label>
@@ -878,7 +878,7 @@ export function WaliListPage() {
               placeholder="Contoh: 123456 (kosongkan jika buat sendiri)"
               className="luxury-input px-3.5 py-2 text-sm font-bold tracking-[0.22em] tabular-nums"
             />
-            <p className="mt-1 text-[11px] text-[#5A5C52] dark:text-[#C9C2B0]">
+            <p className="mt-1 text-[11px] text-muted-foreground">
               Wali santri masuk menggunakan Google atau PIN 6 angka tanpa password.
             </p>
           </div>
@@ -900,7 +900,7 @@ export function WaliListPage() {
             />
           </div>
 
-          <div className="flex justify-end gap-2 border-t border-[#E5DCCB] pt-3 dark:border-[#C6A66B]/20">
+          <div className="flex justify-end gap-2 border-t border-border/60 pt-3">
             <button
               type="button"
               onClick={() => setModalOpen(false)}

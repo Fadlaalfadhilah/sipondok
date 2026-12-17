@@ -25,6 +25,36 @@ export function formatRupiah(amount: number): string {
   }).format(amount);
 }
 
+/**
+ * Memformat input nominal angka menjadi format ribuan bertitik (mis. "100000" -> "100.000").
+ */
+export function formatRibuanInput(
+  value: string | number | null | undefined
+): string {
+  if (value === null || value === undefined) return '';
+  let digits = '';
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value) || value < 0) return '';
+    digits = String(Math.floor(value));
+  } else {
+    digits = value.replace(/\D/g, '');
+  }
+  if (!digits) return '';
+  const normalized = digits.replace(/^0+(?=\d)/, '');
+  return normalized.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+/**
+ * Mengurai string nominal bertitik (mis. "100.000") menjadi angka bulat (100000).
+ */
+export function parseRibuanInput(value: string | null | undefined): number {
+  if (!value) return 0;
+  const digits = value.replace(/\D/g, '');
+  if (!digits) return 0;
+  const parsed = Number(digits);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
 export function formatTanggalIndonesia(isoDate: string | null | undefined): string {
   if (!isoDate) return '-';
   const dateOnly = isoDate.slice(0, 10);

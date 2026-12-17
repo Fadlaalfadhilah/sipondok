@@ -31,9 +31,11 @@ import type {
 } from '../../types/sipondok';
 import {
   extractSortedKelasOptions,
+  formatRibuanInput,
   formatRupiah,
   formatTanggalIndonesia,
   getStatusVerifikasiLabel,
+  parseRibuanInput,
   validatePaymentNominalAgainstRemaining,
 } from '../../utils/sipondokLogic';
 
@@ -49,12 +51,12 @@ const PAGE_SIZE = 6;
 
 function statusBadgeStyle(status: StatusVerifikasi) {
   if (status === 'sah') {
-    return 'border-[#194B3C]/30 bg-[#194B3C]/10 text-[#123D32] dark:border-[#C6A66B]/30 dark:bg-[#194B3C]/40 dark:text-[#C6A66B]';
+    return 'border-[#194B3C]/30 bg-[#194B3C]/10 text-[#123D32] dark:border-[#C6A66B]/30 dark:bg-[#194B3C]/50 dark:text-[#98E2C6]';
   }
   if (status === 'menunggu_verifikasi') {
-    return 'border-[#C6A66B]/60 bg-[#C6A66B]/20 text-[#7A5D24] dark:bg-[#C6A66B]/15 dark:text-[#E2C893]';
+    return 'border-[#C6A66B]/55 bg-[#C6A66B]/18 text-[#8C6D32] dark:bg-[#C6A66B]/18 dark:text-[#C6A66B]';
   }
-  return 'border-[#762F3B]/40 bg-[#762F3B]/10 text-[#762F3B] dark:border-[#E89AA6]/40 dark:bg-[#762F3B]/25 dark:text-[#F0ABB6]';
+  return 'border-[#762F3B]/40 bg-[#762F3B]/10 text-[#762F3B] dark:border-[#E89AA6]/40 dark:bg-[#762F3B]/25 dark:text-[#E89AA6]';
 }
 
 export function PembayaranPage() {
@@ -168,7 +170,7 @@ export function PembayaranPage() {
         );
         if (found) {
           setJenisPembayaran(found.jenis_tagihan);
-          setNominalInput(String(found.sisa_nominal));
+          setNominalInput(formatRibuanInput(found.sisa_nominal));
         }
       }
       clearRouteIntent();
@@ -184,7 +186,7 @@ export function PembayaranPage() {
     (t) => String(t.id) === selectedTunggakanId
   );
 
-  const parsedNominal = Number(nominalInput.replace(/\D/g, ''));
+  const parsedNominal = parseRibuanInput(nominalInput);
   const kasirNominalValidation = selectedTunggakanObj
     ? validatePaymentNominalAgainstRemaining({
         nominal: parsedNominal,
@@ -399,7 +401,7 @@ export function PembayaranPage() {
       {loadError && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-2xl border border-[#762F3B]/45 bg-[#FFFDF8] px-4 py-3 text-xs text-[#762F3B] dark:bg-[#2A1418] dark:text-[#E89AA6]"
+          className="flex items-start gap-2.5 rounded-2xl border border-[#762F3B]/40 bg-[#762F3B]/10 px-4 py-3 text-xs text-[#762F3B] dark:border-[#E89AA6]/35 dark:bg-[#762F3B]/25 dark:text-[#E89AA6]"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{loadError}</span>
@@ -410,20 +412,20 @@ export function PembayaranPage() {
       <section className="luxury-card rounded-2xl p-4 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#C6A66B]/45 bg-[#123D32] text-[#C6A66B]">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#C6A66B]/40 bg-[#123D32] text-[#C6A66B] shadow-sm">
               <Building2 className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#C6A66B]">
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-primary">
                 Informasi Rekening Transfer BSI
               </p>
-              <p className="mt-0.5 text-sm font-bold text-[#123D32] dark:text-[#FFFDF8]">
+              <p className="mt-0.5 text-sm font-bold text-foreground">
                 {rekeningBsi?.nama_bank ?? 'Bank Syariah Indonesia (BSI)'} ·{' '}
                 <span className="tabular-nums">
                   {rekeningBsi?.nomor_rekening ?? '7123456789'}
                 </span>
               </p>
-              <p className="text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+              <p className="text-xs text-muted-foreground">
                 a.n.{' '}
                 <strong>
                   {rekeningBsi?.atas_nama ??
@@ -432,7 +434,7 @@ export function PembayaranPage() {
                 {rekeningBsi?.keterangan ? ` · ${rekeningBsi.keterangan}` : ''}
               </p>
               {rekeningBsi?.migrationRequired && (
-                <p className="mt-1 text-[11px] font-semibold text-[#762F3B] dark:text-[#F0ABB6]">
+                <p className="mt-1 text-[11px] font-semibold text-[#762F3B] dark:text-[#E89AA6]">
                   Catatan DB: Jalankan migrasi{' '}
                   <code>202612150001_payment_verification_and_bsi.sql</code> di
                   SQL Editor Supabase agar perubahan rekening &amp; verifikasi bukti transfer tersimpan di PostgreSQL.
@@ -446,7 +448,7 @@ export function PembayaranPage() {
             onClick={openBsiSettingsModal}
             className="luxury-btn-outline inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
           >
-            <Settings2 className="h-3.5 w-3.5 text-[#C6A66B]" />
+            <Settings2 className="h-3.5 w-3.5 text-primary" />
             <span>Kelola Rekening BSI</span>
           </button>
         </div>
@@ -458,24 +460,24 @@ export function PembayaranPage() {
           aria-label="Antrean verifikasi pembayaran wali santri"
           className="luxury-card overflow-hidden rounded-2xl border-[#C6A66B]/60"
         >
-          <div className="border-b border-[#E5DCCB] bg-[#F2ECE0]/70 px-4 py-4 sm:px-6 dark:border-[#C6A66B]/20 dark:bg-[#0B261F]/80">
+          <div className="border-b border-border bg-[#F2ECE0]/70 px-4 py-4 sm:px-6 dark:bg-[#0B261F]/70">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-[#C6A66B]" />
-                <h2 className="text-sm font-bold text-[#123D32] dark:text-[#FFFDF8]">
+                <h2 className="text-sm font-bold text-foreground">
                   Antrean Verifikasi Pembayaran Wali ({pendingVerificationList.length})
                 </h2>
               </div>
-              <span className="rounded-md border border-[#C6A66B]/60 bg-[#C6A66B]/20 px-2.5 py-0.5 text-[11px] font-bold text-[#7A5D24] dark:text-[#E2C893]">
+              <span className="rounded-lg border border-[#C6A66B]/55 bg-[#C6A66B]/18 px-2.5 py-0.5 text-[11px] font-bold text-[#8C6D32] dark:text-[#C6A66B]">
                 Perlu Persetujuan Admin
               </span>
             </div>
-            <p className="mt-1 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+            <p className="mt-1 text-xs text-muted-foreground">
               Periksa bukti transfer sebelum menyetujui. Sisa tagihan baru berkurang setelah Admin klik Setujui.
             </p>
           </div>
 
-          <div className="divide-y divide-[#E5DCCB]/70 dark:divide-[#C6A66B]/15">
+          <div className="divide-y divide-border/50">
             {pendingVerificationList.map((p) => {
               const busy = verifyingId === p.id;
               return (
@@ -485,14 +487,14 @@ export function PembayaranPage() {
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-bold text-[#252822] dark:text-[#FFFDF8]">
+                      <span className="text-sm font-bold text-foreground">
                         {p.nama_santri}
                       </span>
-                      <span className="text-xs text-[#5A5C52] tabular-nums dark:text-[#C9C2B0]">
+                      <span className="text-xs text-muted-foreground tabular-nums">
                         ({p.nomor_induk} · {p.kelas})
                       </span>
                     </div>
-                    <p className="text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+                    <p className="text-xs text-muted-foreground">
                       {p.jenis_pembayaran} · {p.metode_pembayaran} ·{' '}
                       <span className="tabular-nums">
                         {formatTanggalIndonesia(p.tanggal_bayar)}
@@ -500,14 +502,14 @@ export function PembayaranPage() {
                       · <span className="tabular-nums">{p.nomor_kuitansi}</span>
                     </p>
                     {p.catatan_wali && (
-                      <p className="text-xs text-[#194B3C] dark:text-[#C6A66B]">
+                      <p className="text-xs text-primary">
                         Catatan wali: {p.catatan_wali}
                       </p>
                     )}
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
-                    <span className="text-base font-bold text-[#123D32] tabular-nums dark:text-[#C6A66B] mr-2">
+                    <span className="text-base font-bold text-primary tabular-nums mr-2">
                       {formatRupiah(Number(p.nominal))}
                     </span>
 
@@ -517,7 +519,7 @@ export function PembayaranPage() {
                         onClick={() => void handleOpenProof(p)}
                         className="luxury-btn-outline inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold"
                       >
-                        <FileImage className="h-3.5 w-3.5 text-[#C6A66B]" />
+                        <FileImage className="h-3.5 w-3.5 text-primary" />
                         <span>Bukti</span>
                       </button>
                     )}
@@ -540,7 +542,7 @@ export function PembayaranPage() {
                         setRejectReason('');
                         setRejectError('');
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#762F3B]/50 bg-[#762F3B]/10 px-3 py-1.5 text-xs font-bold text-[#762F3B] hover:bg-[#762F3B]/20 disabled:opacity-50 dark:text-[#F0ABB6]"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#762F3B]/45 bg-[#762F3B]/10 px-3 py-1.5 text-xs font-bold text-[#762F3B] hover:bg-[#762F3B]/20 disabled:opacity-50 dark:border-[#E89AA6]/40 dark:bg-[#762F3B]/25 dark:text-[#E89AA6]"
                     >
                       <XCircle className="h-3.5 w-3.5" />
                       <span>Tolak</span>
@@ -557,14 +559,14 @@ export function PembayaranPage() {
         {/* Form Catat Pembayaran (DB Transaction) */}
         <section className="xl:col-span-5 min-w-0 space-y-5">
           <div className="luxury-card rounded-2xl p-5 sm:p-6">
-            <div className="border-b border-[#E5DCCB] pb-4 dark:border-[#C6A66B]/20">
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#C6A66B]">
+            <div className="border-b border-border/60 pb-4">
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-primary">
                 Loket Kasir Pondok
               </p>
-              <h2 className="mt-0.5 text-base font-bold text-[#123D32] dark:text-[#FFFDF8]">
+              <h2 className="mt-0.5 text-base font-bold text-foreground">
                 Catat &amp; Sahkan Pembayaran
               </h2>
-              <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 Pembayaran dan pembaruan sisa tunggakan diproses atomik dalam satu transaksi aman.
               </p>
             </div>
@@ -573,7 +575,7 @@ export function PembayaranPage() {
               {errorMsg && (
                 <div
                   role="alert"
-                  className="flex items-start gap-2 rounded-xl border border-[#762F3B]/45 bg-[#FFFDF8] px-3.5 py-2.5 text-xs text-[#762F3B] dark:bg-[#2A1418] dark:text-[#E89AA6]"
+                  className="flex items-start gap-2 rounded-xl border border-[#762F3B]/40 bg-[#762F3B]/10 px-3.5 py-2.5 text-xs text-[#762F3B] dark:border-[#E89AA6]/35 dark:bg-[#762F3B]/25 dark:text-[#E89AA6]"
                 >
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>{errorMsg}</span>
@@ -599,7 +601,7 @@ export function PembayaranPage() {
                 <div>
                   <label
                     htmlFor="pay-tunggakan"
-                    className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+                    className="block text-xs font-semibold text-foreground mb-1.5"
                   >
                     Tautkan ke Tagihan Tunggakan (Opsional)
                   </label>
@@ -629,19 +631,21 @@ export function PembayaranPage() {
                     ))}
                   </select>
                   {selectedTunggakanObj && (
-                    <div className="mt-1.5 flex items-center justify-between text-[11px] text-[#5A5C52] dark:text-[#C9C2B0]">
+                    <div className="mt-1.5 flex items-center justify-between text-[11px] text-muted-foreground">
                       <span>
                         Maks. sisa tagihan:{' '}
-                        <strong className="tabular-nums text-[#123D32] dark:text-[#C6A66B]">
+                        <strong className="tabular-nums text-primary">
                           {formatRupiah(Number(selectedTunggakanObj.sisa_nominal))}
                         </strong>
                       </span>
                       <button
                         type="button"
                         onClick={() =>
-                          setNominalInput(String(selectedTunggakanObj.sisa_nominal))
+                          setNominalInput(
+                            formatRibuanInput(selectedTunggakanObj.sisa_nominal)
+                          )
                         }
-                        className="font-bold text-[#194B3C] underline dark:text-[#C6A66B]"
+                        className="font-bold text-primary underline"
                       >
                         Isi Sisa Penuh
                       </button>
@@ -654,7 +658,7 @@ export function PembayaranPage() {
                 <div>
                   <label
                     htmlFor="pay-jenis"
-                    className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+                    className="block text-xs font-semibold text-foreground mb-1.5"
                   >
                     Jenis Pembayaran
                   </label>
@@ -675,7 +679,7 @@ export function PembayaranPage() {
                 <div>
                   <label
                     htmlFor="pay-metode"
-                    className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+                    className="block text-xs font-semibold text-foreground mb-1.5"
                   >
                     Metode Pembayaran
                   </label>
@@ -700,7 +704,7 @@ export function PembayaranPage() {
                 <div>
                   <label
                     htmlFor="pay-nominal"
-                    className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+                    className="block text-xs font-semibold text-foreground mb-1.5"
                   >
                     Nominal (Rp)
                   </label>
@@ -710,17 +714,17 @@ export function PembayaranPage() {
                     inputMode="numeric"
                     value={nominalInput}
                     onChange={(e) => {
-                      setNominalInput(e.target.value.replace(/[^\d]/g, ''));
+                      setNominalInput(formatRibuanInput(e.target.value));
                       setErrorMsg('');
                     }}
-                    placeholder="800000"
+                    placeholder="Contoh: 800.000"
                     className="luxury-input px-3.5 py-2 text-sm tabular-nums font-bold"
                   />
                 </div>
                 <div>
                   <label
                     htmlFor="pay-tanggal"
-                    className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+                    className="block text-xs font-semibold text-foreground mb-1.5"
                   >
                     Tanggal Bayar
                   </label>
@@ -739,7 +743,7 @@ export function PembayaranPage() {
                 !kasirNominalValidation.ok && (
                   <div
                     role="alert"
-                    className="flex items-start gap-2 rounded-xl border border-[#762F3B]/45 bg-[#762F3B]/10 px-3 py-2 text-[11px] font-semibold text-[#762F3B] dark:text-[#F0ABB6]"
+                    className="flex items-start gap-2 rounded-xl border border-[#762F3B]/40 bg-[#762F3B]/10 px-3 py-2 text-[11px] font-semibold text-[#762F3B] dark:border-[#E89AA6]/35 dark:bg-[#762F3B]/25 dark:text-[#E89AA6]"
                   >
                     <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                     <span>{kasirNominalValidation.error}</span>
@@ -759,7 +763,7 @@ export function PembayaranPage() {
                 }
                 className="luxury-btn-emerald inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold disabled:opacity-50"
               >
-                <CheckCircle2 className="h-4 w-4" />
+                <CheckCircle2 className="h-4 w-4 text-[#C6A66B]" />
                 <span>
                   {submitting
                     ? 'Menyimpan Transaksi...'
@@ -770,35 +774,35 @@ export function PembayaranPage() {
           </div>
 
           {lastReceipt && (
-            <div className="luxury-card rounded-2xl border-[#C6A66B]/60 bg-gradient-to-br from-[#FFFDF8] to-[#F2ECE0] p-5 dark:from-[#16473A] dark:to-[#123D32]">
+            <div className="rounded-2xl border border-[#C6A66B]/30 bg-gradient-to-br from-[#123D32] via-[#194B3C] to-[#0B261F] p-5 text-white shadow-lg">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-[#123D32] dark:text-[#FFFDF8]">
+                <div className="flex items-center gap-2 text-white">
                   <ReceiptText className="h-4 w-4 shrink-0 text-[#C6A66B]" />
                   <h3 className="text-sm font-bold">
                     Kuitansi Pembayaran Sah
                   </h3>
                 </div>
-                <span className="rounded-md border border-[#C6A66B]/45 bg-[#FFFDF8] px-2 py-0.5 text-xs font-bold text-[#123D32] tabular-nums dark:bg-[#0B261F] dark:text-[#C6A66B]">
+                <span className="rounded-lg border border-[#C6A66B]/40 bg-black/25 px-2.5 py-0.5 text-xs font-bold text-[#C6A66B] tabular-nums">
                   {lastReceipt.nomor_kuitansi}
                 </span>
               </div>
-              <dl className="mt-3.5 space-y-2 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+              <dl className="mt-3.5 space-y-2 text-xs text-white/80">
                 <div className="flex justify-between gap-3">
                   <dt className="shrink-0">Santri</dt>
-                  <dd className="text-right font-bold text-[#252822] dark:text-[#FFFDF8]">
+                  <dd className="text-right font-bold text-white">
                     {lastReceipt.nama_santri} ({lastReceipt.nomor_induk})
                   </dd>
                 </div>
                 <div className="flex justify-between gap-3">
                   <dt className="shrink-0">Jenis &amp; Metode</dt>
-                  <dd className="text-right font-semibold text-[#252822] dark:text-[#FFFDF8]">
+                  <dd className="text-right font-semibold text-white">
                     {lastReceipt.jenis_pembayaran} ·{' '}
                     {lastReceipt.metode_pembayaran}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-3">
                   <dt className="shrink-0">Nominal Disahkan</dt>
-                  <dd className="text-right font-bold text-[#123D32] tabular-nums dark:text-[#C6A66B]">
+                  <dd className="text-right font-bold text-[#C6A66B] tabular-nums">
                     {formatRupiah(Number(lastReceipt.nominal))}
                   </dd>
                 </div>
@@ -812,7 +816,7 @@ export function PembayaranPage() {
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="luxury-btn-outline mt-4 inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
+                className="mt-4 inline-flex items-center gap-1.5 rounded-xl border border-[#C6A66B]/50 bg-[#0B261F]/60 px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-[#0B261F]"
               >
                 <Printer className="h-3.5 w-3.5 text-[#C6A66B]" />
                 <span>Cetak Kuitansi</span>
@@ -823,15 +827,15 @@ export function PembayaranPage() {
 
         {/* Riwayat Pembayaran */}
         <section className="luxury-card xl:col-span-7 min-w-0 overflow-hidden rounded-2xl self-start">
-          <div className="border-b border-[#E5DCCB] p-4 sm:p-6 space-y-3.5 dark:border-[#C6A66B]/20">
+          <div className="border-b border-border/60 p-4 sm:p-6 space-y-3.5">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#C6A66B]">
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-primary">
                 Arsip Kuitansi
               </p>
-              <h2 className="mt-0.5 text-base font-bold text-[#123D32] dark:text-[#FFFDF8]">
+              <h2 className="mt-0.5 text-base font-bold text-foreground">
                 Riwayat Pembayaran &amp; Verifikasi Klaim
               </h2>
-              <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 Menampilkan seluruh pembayaran tersimpan beserta status verifikasi dan bukti transfer.
               </p>
             </div>
@@ -918,7 +922,7 @@ export function PembayaranPage() {
           </div>
 
           {/* Mobile Card View (< md) */}
-          <div className="md:hidden divide-y divide-[#E5DCCB]/70 dark:divide-[#C6A66B]/15">
+          <div className="md:hidden divide-y divide-border/50">
             {loading ? (
               <div className="p-4 space-y-3">
                 {[1, 2, 3].map((i) => (
@@ -936,7 +940,7 @@ export function PembayaranPage() {
                 <div
                   key={p.id}
                   onClick={() => setSelectedTx(p)}
-                  className="p-4 space-y-2.5 cursor-pointer hover:bg-[#F2ECE0]/45 transition-colors dark:hover:bg-[#16473A]/35"
+                  className="p-4 space-y-2.5 cursor-pointer hover:bg-[#F2ECE0]/60 transition-colors dark:hover:bg-[#16473A]/60"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -947,21 +951,21 @@ export function PembayaranPage() {
                       >
                         {getStatusVerifikasiLabel(p.status_verifikasi)}
                       </span>
-                      <p className="text-sm font-bold text-[#252822] dark:text-[#FFFDF8]">
+                      <p className="text-sm font-bold text-foreground">
                         {p.nama_santri}
                       </p>
-                      <p className="text-xs text-[#5A5C52] tabular-nums dark:text-[#C9C2B0]">
+                      <p className="text-xs text-muted-foreground tabular-nums">
                         {p.nomor_induk} · {p.kelas} · {p.nomor_kuitansi}
                       </p>
                     </div>
-                    <p className="shrink-0 text-sm font-bold text-[#123D32] tabular-nums dark:text-[#C6A66B]">
+                    <p className="shrink-0 text-sm font-bold text-primary tabular-nums">
                       {formatRupiah(Number(p.nominal))}
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                     <div className="min-w-0">
-                      <p className="font-semibold text-[#252822] dark:text-[#FFFDF8]">
+                      <p className="font-semibold text-foreground">
                         {p.jenis_pembayaran}
                       </p>
                       <p className="tabular-nums">
@@ -977,7 +981,7 @@ export function PembayaranPage() {
                       }}
                       className="luxury-btn-outline inline-flex shrink-0 items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-semibold"
                     >
-                      <Eye className="h-3.5 w-3.5 text-[#C6A66B]" />
+                      <Eye className="h-3.5 w-3.5 text-primary" />
                       <span>Detail</span>
                     </button>
                   </div>
@@ -989,7 +993,7 @@ export function PembayaranPage() {
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
-                <tr className="border-b border-[#E5DCCB] bg-[#F2ECE0]/80 text-[11px] font-bold uppercase tracking-wider text-[#123D32] dark:border-[#C6A66B]/20 dark:bg-[#0B261F] dark:text-[#C6A66B]">
+                <tr className="border-b border-border bg-[#F2ECE0]/80 text-[11px] font-bold uppercase tracking-wider text-primary dark:bg-[#0B261F]/80">
                   <th className="px-5 py-3.5">Tanggal &amp; Kuitansi</th>
                   <th className="px-4 py-3.5">Santri</th>
                   <th className="px-4 py-3.5">Jenis &amp; Metode</th>
@@ -997,7 +1001,7 @@ export function PembayaranPage() {
                   <th className="px-5 py-3.5 text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E5DCCB]/70 dark:divide-[#C6A66B]/15">
+              <tbody className="divide-y divide-border/50">
                 {loading ? (
                   <TableRowsSkeleton rows={5} columns={5} />
                 ) : paginatedHistory.length === 0 ? (
@@ -1015,13 +1019,13 @@ export function PembayaranPage() {
                     <tr
                       key={p.id}
                       onClick={() => setSelectedTx(p)}
-                      className="cursor-pointer hover:bg-[#F2ECE0]/45 transition-colors dark:hover:bg-[#16473A]/35"
+                      className="cursor-pointer hover:bg-[#F2ECE0]/60 transition-colors dark:hover:bg-[#16473A]/60"
                     >
                       <td className="px-5 py-3.5">
-                        <p className="text-[#252822] tabular-nums dark:text-[#FFFDF8]">
+                        <p className="text-foreground tabular-nums">
                           {formatTanggalIndonesia(p.tanggal_bayar)}
                         </p>
-                        <p className="text-xs text-[#5A5C52] tabular-nums dark:text-[#C9C2B0]">
+                        <p className="text-xs text-muted-foreground tabular-nums">
                           {p.nomor_kuitansi}
                         </p>
                         <span
@@ -1036,22 +1040,22 @@ export function PembayaranPage() {
                         </span>
                       </td>
                       <td className="px-4 py-3.5">
-                        <p className="font-bold text-[#252822] dark:text-[#FFFDF8]">
+                        <p className="font-bold text-foreground">
                           {p.nama_santri}
                         </p>
-                        <p className="text-xs text-[#5A5C52] tabular-nums dark:text-[#C9C2B0]">
+                        <p className="text-xs text-muted-foreground tabular-nums">
                           {p.nomor_induk}
                         </p>
                       </td>
                       <td className="px-4 py-3.5">
-                        <p className="text-[#252822] dark:text-[#E5DCCB]">
+                        <p className="text-foreground">
                           {p.jenis_pembayaran}
                         </p>
-                        <p className="text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+                        <p className="text-xs text-muted-foreground">
                           {p.metode_pembayaran} · {p.nama_petugas ?? '-'}
                         </p>
                       </td>
-                      <td className="px-4 py-3.5 text-right font-bold text-[#123D32] tabular-nums dark:text-[#C6A66B]">
+                      <td className="px-4 py-3.5 text-right font-bold text-primary tabular-nums">
                         {formatRupiah(Number(p.nominal))}
                       </td>
                       <td className="px-5 py-3.5 text-right whitespace-nowrap">
@@ -1063,7 +1067,7 @@ export function PembayaranPage() {
                           }}
                           className="luxury-btn-outline inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold"
                         >
-                          <Eye className="h-3.5 w-3.5 text-[#C6A66B]" />
+                          <Eye className="h-3.5 w-3.5 text-primary" />
                           <span>Detail</span>
                         </button>
                       </td>
@@ -1098,10 +1102,10 @@ export function PembayaranPage() {
         {selectedTx && (
           <div className="space-y-4 text-xs">
             <div
-              className={`rounded-xl border p-4 text-[#FFFDF8] ${
+              className={`rounded-2xl border p-4 text-white ${
                 selectedTx.status_verifikasi === 'ditolak'
                   ? 'border-[#762F3B] bg-[#762F3B]'
-                  : 'border-[#C6A66B]/55 bg-[#123D32]'
+                  : 'border-[#C6A66B]/35 bg-gradient-to-br from-[#123D32] via-[#194B3C] to-[#0B261F]'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
@@ -1109,78 +1113,78 @@ export function PembayaranPage() {
                   Status Verifikasi:{' '}
                   {getStatusVerifikasiLabel(selectedTx.status_verifikasi)}
                 </span>
-                <span className="font-bold text-[#E5DCCB] tabular-nums">
+                <span className="font-bold text-white/85 tabular-nums">
                   {selectedTx.nomor_kuitansi}
                 </span>
               </div>
-              <p className="mt-2 text-2xl font-bold text-[#FFFDF8] tabular-nums">
+              <p className="mt-2 text-2xl font-bold text-white tabular-nums">
                 {formatRupiah(Number(selectedTx.nominal))}
               </p>
             </div>
 
             {selectedTx.status_verifikasi === 'ditolak' &&
               selectedTx.alasan_penolakan && (
-                <div className="rounded-xl border border-[#762F3B]/40 bg-[#762F3B]/10 p-3 text-[#762F3B] dark:text-[#F0ABB6]">
+                <div className="rounded-xl border border-[#762F3B]/40 bg-[#762F3B]/10 p-3 text-[#762F3B] dark:border-[#E89AA6]/35 dark:bg-[#762F3B]/25 dark:text-[#E89AA6]">
                   <strong>Alasan Penolakan:</strong>{' '}
                   {selectedTx.alasan_penolakan}
                 </div>
               )}
 
-            <dl className="luxury-surface-soft grid grid-cols-1 gap-3 rounded-xl p-4 sm:grid-cols-2">
+            <dl className="luxury-surface-soft grid grid-cols-1 gap-3 rounded-2xl p-4 sm:grid-cols-2">
               <div>
-                <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">
+                <dt className="text-muted-foreground">
                   Nama Santri
                 </dt>
-                <dd className="mt-0.5 font-bold text-[#252822] dark:text-[#FFFDF8]">
+                <dd className="mt-0.5 font-bold text-foreground">
                   {selectedTx.nama_santri}
                 </dd>
               </div>
               <div>
-                <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">
+                <dt className="text-muted-foreground">
                   Nomor Induk &amp; Kelas
                 </dt>
-                <dd className="mt-0.5 font-bold tabular-nums text-[#252822] dark:text-[#FFFDF8]">
+                <dd className="mt-0.5 font-bold tabular-nums text-foreground">
                   {selectedTx.nomor_induk} · {selectedTx.kelas}
                 </dd>
               </div>
               <div>
-                <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">
+                <dt className="text-muted-foreground">
                   Jenis Pembayaran
                 </dt>
-                <dd className="mt-0.5 font-semibold text-[#252822] dark:text-[#FFFDF8]">
+                <dd className="mt-0.5 font-semibold text-foreground">
                   {selectedTx.jenis_pembayaran}
                 </dd>
               </div>
               <div>
-                <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">
+                <dt className="text-muted-foreground">
                   Metode Pembayaran
                 </dt>
-                <dd className="mt-0.5 font-semibold text-[#252822] dark:text-[#FFFDF8]">
+                <dd className="mt-0.5 font-semibold text-foreground">
                   {selectedTx.metode_pembayaran}
                 </dd>
               </div>
               <div>
-                <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">
+                <dt className="text-muted-foreground">
                   Tanggal Bayar
                 </dt>
-                <dd className="mt-0.5 tabular-nums text-[#252822] dark:text-[#FFFDF8]">
+                <dd className="mt-0.5 tabular-nums text-foreground">
                   {formatTanggalIndonesia(selectedTx.tanggal_bayar)}
                 </dd>
               </div>
               <div>
-                <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">
+                <dt className="text-muted-foreground">
                   Diajukan / Dicatat Oleh
                 </dt>
-                <dd className="mt-0.5 text-[#252822] dark:text-[#FFFDF8]">
+                <dd className="mt-0.5 text-foreground">
                   {selectedTx.nama_petugas ?? '-'}
                 </dd>
               </div>
               {selectedTx.catatan_wali && (
                 <div className="sm:col-span-2">
-                  <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">
+                  <dt className="text-muted-foreground">
                     Catatan Wali Santri
                   </dt>
-                  <dd className="mt-0.5 text-[#252822] dark:text-[#FFFDF8]">
+                  <dd className="mt-0.5 text-foreground">
                     {selectedTx.catatan_wali}
                   </dd>
                 </div>
@@ -1194,7 +1198,7 @@ export function PembayaranPage() {
                   onClick={() => void handleOpenProof(selectedTx)}
                   className="luxury-btn-outline inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-semibold"
                 >
-                  <FileImage className="h-3.5 w-3.5 text-[#C6A66B]" />
+                  <FileImage className="h-3.5 w-3.5 text-primary" />
                   <span>Lihat Bukti Transfer</span>
                 </button>
               )}
@@ -1218,7 +1222,7 @@ export function PembayaranPage() {
                       setRejectReason('');
                       setRejectError('');
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#762F3B]/50 bg-[#762F3B]/10 px-3.5 py-2 font-bold text-[#762F3B] hover:bg-[#762F3B]/20 dark:text-[#F0ABB6]"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#762F3B]/45 bg-[#762F3B]/10 px-3.5 py-2 font-bold text-[#762F3B] hover:bg-[#762F3B]/20 dark:border-[#E89AA6]/40 dark:bg-[#762F3B]/25 dark:text-[#E89AA6]"
                   >
                     <XCircle className="h-3.5 w-3.5" />
                     <span>Tolak</span>
@@ -1235,7 +1239,7 @@ export function PembayaranPage() {
                 }}
                 className="luxury-btn-outline inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-semibold"
               >
-                <User className="h-3.5 w-3.5 text-[#C6A66B]" />
+                <User className="h-3.5 w-3.5 text-primary" />
                 <span>Profil Santri</span>
               </button>
 
@@ -1245,7 +1249,7 @@ export function PembayaranPage() {
                   onClick={() => window.print()}
                   className="luxury-btn-emerald inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold"
                 >
-                  <Printer className="h-3.5 w-3.5" />
+                  <Printer className="h-3.5 w-3.5 text-[#C6A66B]" />
                   <span>Cetak Kuitansi</span>
                 </button>
               )}
@@ -1276,7 +1280,7 @@ export function PembayaranPage() {
           {bsiError && (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-xl border border-[#762F3B]/45 bg-[#762F3B]/10 p-3 text-[#762F3B] dark:text-[#F0ABB6]"
+              className="flex items-start gap-2 rounded-xl border border-[#762F3B]/40 bg-[#762F3B]/10 p-3 text-[#762F3B] dark:border-[#E89AA6]/35 dark:bg-[#762F3B]/25 dark:text-[#E89AA6]"
             >
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{bsiError}</span>
@@ -1286,7 +1290,7 @@ export function PembayaranPage() {
           <div>
             <label
               htmlFor="bsi-nama-bank"
-              className="mb-1.5 block font-semibold text-[#123D32] dark:text-[#E5DCCB]"
+              className="mb-1.5 block font-semibold text-foreground"
             >
               Nama Bank
             </label>
@@ -1303,7 +1307,7 @@ export function PembayaranPage() {
           <div>
             <label
               htmlFor="bsi-no-rek"
-              className="mb-1.5 block font-semibold text-[#123D32] dark:text-[#E5DCCB]"
+              className="mb-1.5 block font-semibold text-foreground"
             >
               Nomor Rekening BSI
             </label>
@@ -1321,7 +1325,7 @@ export function PembayaranPage() {
           <div>
             <label
               htmlFor="bsi-atas-nama"
-              className="mb-1.5 block font-semibold text-[#123D32] dark:text-[#E5DCCB]"
+              className="mb-1.5 block font-semibold text-foreground"
             >
               Atas Nama
             </label>
@@ -1339,7 +1343,7 @@ export function PembayaranPage() {
           <div>
             <label
               htmlFor="bsi-keterangan"
-              className="mb-1.5 block font-semibold text-[#123D32] dark:text-[#E5DCCB]"
+              className="mb-1.5 block font-semibold text-foreground"
             >
               Instruksi / Keterangan Transfer
             </label>
@@ -1352,7 +1356,7 @@ export function PembayaranPage() {
             />
           </div>
 
-          <div className="flex justify-end gap-2 border-t border-[#E5DCCB] pt-3 dark:border-[#C6A66B]/20">
+          <div className="flex justify-end gap-2 border-t border-border/60 pt-3">
             <button
               type="button"
               disabled={savingBsi}
@@ -1390,20 +1394,20 @@ export function PembayaranPage() {
           {rejectError && (
             <div
               role="alert"
-              className="rounded-xl border border-[#762F3B]/45 bg-[#762F3B]/10 p-3 text-[#762F3B] dark:text-[#F0ABB6]"
+              className="rounded-xl border border-[#762F3B]/40 bg-[#762F3B]/10 p-3 text-[#762F3B] dark:border-[#E89AA6]/35 dark:bg-[#762F3B]/25 dark:text-[#E89AA6]"
             >
               {rejectError}
             </div>
           )}
 
-          <p className="text-[#5A5C52] dark:text-[#C9C2B0]">
+          <p className="text-muted-foreground">
             Pembayaran yang ditolak tidak akan dihitung sebagai pembayaran sah dan tidak akan mengurangi sisa tagihan santri.
           </p>
 
           <div>
             <label
               htmlFor="reject-reason-input"
-              className="mb-1.5 block font-semibold text-[#123D32] dark:text-[#E5DCCB]"
+              className="mb-1.5 block font-semibold text-foreground"
             >
               Alasan Penolakan (Wajib)
             </label>
@@ -1418,7 +1422,7 @@ export function PembayaranPage() {
             />
           </div>
 
-          <div className="flex justify-end gap-2 border-t border-[#E5DCCB] pt-3 dark:border-[#C6A66B]/20">
+          <div className="flex justify-end gap-2 border-t border-border/60 pt-3">
             <button
               type="button"
               disabled={Boolean(verifyingId)}
@@ -1430,7 +1434,7 @@ export function PembayaranPage() {
             <button
               type="submit"
               disabled={Boolean(verifyingId)}
-              className="rounded-xl bg-[#762F3B] px-4 py-2 font-bold text-[#FFFDF8] hover:bg-[#5E242E] disabled:opacity-50"
+              className="luxury-btn-burgundy rounded-xl px-4 py-2 font-bold disabled:opacity-50"
             >
               {verifyingId ? 'Memproses...' : 'Konfirmasi Penolakan'}
             </button>
@@ -1453,7 +1457,7 @@ export function PembayaranPage() {
         <div className="space-y-4 text-xs">
           {proofLoading && <div className="luxury-skeleton h-52 rounded-xl" />}
           {proofError && (
-            <div className="rounded-xl border border-[#762F3B]/45 bg-[#762F3B]/10 p-3 text-[#762F3B] dark:text-[#F0ABB6]">
+            <div className="rounded-xl border border-[#762F3B]/40 bg-[#762F3B]/10 p-3 text-[#762F3B] dark:border-[#E89AA6]/35 dark:bg-[#762F3B]/25 dark:text-[#E89AA6]">
               {proofError}
             </div>
           )}
@@ -1462,16 +1466,16 @@ export function PembayaranPage() {
               <iframe
                 src={proofUrl}
                 title="Bukti transfer PDF"
-                className="h-96 w-full rounded-xl border border-[#E5DCCB]"
+                className="h-96 w-full rounded-xl border border-border/60"
               />
             ) : (
               <img
                 src={proofUrl}
                 alt="Bukti transfer santri"
-                className="max-h-[420px] w-full rounded-xl border border-[#E5DCCB] object-contain bg-[#F2ECE0]/40 dark:bg-[#0B261F]"
+                className="max-h-[420px] w-full rounded-xl border border-border/60 object-contain bg-[#F2ECE0]/40 dark:bg-[#0B261F]/40"
               />
             ))}
-          <div className="flex flex-wrap justify-end gap-2 border-t border-[#E5DCCB] pt-3 dark:border-[#C6A66B]/20">
+          <div className="flex flex-wrap justify-end gap-2 border-t border-border/60 pt-3">
             {proofTx?.status_verifikasi === 'menunggu_verifikasi' && (
               <>
                 <button
@@ -1497,7 +1501,7 @@ export function PembayaranPage() {
                     setRejectReason('');
                     setRejectError('');
                   }}
-                  className="inline-flex items-center gap-1 rounded-xl border border-[#762F3B]/50 bg-[#762F3B]/10 px-3.5 py-2 font-bold text-[#762F3B] dark:text-[#F0ABB6]"
+                  className="inline-flex items-center gap-1 rounded-xl border border-[#762F3B]/45 bg-[#762F3B]/10 px-3.5 py-2 font-bold text-[#762F3B] dark:border-[#E89AA6]/40 dark:bg-[#762F3B]/25 dark:text-[#E89AA6]"
                 >
                   <XCircle className="h-3.5 w-3.5" />
                   <span>Tolak</span>

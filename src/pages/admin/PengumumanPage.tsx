@@ -139,30 +139,30 @@ export function PengumumanPage() {
 
   return (
     <div className="mx-auto max-w-7xl min-w-0 space-y-6">
-      {/* Hero Informasi & Kegiatan Pondok (BG 5 — Split 2 Kolom agar Penceramah di kanan tetap bersih tanpa overlay) */}
+      {/* Hero Informasi & Kegiatan Pondok (Split 2 Kolom agar Penceramah di kanan tetap bersih tanpa overlay) */}
       <section
         aria-label="Header pengumuman dan kegiatan pondok"
-        className="luxury-card overflow-hidden rounded-2xl border-[#C6A66B]/45"
+        className="luxury-card overflow-hidden rounded-2xl border-[#C6A66B]/40"
       >
         <div aria-hidden="true" className="pondok-accent-line h-1 w-full" />
         <div className="grid grid-cols-1 lg:grid-cols-12 lg:items-stretch">
-          <div className="flex flex-col justify-between gap-4 bg-[#123D32] p-6 sm:p-7 text-[#FFFDF8] lg:col-span-7">
+          <div className="flex flex-col justify-between gap-4 bg-gradient-to-br from-[#123D32] via-[#194B3C] to-[#0B261F] p-6 sm:p-7 text-white lg:col-span-7">
             <div className="flex items-center gap-3">
               <SipondokLogo size="sm" />
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-[0.15em] text-[#C6A66B]">
                   Warta Resmi Pesantren
                 </p>
-                <p className="text-xs text-[#E5DCCB]">
+                <p className="text-xs text-white/80">
                   Informasi &amp; Kegiatan Pesantren
                 </p>
               </div>
             </div>
             <div>
-              <h2 className="text-xl sm:text-2xl font-bold leading-snug text-[#FFFDF8]">
+              <h2 className="text-xl sm:text-2xl font-bold leading-snug text-white">
                 Pengumuman Resmi Pondok Pesantren Ulumul Qur&apos;an
               </h2>
-              <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-[#E5DCCB]">
+              <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-white/85">
                 Setiap pengumuman yang dipublikasikan di sini langsung tersinkron
                 ke Portal Wali Santri secara real-time.
               </p>
@@ -198,17 +198,17 @@ export function PengumumanPage() {
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-1 rounded-xl border border-[#E5DCCB] bg-[#F2ECE0] p-1 sm:inline-flex dark:border-[#C6A66B]/20 dark:bg-[#0B261F]">
+          <div className="flex flex-wrap items-center gap-1 rounded-xl border border-[#E5DCCB] bg-[#F2ECE0] dark:border-[#C6A66B]/20 dark:bg-[#0B261F] p-1 sm:inline-flex">
             {(['semua', 'Informasi', 'Pembayaran', 'Kegiatan'] as const).map(
               (kat) => (
                 <button
                   key={kat}
                   type="button"
                   onClick={() => setKategoriFilter(kat)}
-                  className={`flex-1 sm:flex-initial rounded-lg px-2.5 py-1.5 sm:py-1 text-xs font-bold transition-colors whitespace-nowrap ${
+                  className={`flex-1 sm:flex-initial rounded-lg px-2.5 py-1.5 sm:py-1 text-xs font-bold transition-all whitespace-nowrap ${
                     kategoriFilter === kat
-                      ? 'bg-[#123D32] text-[#FFFDF8] shadow-xs dark:bg-[#194B3C] dark:text-[#C6A66B]'
-                      : 'text-[#5A5C52] hover:text-[#123D32] dark:text-[#C9C2B0] dark:hover:text-[#FFFDF8]'
+                      ? 'bg-[#123D32] text-[#FFFDF8] shadow-sm dark:bg-[#194B3C] dark:text-[#C6A66B]'
+                      : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
                   {kat === 'semua' ? 'Semua' : kat}
@@ -251,25 +251,25 @@ export function PengumumanPage() {
                   <span
                     className={`rounded-md px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider ${
                       item.kategori === 'Pembayaran'
-                        ? 'border border-[#762F3B]/35 bg-[#762F3B]/10 text-[#762F3B] dark:bg-[#762F3B]/25 dark:text-[#E89AA6]'
-                        : 'border border-[#C6A66B]/45 bg-[#F2ECE0] text-[#123D32] dark:bg-[#0B261F] dark:text-[#C6A66B]'
+                        ? 'border border-[#762F3B]/35 bg-[#762F3B]/10 text-[#762F3B] dark:border-[#E89AA6]/35 dark:bg-[#762F3B]/25 dark:text-[#E89AA6]'
+                        : 'border border-[#C6A66B]/45 bg-[#F2ECE0] dark:bg-[#16473A] text-primary'
                     }`}
                   >
                     {item.kategori}
                   </span>
-                  <span className="tabular-nums text-[#5A5C52] dark:text-[#C9C2B0]">
+                  <span className="tabular-nums text-muted-foreground">
                     {formatTanggalIndonesia(item.tanggal)}
                   </span>
                 </div>
-                <h3 className="mt-3 text-base font-bold text-[#123D32] dark:text-[#FFFDF8]">
+                <h3 className="mt-3 text-base font-bold text-foreground">
                   {item.judul}
                 </h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-[#5A5C52] dark:text-[#E5DCCB]">
+                <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
                   {item.isi}
                 </p>
               </div>
 
-              <div className="mt-4 flex items-center justify-end gap-2 border-t border-[#E5DCCB] pt-3.5 dark:border-[#C6A66B]/20">
+              <div className="mt-4 flex items-center justify-end gap-2 border-t border-border/60 pt-3.5">
                 <button
                   type="button"
                   onClick={() => openEdit(item)}
@@ -304,7 +304,7 @@ export function PengumumanPage() {
           {formError && (
             <p
               role="alert"
-              className="rounded-xl border border-[#762F3B]/45 bg-[#FFFDF8] px-3.5 py-2 text-xs text-[#762F3B] dark:bg-[#2A1418] dark:text-[#E89AA6]"
+              className="rounded-xl border border-[#762F3B]/35 bg-[#762F3B]/10 px-3.5 py-2 text-xs text-[#762F3B] dark:border-[#E89AA6]/35 dark:bg-[#762F3B]/25 dark:text-[#E89AA6]"
             >
               {formError}
             </p>
@@ -313,7 +313,7 @@ export function PengumumanPage() {
           <div>
             <label
               htmlFor="ann-judul"
-              className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+              className="block text-xs font-semibold text-foreground mb-1.5"
             >
               Judul Pengumuman
             </label>
@@ -331,7 +331,7 @@ export function PengumumanPage() {
             <div>
               <label
                 htmlFor="ann-kategori"
-                className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+                className="block text-xs font-semibold text-foreground mb-1.5"
               >
                 Kategori
               </label>
@@ -351,7 +351,7 @@ export function PengumumanPage() {
             <div>
               <label
                 htmlFor="ann-tanggal"
-                className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+                className="block text-xs font-semibold text-foreground mb-1.5"
               >
                 Tanggal
               </label>
@@ -368,7 +368,7 @@ export function PengumumanPage() {
           <div>
             <label
               htmlFor="ann-isi"
-              className="block text-xs font-semibold text-[#123D32] mb-1.5 dark:text-[#E5DCCB]"
+              className="block text-xs font-semibold text-foreground mb-1.5"
             >
               Isi Pengumuman
             </label>
@@ -382,7 +382,7 @@ export function PengumumanPage() {
             />
           </div>
 
-          <div className="flex justify-end gap-2 border-t border-[#E5DCCB] pt-4 dark:border-[#C6A66B]/20">
+          <div className="flex justify-end gap-2 border-t border-border/60 pt-4">
             <button
               type="button"
               onClick={() => setModalOpen(false)}

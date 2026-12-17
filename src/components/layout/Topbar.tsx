@@ -404,10 +404,10 @@ export function Topbar({ user, activeRoute, onQuickPay }: TopbarProps) {
 
   return (
     <>
-      <header className="sticky top-0 z-30 border-b border-border bg-card/95 backdrop-blur-sm">
+      <header className="sticky top-0 z-30 border-b border-[#E5DCCB] bg-[#FFFDF8] dark:border-[#C6A66B]/20 dark:bg-[#123D32]">
         <div
           aria-hidden="true"
-          className="h-[2px] w-full bg-gradient-to-r from-[#123D32] via-[#C6A66B] to-[#762F3B]"
+          className="h-[2px] w-full pondok-accent-line"
         />
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2.5 px-3.5 sm:px-6 lg:px-8">
           {/* Left: SidebarTrigger + Breadcrumb Hierarchy */}
@@ -435,13 +435,13 @@ export function Topbar({ user, activeRoute, onQuickPay }: TopbarProps) {
           {/* Right: Live WIB Clock, Command Search, Theme, Notifications, Profile, CTA */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {/* Live Date & WIB Time */}
-            <div className="hidden xl:flex items-center gap-2 rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs text-foreground">
+            <div className="hidden xl:flex items-center gap-2 rounded-xl border border-[#E5DCCB] bg-[#F2ECE0] px-3 py-1.5 text-xs text-foreground dark:border-[#C6A66B]/25 dark:bg-[#0B261F]">
               <CalendarClock
-                className="h-3.5 w-3.5 shrink-0 text-[#C6A66B]"
+                className="h-3.5 w-3.5 shrink-0 text-primary"
                 aria-hidden="true"
               />
               <span className="whitespace-nowrap">{liveDateLabel}</span>
-              <span aria-hidden="true" className="text-[#C6A66B]">
+              <span aria-hidden="true" className="text-primary/60">
                 ·
               </span>
               <span className="font-bold tabular-nums text-primary">
@@ -467,12 +467,12 @@ export function Topbar({ user, activeRoute, onQuickPay }: TopbarProps) {
               <span className="hidden md:inline text-muted-foreground">
                 {isAdmin ? 'Cari menu atau santri...' : 'Cari menu...'}
               </span>
-              <kbd className="hidden lg:inline-block rounded-sm border border-border bg-background px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground">
+              <kbd className="hidden lg:inline-block rounded-md border border-[#E5DCCB] bg-[#F2ECE0] px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground dark:border-[#C6A66B]/25 dark:bg-[#0B261F]">
                 ⌘K
               </kbd>
             </Button>
 
-            {/* Light Ivory <-> Dark Deep Emerald Toggle */}
+            {/* Light / Dark Toggle */}
             <Button
               type="button"
               variant="outline"
@@ -480,10 +480,10 @@ export function Topbar({ user, activeRoute, onQuickPay }: TopbarProps) {
               onClick={toggleDarkMode}
               aria-label={
                 darkMode
-                  ? 'Aktifkan tema terang Ivory'
-                  : 'Aktifkan tema gelap Deep Emerald'
+                  ? 'Aktifkan mode terang'
+                  : 'Aktifkan mode gelap'
               }
-              title={darkMode ? 'Tema Terang Ivory' : 'Tema Gelap Deep Emerald'}
+              title={darkMode ? 'Mode Terang' : 'Mode Gelap'}
               className="h-9 w-9"
             >
               {darkMode ? (
@@ -518,7 +518,7 @@ export function Topbar({ user, activeRoute, onQuickPay }: TopbarProps) {
               >
                 <Bell className="h-4 w-4 text-foreground" />
                 {unreadNotificationCount > 0 && (
-                  <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-sm bg-[#762F3B] px-1 text-[10px] font-bold text-[#FFFDF8] tabular-nums">
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-sm bg-[#762F3B] px-1 text-[10px] font-bold text-[#FFFDF8] tabular-nums shadow-xs">
                     {unreadNotificationCount > 99
                       ? '99+'
                       : unreadNotificationCount}
@@ -543,7 +543,7 @@ export function Topbar({ user, activeRoute, onQuickPay }: TopbarProps) {
                     transition={{ duration: 0.16 }}
                     role="region"
                     aria-label="Daftar notifikasi"
-                    className="fixed inset-x-3 top-16 z-40 flex max-h-[78vh] flex-col overflow-hidden rounded-xl border border-[#C6A66B]/45 bg-popover text-popover-foreground shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96"
+                    className="fixed inset-x-3 top-16 z-40 flex max-h-[78vh] flex-col overflow-hidden rounded-2xl border border-[#E5DCCB] bg-[#FFFDF8] text-popover-foreground shadow-xl dark:border-[#C6A66B]/25 dark:bg-[#123D32] sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96"
                   >
                     <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-3">
                       <div>
@@ -572,7 +572,7 @@ export function Topbar({ user, activeRoute, onQuickPay }: TopbarProps) {
                           onClick={() => void refreshNotifications({ silent: false })}
                           aria-label="Muat ulang notifikasi"
                           title="Segarkan notifikasi"
-                          className="rounded p-1 text-muted-foreground hover:bg-secondary hover:text-foreground"
+                          className="rounded-lg p-1 text-muted-foreground hover:bg-secondary hover:text-foreground"
                         >
                           <RefreshCw
                             className={`h-3.5 w-3.5 ${
@@ -583,13 +583,13 @@ export function Topbar({ user, activeRoute, onQuickPay }: TopbarProps) {
                       </div>
                     </div>
 
-                    <div className="flex shrink-0 border-b border-border bg-background/60 px-2 py-1.5 gap-1.5">
+                    <div className="flex shrink-0 gap-1.5 border-b border-border bg-[#F2ECE0]/70 px-2 py-1.5 dark:bg-[#0B261F]">
                       <button
                         type="button"
                         onClick={() => setNotifTab('unread')}
-                        className={`flex-1 rounded-md px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
+                        className={`flex-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
                           notifTab === 'unread'
-                            ? 'bg-[#194B3C] text-[#FFFDF8]'
+                            ? 'bg-[#123D32] text-[#FFFDF8] shadow-xs dark:bg-[#194B3C] dark:text-[#C6A66B]'
                             : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
                         }`}
                       >
@@ -598,9 +598,9 @@ export function Topbar({ user, activeRoute, onQuickPay }: TopbarProps) {
                       <button
                         type="button"
                         onClick={() => setNotifTab('history')}
-                        className={`flex-1 rounded-md px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
+                        className={`flex-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
                           notifTab === 'history'
-                            ? 'bg-[#194B3C] text-[#FFFDF8]'
+                            ? 'bg-[#123D32] text-[#FFFDF8] shadow-xs dark:bg-[#194B3C] dark:text-[#C6A66B]'
                             : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
                         }`}
                       >
@@ -642,10 +642,10 @@ export function Topbar({ user, activeRoute, onQuickPay }: TopbarProps) {
                               key={item.id}
                               className={`flex items-start gap-2.5 px-4 py-3 transition-colors ${
                                 isRead
-                                  ? 'bg-background/40 opacity-85 hover:bg-secondary/60'
+                                  ? 'bg-[#FFFDF8] opacity-85 hover:bg-[#F2ECE0]/50 dark:bg-[#123D32] dark:hover:bg-[#16473A]'
                                   : item.isUrgent
-                                    ? 'bg-[#762F3B]/[0.05] hover:bg-[#762F3B]/[0.1] dark:bg-[#762F3B]/15'
-                                    : 'bg-[#C6A66B]/[0.06] hover:bg-secondary'
+                                    ? 'bg-[#762F3B]/[0.06] hover:bg-[#762F3B]/[0.12] dark:bg-[#762F3B]/20'
+                                    : 'bg-[#C6A66B]/[0.08] hover:bg-secondary'
                               }`}
                             >
                               <button
@@ -656,10 +656,10 @@ export function Topbar({ user, activeRoute, onQuickPay }: TopbarProps) {
                                 <div
                                   className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border ${
                                     item.isUrgent
-                                      ? 'border-[#762F3B]/35 bg-[#762F3B]/12 text-[#762F3B] dark:text-[#F0ABB6]'
+                                      ? 'border-[#762F3B]/35 bg-[#762F3B]/10 text-[#762F3B] dark:text-[#E89AA6]'
                                       : item.category === 'Pengumuman Pondok'
-                                        ? 'border-[#C6A66B]/45 bg-[#C6A66B]/15 text-[#8B6A2E] dark:text-[#E2C893]'
-                                        : 'border-[#194B3C]/25 bg-[#194B3C]/10 text-[#123D32] dark:text-[#C6A66B]'
+                                        ? 'border-[#C6A66B]/45 bg-[#C6A66B]/15 text-[#8C6D32] dark:text-[#C6A66B]'
+                                        : 'border-primary/25 bg-primary/10 text-primary'
                                   }`}
                                 >
                                   <Icon className="h-3.5 w-3.5" />
@@ -674,7 +674,7 @@ export function Topbar({ user, activeRoute, onQuickPay }: TopbarProps) {
                                           className="h-2 w-2 shrink-0 rounded-full bg-[#762F3B] dark:bg-[#C6A66B]"
                                         />
                                       )}
-                                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#8B6A2E] dark:text-[#C6A66B]">
+                                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#8C6D32] dark:text-[#C6A66B]">
                                         {isAdmin
                                           ? item.category
                                           : item.badgeLabel}
@@ -710,7 +710,7 @@ export function Topbar({ user, activeRoute, onQuickPay }: TopbarProps) {
                                   }}
                                   title="Tandai sudah dibaca"
                                   aria-label={`Tandai notifikasi ${item.title} sudah dibaca`}
-                                  className="mt-0.5 shrink-0 rounded-md border border-border bg-background p-1.5 text-muted-foreground transition-colors hover:border-[#194B3C]/40 hover:text-primary"
+                                  className="mt-0.5 shrink-0 rounded-md border border-border bg-background p-1.5 text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
                                 >
                                   <Check className="h-3 w-3" />
                                 </button>
@@ -791,7 +791,7 @@ export function Topbar({ user, activeRoute, onQuickPay }: TopbarProps) {
                         : { opacity: 0, y: 4, scale: 0.98 }
                     }
                     transition={{ duration: 0.16 }}
-                    className="fixed inset-x-3 top-16 z-40 overflow-hidden rounded-xl border border-[#C6A66B]/45 bg-popover text-popover-foreground shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-64"
+                    className="fixed inset-x-3 top-16 z-40 overflow-hidden rounded-2xl border border-[#E5DCCB] bg-[#FFFDF8] text-popover-foreground shadow-xl dark:border-[#C6A66B]/25 dark:bg-[#123D32] sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-64"
                   >
                     <div className="flex items-center gap-3 border-b border-border px-4 py-3">
                       <UserAvatar
@@ -849,7 +849,7 @@ export function Topbar({ user, activeRoute, onQuickPay }: TopbarProps) {
                           setProfileOpen(false);
                           void logout();
                         }}
-                        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 font-semibold text-[#762F3B] hover:bg-[#762F3B]/10 dark:text-[#E89AA6] dark:hover:bg-[#762F3B]/30"
+                        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 font-semibold text-[#762F3B] hover:bg-[#762F3B]/10 dark:text-[#E89AA6] dark:hover:bg-[#762F3B]/25"
                       >
                         <LogOut className="h-3.5 w-3.5 shrink-0" />
                         <span>Keluar</span>
@@ -891,7 +891,7 @@ export function Topbar({ user, activeRoute, onQuickPay }: TopbarProps) {
               animate={{ opacity: 1 }}
               exit={shouldReduceMotion ? undefined : { opacity: 0 }}
               onClick={() => setSearchModalOpen(false)}
-              className="fixed inset-0 bg-[#0B261F]/65 backdrop-blur-[2px]"
+              className="fixed inset-0 bg-[#0B261F]/65"
               aria-hidden="true"
             />
             <motion.div
@@ -905,7 +905,7 @@ export function Topbar({ user, activeRoute, onQuickPay }: TopbarProps) {
                   : { opacity: 0, y: -6, scale: 0.98 }
               }
               transition={{ duration: 0.16 }}
-              className="relative z-10 w-full max-w-xl overflow-hidden rounded-xl border border-[#C6A66B]/55 bg-popover shadow-2xl"
+              className="relative z-10 w-full max-w-xl overflow-hidden rounded-2xl border border-[#E5DCCB] bg-[#FFFDF8] shadow-2xl dark:border-[#C6A66B]/25 dark:bg-[#123D32]"
             >
               <Command shouldFilter={false}>
                 <CommandInput

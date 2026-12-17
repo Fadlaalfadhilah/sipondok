@@ -56,7 +56,7 @@
 }
 
 :root {
-  /* Luxury Islamic Institutional Palette — Ivory Light Mode */
+  /* SIPONDOK Original Light Mode: Warm Parchment Ivory + Deep Emerald + Champagne Gold */
   --background: #F8F5ED;
   --foreground: #252822;
   --card: #FFFDF8;
@@ -66,30 +66,30 @@
   --primary: #123D32;
   --primary-foreground: #FFFDF8;
   --secondary: #F2ECE0;
-  --secondary-foreground: #123D32;
-  --muted: #EFE8D8;
+  --secondary-foreground: #252822;
+  --muted: #F2ECE0;
   --muted-foreground: #5A5C52;
-  --accent: #C6A66B;
-  --accent-foreground: #123D32;
+  --accent: #194B3C;
+  --accent-foreground: #FFFDF8;
   --destructive: #762F3B;
   --destructive-foreground: #FFFDF8;
-  --border: #DED4C1;
-  --input: #DED4C1;
-  --ring: #C6A66B;
+  --border: #E5DCCB;
+  --input: #E5DCCB;
+  --ring: rgba(18, 61, 50, 0.28);
   --chart-1: #123D32;
   --chart-2: #C6A66B;
-  --chart-3: #762F3B;
-  --chart-4: #194B3C;
+  --chart-3: #194B3C;
+  --chart-4: #762F3B;
   --chart-5: #8C6D32;
 
-  /* Sidebar Deep Emerald Identity */
-  --sidebar: #123D32;
-  --sidebar-foreground: #F8F5ED;
+  /* Sidebar Deep Emerald */
+  --sidebar: #0B261F;
+  --sidebar-foreground: #FFFDF8;
   --sidebar-primary: #C6A66B;
-  --sidebar-primary-foreground: #123D32;
+  --sidebar-primary-foreground: #0B261F;
   --sidebar-accent: #194B3C;
   --sidebar-accent-foreground: #FFFDF8;
-  --sidebar-border: rgba(198, 166, 107, 0.24);
+  --sidebar-border: rgba(198, 166, 107, 0.2);
   --sidebar-ring: #C6A66B;
 
   /* SIPONDOK semantic aliases */
@@ -98,7 +98,7 @@
   --sip-surface-muted: #F2ECE0;
   --sip-ink: #252822;
   --sip-ink-muted: #5A5C52;
-  --sip-border: #DED4C1;
+  --sip-border: #E5DCCB;
   --sip-border-gold: rgba(198, 166, 107, 0.45);
   --sip-emerald: #123D32;
   --sip-forest: #194B3C;
@@ -107,7 +107,7 @@
 }
 
 html.dark {
-  /* Deep Emerald Executive Mode */
+  /* SIPONDOK Original Dark Mode: Deep Forest Emerald + Champagne Gold */
   --background: #0B261F;
   --foreground: #F8F5ED;
   --card: #123D32;
@@ -121,25 +121,25 @@ html.dark {
   --muted: #16473A;
   --muted-foreground: #C9C2B0;
   --accent: #194B3C;
-  --accent-foreground: #C6A66B;
-  --destructive: #A14A58;
-  --destructive-foreground: #FFFDF8;
-  --border: rgba(198, 166, 107, 0.24);
-  --input: rgba(198, 166, 107, 0.28);
-  --ring: #C6A66B;
+  --accent-foreground: #FFFDF8;
+  --destructive: #E89AA6;
+  --destructive-foreground: #140B0F;
+  --border: rgba(198, 166, 107, 0.2);
+  --input: rgba(198, 166, 107, 0.25);
+  --ring: rgba(198, 166, 107, 0.35);
   --chart-1: #C6A66B;
-  --chart-2: #52A88B;
+  --chart-2: #98E2C6;
   --chart-3: #E89AA6;
-  --chart-4: #D8BC84;
-  --chart-5: #9ED8BE;
+  --chart-4: #E5DCCB;
+  --chart-5: #194B3C;
 
-  --sidebar: #091E18;
-  --sidebar-foreground: #F8F5ED;
+  --sidebar: #081D17;
+  --sidebar-foreground: #FFFDF8;
   --sidebar-primary: #C6A66B;
   --sidebar-primary-foreground: #0B261F;
-  --sidebar-accent: #123D32;
+  --sidebar-accent: #194B3C;
   --sidebar-accent-foreground: #FFFDF8;
-  --sidebar-border: rgba(198, 166, 107, 0.22);
+  --sidebar-border: rgba(198, 166, 107, 0.2);
   --sidebar-ring: #C6A66B;
 
   --sip-bg: #0B261F;
@@ -147,12 +147,12 @@ html.dark {
   --sip-surface-muted: #16473A;
   --sip-ink: #F8F5ED;
   --sip-ink-muted: #C9C2B0;
-  --sip-border: rgba(198, 166, 107, 0.24);
+  --sip-border: rgba(198, 166, 107, 0.2);
   --sip-border-gold: rgba(198, 166, 107, 0.45);
   --sip-emerald: #123D32;
   --sip-forest: #194B3C;
   --sip-gold: #C6A66B;
-  --sip-burgundy: #A14A58;
+  --sip-burgundy: #762F3B;
 }
 
 @layer base {
@@ -170,7 +170,7 @@ html.dark {
     color: var(--foreground);
     background-color: var(--background);
     -webkit-font-smoothing: antialiased;
-    transition: background-color 220ms ease, color 220ms ease;
+    transition: background-color 200ms ease, color 200ms ease;
   }
 
   h1,
@@ -182,25 +182,29 @@ html.dark {
 }
 
 @layer components {
-  /* Lyra Hairline Architectural Ledger Grid (adapted from shadcndashboard) */
   .bento-ledger {
     display: grid;
     grid-template-columns: repeat(12, minmax(0, 1fr));
-    gap: 1px;
-    padding: 1px;
-    background-color: var(--border);
-    border: 1px solid var(--border);
+    gap: 1rem;
+    padding: 0;
+    background-color: transparent;
+    border: none;
   }
 
   .bento-cell {
     background-color: var(--card);
     color: var(--card-foreground);
     min-width: 0;
+    border-radius: 1rem;
+    border: 1px solid var(--border);
+    box-shadow: 0 2px 10px -4px rgba(18, 61, 50, 0.08);
+    overflow: hidden;
   }
 
   .institutional-inset {
-    background-color: var(--background);
+    background-color: var(--sip-surface-muted);
     border: 1px solid var(--border);
+    border-radius: 0.75rem;
   }
 
   .editorial-rule {
@@ -212,34 +216,26 @@ html.dark {
   .luxury-card {
     background-color: var(--card);
     border: 1px solid var(--border);
-    box-shadow: 0 1px 4px -2px rgba(18, 61, 50, 0.06);
-  }
-
-  html.dark .luxury-card {
-    box-shadow: 0 2px 12px -4px rgba(0, 0, 0, 0.35);
+    border-radius: 1rem;
+    box-shadow: 0 2px 12px -4px rgba(18, 61, 50, 0.08);
   }
 
   .luxury-card-interactive {
     background-color: var(--card);
     border: 1px solid var(--border);
-    box-shadow: 0 1px 4px -2px rgba(18, 61, 50, 0.05);
-    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
-      border-color 180ms ease,
-      box-shadow 180ms ease;
+    border-radius: 1rem;
+    box-shadow: 0 2px 12px -4px rgba(18, 61, 50, 0.08);
+    transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
   }
 
   .luxury-card-interactive:hover {
-    transform: translateY(-1px);
-    border-color: var(--sip-gold);
-    box-shadow: 0 8px 20px -10px rgba(18, 61, 50, 0.14);
-  }
-
-  html.dark .luxury-card-interactive:hover {
-    box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.45);
+    transform: translateY(-2px);
+    border-color: var(--sip-border-gold);
+    box-shadow: 0 10px 24px -10px rgba(18, 61, 50, 0.14);
   }
 
   .luxury-surface-soft {
-    background-color: var(--secondary);
+    background-color: var(--sip-surface-muted);
     border: 1px solid var(--border);
   }
 
@@ -248,9 +244,9 @@ html.dark {
     background: linear-gradient(
       90deg,
       transparent 0%,
-      rgba(198, 166, 107, 0.7) 20%,
+      rgba(198, 166, 107, 0.5) 25%,
       #C6A66B 50%,
-      rgba(198, 166, 107, 0.7) 80%,
+      rgba(198, 166, 107, 0.5) 75%,
       transparent 100%
     );
   }
@@ -259,42 +255,53 @@ html.dark {
     background: linear-gradient(
       90deg,
       #123D32 0%,
-      #194B3C 52%,
-      #C6A66B 78%,
+      #194B3C 38%,
+      #C6A66B 72%,
       #762F3B 100%
     );
   }
 
   .luxury-input {
     width: 100%;
-    border-radius: 0.5rem;
+    border-radius: 0.75rem;
     border: 1px solid var(--input);
     background-color: var(--card);
     color: var(--foreground);
     transition: border-color 150ms ease, box-shadow 150ms ease;
   }
 
+  html.dark .luxury-input {
+    background-color: #0B261F;
+    border-color: rgba(198, 166, 107, 0.25);
+  }
+
   .luxury-input::placeholder {
     color: var(--muted-foreground);
-    opacity: 0.72;
+    opacity: 0.75;
   }
 
   .luxury-input:focus {
     outline: none;
+    border-color: #123D32;
+    box-shadow: 0 0 0 3px rgba(18, 61, 50, 0.16);
+  }
+
+  html.dark .luxury-input:focus {
     border-color: #C6A66B;
-    box-shadow: 0 0 0 2px rgba(198, 166, 107, 0.22);
+    box-shadow: 0 0 0 3px rgba(198, 166, 107, 0.22);
   }
 
   .luxury-btn-emerald {
     background-color: #123D32;
     color: #FFFDF8;
-    border: 1px solid #194B3C;
+    border: 1px solid rgba(198, 166, 107, 0.4);
+    box-shadow: 0 2px 8px -2px rgba(18, 61, 50, 0.35);
     transition: background-color 150ms ease, transform 120ms ease, box-shadow 150ms ease;
   }
 
   .luxury-btn-emerald:hover:not(:disabled) {
     background-color: #194B3C;
-    box-shadow: 0 3px 12px -4px rgba(18, 61, 50, 0.35);
+    box-shadow: 0 6px 16px -4px rgba(18, 61, 50, 0.4);
   }
 
   .luxury-btn-emerald:active:not(:disabled) {
@@ -304,13 +311,14 @@ html.dark {
   .luxury-btn-burgundy {
     background-color: #762F3B;
     color: #FFFDF8;
-    border: 1px solid #8A3947;
+    border: 1px solid rgba(198, 166, 107, 0.3);
+    box-shadow: 0 2px 8px -2px rgba(118, 47, 59, 0.35);
     transition: background-color 150ms ease, transform 120ms ease, box-shadow 150ms ease;
   }
 
   .luxury-btn-burgundy:hover:not(:disabled) {
-    background-color: #632530;
-    box-shadow: 0 3px 12px -4px rgba(118, 47, 59, 0.35);
+    background-color: #5E232D;
+    box-shadow: 0 6px 16px -4px rgba(118, 47, 59, 0.42);
   }
 
   .luxury-btn-burgundy:active:not(:disabled) {
@@ -318,15 +326,26 @@ html.dark {
   }
 
   .luxury-btn-outline {
-    background-color: var(--card);
-    color: var(--foreground);
-    border: 1px solid var(--border);
+    background-color: #FFFDF8;
+    color: #252822;
+    border: 1px solid #E5DCCB;
     transition: background-color 150ms ease, border-color 150ms ease, transform 120ms ease;
   }
 
+  html.dark .luxury-btn-outline {
+    background-color: #123D32;
+    color: #FFFDF8;
+    border-color: rgba(198, 166, 107, 0.25);
+  }
+
   .luxury-btn-outline:hover:not(:disabled) {
-    background-color: var(--secondary);
-    border-color: #C6A66B;
+    background-color: #F2ECE0;
+    border-color: rgba(198, 166, 107, 0.55);
+  }
+
+  html.dark .luxury-btn-outline:hover:not(:disabled) {
+    background-color: #16473A;
+    border-color: rgba(198, 166, 107, 0.45);
   }
 
   .luxury-btn-outline:active:not(:disabled) {
@@ -336,11 +355,11 @@ html.dark {
   .luxury-skeleton {
     position: relative;
     overflow: hidden;
-    background-color: #EFE8D8;
+    background-color: #EDE4D3;
   }
 
   html.dark .luxury-skeleton {
-    background-color: #194B3C;
+    background-color: #16473A;
   }
 
   .luxury-skeleton::after {
@@ -351,7 +370,7 @@ html.dark {
     background: linear-gradient(
       90deg,
       transparent 0%,
-      rgba(255, 253, 248, 0.55) 50%,
+      rgba(255, 253, 248, 0.65) 50%,
       transparent 100%
     );
     animation: luxuryShimmer 1.6s infinite;

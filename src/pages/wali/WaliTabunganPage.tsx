@@ -140,9 +140,9 @@ export function WaliTabunganPage({ onBack }: WaliTabunganPageProps) {
                   setSelectedWaliSantriId(a.id);
                   setPage(1);
                 }}
-                className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all ${
                   a.id === selectedAnak.id
-                    ? 'bg-[#123D32] text-[#FFFDF8] border border-[#C6A66B]/50'
+                    ? 'bg-[#123D32] text-[#FFFDF8] border border-[#C6A66B]/45 shadow-sm dark:bg-[#194B3C] dark:text-[#C6A66B]'
                     : 'luxury-btn-outline'
                 }`}
               >
@@ -156,7 +156,7 @@ export function WaliTabunganPage({ onBack }: WaliTabunganPageProps) {
       {errorMsg && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-xl border border-[#762F3B]/40 bg-[#762F3B]/10 px-4 py-3 text-xs text-[#762F3B] dark:border-[#A14A58]/50 dark:bg-[#762F3B]/25 dark:text-[#F8F5ED]"
+          className="flex items-start gap-2 rounded-xl border border-[#762F3B]/35 bg-[#762F3B]/10 px-4 py-3 text-xs text-[#762F3B] dark:border-[#E89AA6]/35 dark:bg-[#762F3B]/25 dark:text-[#E89AA6]"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{errorMsg}</span>
@@ -164,13 +164,13 @@ export function WaliTabunganPage({ onBack }: WaliTabunganPageProps) {
       )}
 
       {loading ? (
-        <div className="luxury-skeleton h-48 rounded-2xl border border-[#E5DCCB] dark:border-[#C6A66B]/20" />
+        <div className="luxury-skeleton h-48 rounded-2xl border border-border/60" />
       ) : !selectedAnak ? (
         <div className="luxury-card rounded-2xl p-8 text-center space-y-3">
-          <p className="text-sm font-bold text-[#123D32] dark:text-[#F8F5ED]">
+          <p className="text-sm font-bold text-foreground">
             Akun wali Anda belum terhubung ke data santri di database.
           </p>
-          <p className="text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+          <p className="text-xs text-muted-foreground">
             Silakan hubungkan akun menggunakan Nomor Induk Santri dan Kode Verifikasi Pondok dari menu Beranda Wali.
           </p>
           <button
@@ -183,26 +183,26 @@ export function WaliTabunganPage({ onBack }: WaliTabunganPageProps) {
         </div>
       ) : (
         <>
-          <section className="rounded-2xl border border-[#C6A66B]/45 bg-[#123D32] p-5 sm:p-6 text-[#FFFDF8] shadow-sm">
+          <section className="rounded-2xl border border-[#C6A66B]/35 bg-gradient-to-br from-[#123D32] via-[#194B3C] to-[#0B261F] p-5 sm:p-6 text-white shadow-md">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
                 <p className="text-[11px] font-bold uppercase tracking-[0.15em] text-[#C6A66B]">
                   Saldo Tabungan Terakhir — {selectedAnak.nama_santri} (
                   <span className="tabular-nums">{selectedAnak.nomor_induk}</span>)
                 </p>
-                <p className="mt-2 text-3xl sm:text-4xl font-bold text-[#FFFDF8] tabular-nums">
+                <p className="mt-2 text-3xl sm:text-4xl font-bold text-white tabular-nums">
                   <CountUpNumber
                     value={Number(selectedAnak.saldo_tabungan)}
                     format="rupiah"
                   />
                 </p>
-                <p className="mt-1.5 text-xs text-[#E5DCCB]">
+                <p className="mt-1.5 text-xs text-white/80">
                   {selectedAnak.terakhir_tabungan
                     ? `Transaksi terakhir: ${formatTanggalIndonesia(selectedAnak.terakhir_tabungan)}`
                     : 'Belum ada transaksi setoran atau penarikan.'}
                 </p>
               </div>
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#0B261F] border border-[#C6A66B]/45 text-[#C6A66B]">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#0B261F]/60 border border-[#C6A66B]/40 text-[#C6A66B]">
                 <Wallet className="h-7 w-7" aria-hidden="true" />
               </div>
             </div>
@@ -212,17 +212,17 @@ export function WaliTabunganPage({ onBack }: WaliTabunganPageProps) {
             id="riwayat-tabungan-section"
             className="luxury-card min-w-0 overflow-hidden rounded-2xl"
           >
-            <div className="flex flex-col gap-3 border-b border-[#E5DCCB] px-5 py-4 sm:flex-row sm:items-center sm:justify-between dark:border-[#C6A66B]/20">
+            <div className="flex flex-col gap-3 border-b border-border/60 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
-                <h2 className="text-base font-bold text-[#123D32] dark:text-[#F8F5ED]">
+                <h2 className="text-base font-bold text-foreground">
                   Riwayat Setoran &amp; Penarikan Tabungan
                 </h2>
-                <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+                <p className="mt-0.5 text-xs text-muted-foreground">
                   Seluruh pencatatan dilakukan oleh Staf Administrasi (akses lihat saja).
                 </p>
               </div>
 
-              <div className="flex flex-wrap sm:inline-flex items-center gap-1 rounded-xl border border-[#E5DCCB] bg-[#F2ECE0] p-1 w-full sm:w-auto dark:border-[#C6A66B]/20 dark:bg-[#0B261F]">
+              <div className="flex flex-wrap sm:inline-flex items-center gap-1 rounded-xl border border-[#E5DCCB] bg-[#F2ECE0] dark:border-[#C6A66B]/20 dark:bg-[#0B261F] p-1 w-full sm:w-auto">
                 {(
                   [
                     { id: 'semua', label: 'Semua' },
@@ -237,10 +237,10 @@ export function WaliTabunganPage({ onBack }: WaliTabunganPageProps) {
                       setJenisFilter(item.id);
                       setPage(1);
                     }}
-                    className={`flex-1 sm:flex-initial rounded-lg px-3 py-1.5 text-center text-xs font-bold transition-colors ${
+                    className={`flex-1 sm:flex-initial rounded-lg px-3 py-1.5 text-center text-xs font-bold transition-all ${
                       jenisFilter === item.id
-                        ? 'bg-[#123D32] text-[#FFFDF8] shadow-xs dark:bg-[#194B3C] dark:text-[#C6A66B]'
-                        : 'text-[#5A5C52] hover:text-[#123D32] dark:text-[#C9C2B0] dark:hover:text-[#F8F5ED]'
+                        ? 'bg-[#123D32] text-[#FFFDF8] shadow-sm dark:bg-[#194B3C] dark:text-[#C6A66B]'
+                        : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
                     {item.label}
@@ -250,7 +250,7 @@ export function WaliTabunganPage({ onBack }: WaliTabunganPageProps) {
             </div>
 
             {/* Mobile Card View (< md) */}
-            <div className="md:hidden divide-y divide-[#E5DCCB]/70 dark:divide-[#C6A66B]/15">
+            <div className="md:hidden divide-y divide-border/50">
               {loading ? (
                 <div className="p-4 space-y-3">
                   {[1, 2, 3].map((i) => (
@@ -271,8 +271,8 @@ export function WaliTabunganPage({ onBack }: WaliTabunganPageProps) {
                         <span
                           className={`inline-flex items-center gap-1 text-xs font-bold ${
                             tx.jenis_transaksi === 'setoran'
-                              ? 'text-[#194B3C] dark:text-[#C6A66B]'
-                              : 'text-[#762F3B] dark:text-[#E5DCCB]'
+                              ? 'text-[#123D32] dark:text-[#98E2C6]'
+                              : 'text-[#762F3B] dark:text-[#E89AA6]'
                           }`}
                         >
                           {tx.jenis_transaksi === 'setoran' ? (
@@ -285,23 +285,23 @@ export function WaliTabunganPage({ onBack }: WaliTabunganPageProps) {
                             : 'Penarikan'}
                         </span>
                         {tx.keterangan && (
-                          <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+                          <p className="mt-0.5 text-xs text-muted-foreground">
                             {tx.keterangan}
                           </p>
                         )}
                       </div>
                       <div className="text-right shrink-0">
-                        <p className="text-sm font-bold text-[#123D32] tabular-nums dark:text-[#F8F5ED]">
+                        <p className="text-sm font-bold text-foreground tabular-nums">
                           {tx.jenis_transaksi === 'setoran' ? '+' : '-'}
                           {formatRupiah(Number(tx.nominal))}
                         </p>
-                        <p className="text-[11px] text-[#5A5C52] tabular-nums dark:text-[#C9C2B0]">
+                        <p className="text-[11px] text-muted-foreground tabular-nums">
                           Saldo {formatRupiah(Number(tx.saldo_baru))}
                         </p>
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+                    <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                       <span className="tabular-nums">
                         {formatTanggalIndonesia(tx.tanggal_transaksi)}
                       </span>
@@ -322,7 +322,7 @@ export function WaliTabunganPage({ onBack }: WaliTabunganPageProps) {
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
-                  <tr className="border-b border-[#E5DCCB] bg-[#F2ECE0]/80 text-[11px] font-bold uppercase tracking-wider text-[#123D32] dark:border-[#C6A66B]/20 dark:bg-[#0B261F] dark:text-[#C6A66B]">
+                  <tr className="border-b border-border bg-[#F2ECE0]/80 dark:bg-[#0B261F]/80 text-[11px] font-bold uppercase tracking-wider text-primary">
                     <th className="px-5 py-3.5">Tanggal</th>
                     <th className="px-4 py-3.5">Keterangan</th>
                     <th className="px-4 py-3.5 text-right">Nominal</th>
@@ -330,7 +330,7 @@ export function WaliTabunganPage({ onBack }: WaliTabunganPageProps) {
                     <th className="px-5 py-3.5 text-right">Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E5DCCB]/70 dark:divide-[#C6A66B]/15">
+                <tbody className="divide-y divide-border/50">
                   {loading ? (
                     <TableRowsSkeleton rows={4} columns={5} />
                   ) : paginated.length === 0 ? (
@@ -347,17 +347,17 @@ export function WaliTabunganPage({ onBack }: WaliTabunganPageProps) {
                     paginated.map((tx) => (
                       <tr
                         key={tx.id}
-                        className="hover:bg-[#F2ECE0]/45 transition-colors dark:hover:bg-[#16473A]/35"
+                        className="hover:bg-[#F2ECE0]/60 dark:hover:bg-[#16473A]/60 transition-colors"
                       >
-                        <td className="px-5 py-3.5 text-xs text-[#5A5C52] tabular-nums whitespace-nowrap dark:text-[#C9C2B0]">
+                        <td className="px-5 py-3.5 text-xs text-muted-foreground tabular-nums whitespace-nowrap">
                           {formatTanggalIndonesia(tx.tanggal_transaksi)}
                         </td>
                         <td className="px-4 py-3.5">
                           <span
                             className={`inline-flex items-center gap-1 text-xs font-bold ${
                               tx.jenis_transaksi === 'setoran'
-                                ? 'text-[#194B3C] dark:text-[#C6A66B]'
-                                : 'text-[#762F3B] dark:text-[#F8F5ED]'
+                                ? 'text-[#123D32] dark:text-[#98E2C6]'
+                                : 'text-[#762F3B] dark:text-[#E89AA6]'
                             }`}
                           >
                             {tx.jenis_transaksi === 'setoran' ? (
@@ -370,16 +370,16 @@ export function WaliTabunganPage({ onBack }: WaliTabunganPageProps) {
                               : 'Penarikan'}
                           </span>
                           {tx.keterangan && (
-                            <p className="text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+                            <p className="text-xs text-muted-foreground">
                               {tx.keterangan}
                             </p>
                           )}
                         </td>
-                        <td className="px-4 py-3.5 text-right font-bold tabular-nums text-[#252822] dark:text-[#F8F5ED]">
+                        <td className="px-4 py-3.5 text-right font-bold tabular-nums text-foreground">
                           {tx.jenis_transaksi === 'setoran' ? '+' : '-'}
                           {formatRupiah(Number(tx.nominal))}
                         </td>
-                        <td className="px-4 py-3.5 text-right font-bold text-[#123D32] tabular-nums dark:text-[#C6A66B]">
+                        <td className="px-4 py-3.5 text-right font-bold text-primary tabular-nums">
                           {formatRupiah(Number(tx.saldo_baru))}
                         </td>
                         <td className="px-5 py-3.5 text-right">
@@ -422,59 +422,59 @@ export function WaliTabunganPage({ onBack }: WaliTabunganPageProps) {
       >
         {selectedTx && (
           <div className="space-y-4">
-            <div className="rounded-xl border border-[#C6A66B]/45 bg-[#123D32] p-4 text-[#FFFDF8]">
+            <div className="rounded-xl border border-[#C6A66B]/35 bg-gradient-to-br from-[#123D32] via-[#194B3C] to-[#0B261F] p-4 text-white shadow-md">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-bold uppercase tracking-wider text-[#C6A66B]">
                   {selectedTx.jenis_transaksi === 'setoran'
                     ? 'Setoran Tabungan'
                     : 'Penarikan Tabungan'}
                 </span>
-                <span className="tabular-nums text-[#E5DCCB]">
+                <span className="tabular-nums text-white/80">
                   {formatTanggalIndonesia(selectedTx.tanggal_transaksi)}
                 </span>
               </div>
-              <p className="mt-1.5 text-2xl font-bold text-[#FFFDF8] tabular-nums">
+              <p className="mt-1.5 text-2xl font-bold text-white tabular-nums">
                 {selectedTx.jenis_transaksi === 'setoran' ? '+' : '-'}
                 {formatRupiah(Number(selectedTx.nominal))}
               </p>
             </div>
 
-            <dl className="divide-y divide-[#E5DCCB]/70 text-xs dark:divide-[#C6A66B]/15">
+            <dl className="divide-y divide-border/50 text-xs">
               <div className="flex justify-between gap-4 py-2.5">
-                <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">
+                <dt className="text-muted-foreground">
                   Saldo Sebelumnya
                 </dt>
-                <dd className="text-[#252822] tabular-nums dark:text-[#F8F5ED]">
+                <dd className="text-foreground tabular-nums">
                   {formatRupiah(Number(selectedTx.saldo_sebelumnya))}
                 </dd>
               </div>
               <div className="flex justify-between gap-4 py-2.5">
-                <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">
+                <dt className="text-muted-foreground">
                   Saldo Akhir
                 </dt>
-                <dd className="font-bold text-[#123D32] tabular-nums dark:text-[#C6A66B]">
+                <dd className="font-bold text-primary tabular-nums">
                   {formatRupiah(Number(selectedTx.saldo_baru))}
                 </dd>
               </div>
               <div className="flex justify-between gap-4 py-2.5">
-                <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">
+                <dt className="text-muted-foreground">
                   Keterangan
                 </dt>
-                <dd className="text-right font-bold text-[#252822] dark:text-[#F8F5ED]">
+                <dd className="text-right font-bold text-foreground">
                   {selectedTx.keterangan || '-'}
                 </dd>
               </div>
               <div className="flex justify-between gap-4 py-2.5">
-                <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">
+                <dt className="text-muted-foreground">
                   Petugas Administrasi
                 </dt>
-                <dd className="text-[#252822] dark:text-[#F8F5ED]">
+                <dd className="text-foreground">
                   {selectedTx.nama_petugas || 'Staf Administrasi'}
                 </dd>
               </div>
             </dl>
 
-            <div className="flex justify-end border-t border-[#E5DCCB] pt-4 dark:border-[#C6A66B]/20">
+            <div className="flex justify-end border-t border-border/60 pt-4">
               <button
                 type="button"
                 onClick={() => setSelectedTx(null)}

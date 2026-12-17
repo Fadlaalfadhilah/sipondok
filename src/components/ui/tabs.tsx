@@ -32,7 +32,7 @@ function TabsList({
       role="tablist"
       data-slot="tabs-list"
       className={cn(
-        'inline-flex items-center gap-1 rounded-lg border border-border bg-secondary p-1',
+        'inline-flex items-center gap-1 rounded-xl border border-[#E5DCCB] bg-[#F2ECE0] p-1 dark:border-[#C6A66B]/20 dark:bg-[#0B261F]',
         className
       )}
       {...props}
@@ -66,9 +66,9 @@ function TabsTrigger({
         onClick?.(e);
       }}
       className={cn(
-        'inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A66B]',
+        'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#123D32]/35 dark:focus-visible:ring-[#C6A66B]/40',
         active
-          ? 'bg-[#123D32] text-[#FFFDF8] shadow-xs dark:bg-[#C6A66B] dark:text-[#0B261F]'
+          ? 'bg-[#123D32] text-[#FFFDF8] shadow-xs dark:bg-[#194B3C] dark:text-[#C6A66B]'
           : 'text-muted-foreground hover:text-foreground',
         className
       )}

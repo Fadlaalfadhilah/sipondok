@@ -81,7 +81,7 @@ export function SantriClassSelector({
       <div>
         <label
           htmlFor={`${idPrefix}-kelas`}
-          className="block text-xs font-semibold text-[#123D32] mb-1 dark:text-[#E5DCCB]"
+          className="mb-1 block text-xs font-semibold text-foreground"
         >
           {kelasLabel}
         </label>
@@ -117,7 +117,7 @@ export function SantriClassSelector({
       <div>
         <label
           htmlFor={`${idPrefix}-santri`}
-          className="block text-xs font-semibold text-[#123D32] mb-1 dark:text-[#E5DCCB]"
+          className="mb-1 block text-xs font-semibold text-foreground"
         >
           {santriLabel}
         </label>

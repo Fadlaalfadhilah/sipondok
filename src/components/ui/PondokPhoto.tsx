@@ -26,11 +26,11 @@ export function PondokPhoto({
     return (
       <div
         aria-hidden={decorative || undefined}
-        className={`flex flex-col items-center justify-center gap-2 bg-[#123D32] p-6 text-center text-[#F8F5ED] border border-[#C6A66B]/25 ${className}`}
+        className={`flex flex-col items-center justify-center gap-2 border border-[#C6A66B]/30 bg-[#123D32] p-6 text-center text-[#FFFDF8] ${className}`}
       >
         <Building2 className="h-7 w-7 text-[#C6A66B]" aria-hidden="true" />
         {!decorative && (
-          <p className="text-xs font-medium text-[#F8F5ED]/90">
+          <p className="text-xs font-medium text-[#E5DCCB]">
             {fallbackLabel}
           </p>
         )}

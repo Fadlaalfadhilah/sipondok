@@ -325,17 +325,17 @@ export function UserProfileView() {
         <div
           role="tablist"
           aria-label="Bagian profil pengguna"
-          className="grid grid-cols-2 sm:inline-flex items-center gap-1 rounded-xl border border-[#E5DCCB] bg-[#F2ECE0] p-1 w-full sm:w-auto dark:border-[#C6A66B]/20 dark:bg-[#0B261F]"
+          className="grid grid-cols-2 sm:inline-flex items-center gap-1 rounded-2xl border border-[#E5DCCB] bg-[#F2ECE0] p-1 w-full sm:w-auto dark:border-[#C6A66B]/20 dark:bg-[#0B261F]"
         >
           <button
             type="button"
             role="tab"
             aria-selected={tab === 'pribadi'}
             onClick={() => setTab('pribadi')}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors whitespace-nowrap ${
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all whitespace-nowrap ${
               tab === 'pribadi'
-                ? 'bg-[#123D32] text-[#FFFDF8] shadow-xs dark:bg-[#194B3C] dark:text-[#C6A66B]'
-                : 'text-[#5A5C52] hover:text-[#123D32] dark:text-[#C9C2B0] dark:hover:text-[#F8F5ED]'
+                ? 'bg-[#123D32] text-[#FFFDF8] shadow-sm dark:bg-[#194B3C] dark:text-[#C6A66B]'
+                : 'text-muted-foreground hover:text-foreground'
             }`}
           >
             <UserIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -346,10 +346,10 @@ export function UserProfileView() {
             role="tab"
             aria-selected={tab === 'akun'}
             onClick={() => setTab('akun')}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors whitespace-nowrap ${
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all whitespace-nowrap ${
               tab === 'akun'
-                ? 'bg-[#123D32] text-[#FFFDF8] shadow-xs dark:bg-[#194B3C] dark:text-[#C6A66B]'
-                : 'text-[#5A5C52] hover:text-[#123D32] dark:text-[#C9C2B0] dark:hover:text-[#F8F5ED]'
+                ? 'bg-[#123D32] text-[#FFFDF8] shadow-sm dark:bg-[#194B3C] dark:text-[#C6A66B]'
+                : 'text-muted-foreground hover:text-foreground'
             }`}
           >
             <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -361,15 +361,15 @@ export function UserProfileView() {
       {/* Profile Header Card */}
       <section
         aria-label="Header profil pengguna"
-        className="luxury-card min-w-0 overflow-hidden rounded-2xl"
+        className="luxury-card min-w-0 overflow-hidden rounded-3xl"
       >
-        <div className="relative h-24 sm:h-28 bg-[#123D32] border-b border-[#C6A66B]/30">
+        <div className="relative h-24 sm:h-28 bg-gradient-to-br from-[#123D32] via-[#194B3C] to-[#0B261F] border-b border-[#C6A66B]/30">
           <div
             aria-hidden="true"
-            className="absolute inset-0 opacity-20"
+            className="absolute inset-0 opacity-25"
             style={{
               backgroundImage:
-                'radial-gradient(circle at 14% 55%, rgba(198,166,107,0.4) 0%, transparent 42%), radial-gradient(circle at 86% 30%, rgba(118,47,59,0.45) 0%, transparent 40%)',
+                'radial-gradient(circle at 14% 55%, rgba(198,166,107,0.38) 0%, transparent 45%), radial-gradient(circle at 86% 30%, rgba(255,255,255,0.14) 0%, transparent 42%)',
             }}
           />
           <div className="relative z-10 flex h-full items-center justify-between px-4 sm:px-6">
@@ -377,14 +377,14 @@ export function UserProfileView() {
               <p className="text-[11px] uppercase tracking-[0.2em] text-[#C6A66B] font-bold">
                 Identitas Terverifikasi
               </p>
-              <p className="mt-0.5 text-xs text-[#F8F5ED]/85">
+              <p className="mt-0.5 text-xs text-white/85">
                 Portal Administrasi Pondok Pesantren Ulumul Qur&apos;an Putra
               </p>
             </div>
-            <div className="ml-auto flex items-center gap-2.5 rounded-xl bg-[#0B261F]/70 px-3 py-1.5 border border-[#C6A66B]/35">
+            <div className="ml-auto flex items-center gap-2.5 rounded-2xl bg-[#0B261F]/80 px-3 py-1.5 border border-[#C6A66B]/30">
               <SipondokLogo size="xs" decorative />
               <div className="text-right">
-                <p className="text-[11px] font-bold tracking-[0.12em] text-[#FFFDF8] leading-none">
+                <p className="text-[11px] font-bold tracking-[0.12em] text-white leading-none">
                   SIPONDOK
                 </p>
                 <p className="mt-0.5 text-[10px] text-[#C6A66B] leading-none">
@@ -398,7 +398,7 @@ export function UserProfileView() {
         <div className="relative z-10 px-4 pb-5 sm:px-6 sm:pb-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:gap-4 min-w-0">
-              <div className="relative z-10 -mt-10 sm:-mt-12 inline-flex w-fit shrink-0 rounded-full bg-[#FFFDF8] p-1 shadow-md ring-1 ring-[#C6A66B]/50 dark:bg-[#123D32]">
+              <div className="relative z-10 -mt-10 sm:-mt-12 inline-flex w-fit shrink-0 rounded-full bg-[#FFFDF8] p-1 shadow-lg ring-1 ring-[#E5DCCB] dark:bg-[#123D32] dark:ring-[#C6A66B]/30">
                 <UserAvatar
                   name={namaLengkap || user.nama_lengkap}
                   src={activePhoto}
@@ -409,16 +409,16 @@ export function UserProfileView() {
               </div>
 
               <div className="min-w-0 space-y-1 sm:pt-3 sm:pb-0.5">
-                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#194B3C] dark:text-[#C6A66B]">
+                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-primary">
                   {isAdmin
                     ? user.jabatan || 'Staf Administrasi Pondok'
                     : 'Portal Wali Santri'}
                 </p>
-                <h2 className="truncate text-xl font-bold tracking-tight text-[#252822] sm:text-2xl dark:text-[#F8F5ED]">
+                <h2 className="truncate text-xl font-bold tracking-tight text-foreground sm:text-2xl">
                   {user.nama_lengkap}
                 </h2>
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
-                  <span className="font-bold text-[#123D32] dark:text-[#F8F5ED]">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                  <span className="font-bold text-foreground">
                     @{user.username}
                   </span>
                   <span aria-hidden="true">·</span>
@@ -437,12 +437,12 @@ export function UserProfileView() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-[#E5DCCB] pt-3 text-xs text-[#5A5C52] sm:border-t-0 sm:pt-0 sm:pb-1 sm:text-right dark:border-[#C6A66B]/20 dark:text-[#C9C2B0]">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border/60 pt-3 text-xs text-muted-foreground sm:border-t-0 sm:pt-0 sm:pb-1 sm:text-right">
               <div>
-                <p className="text-[11px] text-[#5A5C52] dark:text-[#C9C2B0]/80">
+                <p className="text-[11px] text-muted-foreground">
                   Akun Dibuat
                 </p>
-                <p className="font-bold text-[#252822] tabular-nums dark:text-[#F8F5ED]">
+                <p className="font-bold text-foreground tabular-nums">
                   {createdAtDisplay}
                 </p>
               </div>
@@ -458,11 +458,11 @@ export function UserProfileView() {
             aria-label="Foto profil dan ringkasan akun"
             className="luxury-card min-w-0 rounded-2xl p-4 sm:p-5 space-y-5"
           >
-            <div className="border-b border-[#E5DCCB] pb-3 dark:border-[#C6A66B]/20">
-              <h3 className="text-sm font-bold text-[#123D32] dark:text-[#F8F5ED]">
+            <div className="border-b border-border/60 pb-3">
+              <h3 className="text-sm font-bold text-foreground">
                 Foto Profil Pengguna
               </h3>
-              <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 Pilih foto dari galeri perangkat atau gunakan avatar default.
               </p>
             </div>
@@ -485,38 +485,38 @@ export function UserProfileView() {
               entityId={user.id}
             />
 
-            <div className="border-t border-[#E5DCCB] pt-4 dark:border-[#C6A66B]/20">
-              <h4 className="text-xs font-bold uppercase tracking-[0.12em] text-[#123D32] dark:text-[#C6A66B]">
+            <div className="border-t border-border/60 pt-4">
+              <h4 className="text-xs font-bold uppercase tracking-[0.12em] text-primary">
                 Ringkasan Akun
               </h4>
-              <dl className="mt-2.5 divide-y divide-[#E5DCCB]/70 text-xs dark:divide-[#C6A66B]/15">
+              <dl className="mt-2.5 divide-y divide-border/50 text-xs">
                 <div className="flex justify-between gap-3 py-2">
-                  <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">
+                  <dt className="text-muted-foreground">
                     Username
                   </dt>
-                  <dd className="font-bold text-[#252822] dark:text-[#F8F5ED]">
+                  <dd className="font-bold text-foreground">
                     @{user.username}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-3 py-2">
-                  <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">Peran</dt>
-                  <dd className="text-right font-bold text-[#194B3C] dark:text-[#C6A66B]">
+                  <dt className="text-muted-foreground">Peran</dt>
+                  <dd className="text-right font-bold text-primary">
                     {roleLabel}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-3 py-2">
-                  <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">
+                  <dt className="text-muted-foreground">
                     Tanggal Dibuat
                   </dt>
-                  <dd className="text-right tabular-nums text-[#252822] dark:text-[#F8F5ED]">
+                  <dd className="text-right tabular-nums text-foreground">
                     {createdAtDisplay}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-3 py-2">
-                  <dt className="text-[#5A5C52] dark:text-[#C9C2B0]">
+                  <dt className="text-muted-foreground">
                     Penyimpanan
                   </dt>
-                  <dd className="text-right font-bold text-[#194B3C] dark:text-[#C6A66B]">
+                  <dd className="text-right font-bold text-primary">
                     Supabase Cloud
                   </dd>
                 </div>
@@ -530,19 +530,19 @@ export function UserProfileView() {
               className="luxury-card min-w-0 rounded-2xl p-4 sm:p-5 space-y-3"
             >
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-bold text-[#123D32] dark:text-[#F8F5ED]">
+                <h3 className="text-sm font-bold text-foreground">
                   Santri Terhubung
                 </h3>
-                <span className="text-xs font-bold text-[#194B3C] tabular-nums dark:text-[#C6A66B]">
+                <span className="text-xs font-bold text-primary tabular-nums">
                   {anakList.length} Santri
                 </span>
               </div>
               {anakList.length === 0 ? (
-                <p className="text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+                <p className="text-xs text-muted-foreground">
                   Belum ada data santri yang tertaut dengan akun ini.
                 </p>
               ) : (
-                <ul className="divide-y divide-[#E5DCCB]/70 dark:divide-[#C6A66B]/15">
+                <ul className="divide-y divide-border/50">
                   {anakList.map((anak) => (
                     <li
                       key={anak.id}
@@ -556,10 +556,10 @@ export function UserProfileView() {
                         alt={`Foto ${anak.nama_santri}`}
                       />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs font-bold text-[#252822] dark:text-[#F8F5ED]">
+                        <p className="truncate text-xs font-bold text-foreground">
                           {anak.nama_santri}
                         </p>
-                        <p className="truncate text-[11px] text-[#5A5C52] dark:text-[#C9C2B0]">
+                        <p className="truncate text-[11px] text-muted-foreground">
                           <span className="tabular-nums font-semibold">
                             {anak.nomor_induk}
                           </span>{' '}
@@ -575,7 +575,7 @@ export function UserProfileView() {
                 onClick={() => setActiveRoute('wali-dashboard')}
                 className="luxury-btn-outline inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold"
               >
-                <Users className="h-3.5 w-3.5 text-[#123D32] dark:text-[#C6A66B]" aria-hidden="true" />
+                <Users className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
                 <span>Lihat Profil Santri di Beranda</span>
               </button>
             </section>
@@ -586,13 +586,13 @@ export function UserProfileView() {
         <section className="luxury-card lg:col-span-8 min-w-0 rounded-2xl p-5 sm:p-6">
           {tab === 'pribadi' ? (
             <form onSubmit={handleSaveProfile} className="space-y-5">
-              <div className="border-b border-[#E5DCCB] pb-4 dark:border-[#C6A66B]/20">
-                <h3 className="text-base font-bold text-[#123D32] dark:text-[#F8F5ED]">
+              <div className="border-b border-border/60 pb-4">
+                <h3 className="text-base font-bold text-foreground">
                   {isAdmin
                     ? 'Informasi Pribadi Staf Administrasi'
                     : 'Informasi Pribadi Wali Santri'}
                 </h3>
-                <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+                <p className="mt-0.5 text-xs text-muted-foreground">
                   {isAdmin
                     ? 'Perbarui nama tampilan, nomor WhatsApp layanan, email, jabatan, dan foto profil Anda.'
                     : 'Anda dapat memperbarui informasi pribadi dan foto profil untuk akun wali Anda sendiri.'}
@@ -602,7 +602,7 @@ export function UserProfileView() {
               {profileError && (
                 <div
                   role="alert"
-                  className="flex items-start gap-2 rounded-xl border border-[#762F3B]/40 bg-[#762F3B]/10 px-3.5 py-2.5 text-xs text-[#762F3B] dark:border-[#A14A58]/50 dark:bg-[#762F3B]/25 dark:text-[#F8F5ED]"
+                  className="flex items-start gap-2 rounded-xl border border-[#762F3B]/40 bg-[#762F3B]/10 px-3.5 py-2.5 text-xs text-[#762F3B] dark:border-[#E89AA6]/40 dark:bg-[#762F3B]/25 dark:text-[#E89AA6]"
                 >
                   <AlertCircle
                     className="mt-0.5 h-4 w-4 shrink-0"
@@ -616,7 +616,7 @@ export function UserProfileView() {
                 <div className="sm:col-span-2">
                   <label
                     htmlFor="profil-nama"
-                    className="mb-1.5 block text-xs font-bold text-[#252822] dark:text-[#F8F5ED]"
+                    className="mb-1.5 block text-xs font-bold text-foreground"
                   >
                     Nama Lengkap
                   </label>
@@ -633,7 +633,7 @@ export function UserProfileView() {
                 <div>
                   <label
                     htmlFor="profil-wa"
-                    className="mb-1.5 block text-xs font-bold text-[#252822] dark:text-[#F8F5ED]"
+                    className="mb-1.5 block text-xs font-bold text-foreground"
                   >
                     Nomor WhatsApp
                   </label>
@@ -652,7 +652,7 @@ export function UserProfileView() {
                     />
                   </div>
                   {!waLooksValid && (
-                    <p className="mt-1 text-[11px] text-[#762F3B] dark:text-[#F2ECE0]">
+                    <p className="mt-1 text-[11px] text-[#762F3B] dark:text-[#E89AA6]">
                       Gunakan 9–15 digit angka agar valid untuk pengiriman WA.
                     </p>
                   )}
@@ -661,7 +661,7 @@ export function UserProfileView() {
                 <div>
                   <label
                     htmlFor="profil-email"
-                    className="mb-1.5 block text-xs font-bold text-[#252822] dark:text-[#F8F5ED]"
+                    className="mb-1.5 block text-xs font-bold text-foreground"
                   >
                     Email Kontak (Opsional)
                   </label>
@@ -685,7 +685,7 @@ export function UserProfileView() {
                   <div>
                     <label
                       htmlFor="profil-username"
-                      className="mb-1.5 block text-xs font-bold text-[#252822] dark:text-[#F8F5ED]"
+                      className="mb-1.5 block text-xs font-bold text-foreground"
                     >
                       Username Login
                     </label>
@@ -694,9 +694,9 @@ export function UserProfileView() {
                       type="text"
                       value={user.username}
                       readOnly
-                      className="luxury-surface-soft w-full cursor-not-allowed rounded-xl px-3.5 py-2.5 text-sm text-[#5A5C52] dark:text-[#C9C2B0]"
+                      className="luxury-surface-soft w-full cursor-not-allowed rounded-xl px-3.5 py-2.5 text-sm text-muted-foreground"
                     />
-                    <p className="mt-1 text-[11px] text-[#5A5C52] dark:text-[#C9C2B0]/80">
+                    <p className="mt-1 text-[11px] text-muted-foreground">
                       Username bersifat tetap sebagai identitas akun staf.
                     </p>
                   </div>
@@ -705,7 +705,7 @@ export function UserProfileView() {
                 <div>
                   <label
                     htmlFor="profil-jabatan"
-                    className="mb-1.5 block text-xs font-bold text-[#252822] dark:text-[#F8F5ED]"
+                    className="mb-1.5 block text-xs font-bold text-foreground"
                   >
                     {isAdmin ? 'Role / Jabatan' : 'Role Akun'}
                   </label>
@@ -724,13 +724,13 @@ export function UserProfileView() {
                       type="text"
                       value={roleLabel}
                       readOnly
-                      className="luxury-surface-soft w-full cursor-not-allowed rounded-xl px-3.5 py-2.5 text-sm text-[#5A5C52] dark:text-[#C9C2B0]"
+                      className="luxury-surface-soft w-full cursor-not-allowed rounded-xl px-3.5 py-2.5 text-sm text-muted-foreground"
                     />
                   )}
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#E5DCCB] pt-4 dark:border-[#C6A66B]/20">
+              <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-border/60 pt-4">
                 <button
                   type="button"
                   onClick={handleResetForm}
@@ -753,11 +753,11 @@ export function UserProfileView() {
             </form>
           ) : (
             <div className="space-y-6">
-              <div className="border-b border-[#E5DCCB] pb-4 dark:border-[#C6A66B]/20">
-                <h3 className="text-base font-bold text-[#123D32] dark:text-[#F8F5ED]">
+              <div className="border-b border-border/60 pb-4">
+                <h3 className="text-base font-bold text-foreground">
                   Pengaturan Akun &amp; Preferensi
                 </h3>
-                <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+                <p className="mt-0.5 text-xs text-muted-foreground">
                   {isAdmin
                     ? 'Kelola tampilan antarmuka, kata sandi Supabase Auth, dan hak akses Anda.'
                     : 'Kelola tampilan antarmuka, PIN login 6 angka, dan hak akses akun Wali Santri.'}
@@ -765,15 +765,15 @@ export function UserProfileView() {
               </div>
 
               {/* Preferensi Tema */}
-              <div className="luxury-surface-soft flex flex-col gap-3 rounded-xl p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="luxury-surface-soft flex flex-col gap-3 rounded-2xl p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
-                  <p className="text-sm font-bold text-[#123D32] dark:text-[#F8F5ED]">
+                  <p className="text-sm font-bold text-foreground">
                     Tema Tampilan Aplikasi
                   </p>
-                  <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+                  <p className="mt-0.5 text-xs text-muted-foreground">
                     Saat ini menggunakan{' '}
-                    <span className="font-bold text-[#252822] dark:text-[#C6A66B]">
-                      {darkMode ? 'Deep Emerald Gelap' : 'Luxury Ivory Terang'}
+                    <span className="font-bold text-primary">
+                      {darkMode ? 'Mode Gelap' : 'Mode Terang'}
                     </span>
                     .
                   </p>
@@ -789,12 +789,12 @@ export function UserProfileView() {
                         className="h-3.5 w-3.5 text-[#C6A66B]"
                         aria-hidden="true"
                       />
-                      <span>Ganti ke Ivory Terang</span>
+                      <span>Ganti ke Mode Terang</span>
                     </>
                   ) : (
                     <>
                       <Moon className="h-3.5 w-3.5 text-[#123D32]" aria-hidden="true" />
-                      <span>Ganti ke Emerald Gelap</span>
+                      <span>Ganti ke Mode Gelap</span>
                     </>
                   )}
                 </button>
@@ -804,18 +804,18 @@ export function UserProfileView() {
               {isAdmin && (
                 <form
                   onSubmit={handlePasswordSubmit}
-                  className="luxury-surface-soft space-y-4 rounded-xl p-4 sm:p-5"
+                  className="luxury-surface-soft space-y-4 rounded-2xl p-4 sm:p-5"
                 >
                   <div className="flex items-start gap-2.5">
                     <KeyRound
-                      className="mt-0.5 h-4 w-4 shrink-0 text-[#C6A66B]"
+                      className="mt-0.5 h-4 w-4 shrink-0 text-primary"
                       aria-hidden="true"
                     />
                     <div>
-                      <h4 className="text-sm font-bold text-[#123D32] dark:text-[#F8F5ED]">
+                      <h4 className="text-sm font-bold text-foreground">
                         Perbarui Kata Sandi
                       </h4>
-                      <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+                      <p className="mt-0.5 text-xs text-muted-foreground">
                         Kata sandi diperbarui langsung melalui layanan Supabase Auth.
                       </p>
                     </div>
@@ -824,7 +824,7 @@ export function UserProfileView() {
                   {passwordError && (
                     <div
                       role="alert"
-                      className="flex items-start gap-2 rounded-xl border border-[#762F3B]/40 bg-[#762F3B]/10 px-3 py-2 text-xs text-[#762F3B] dark:border-[#A14A58]/50 dark:bg-[#762F3B]/25 dark:text-[#F8F5ED]"
+                      className="flex items-start gap-2 rounded-xl border border-[#762F3B]/40 bg-[#762F3B]/10 px-3 py-2 text-xs text-[#762F3B] dark:border-[#E89AA6]/40 dark:bg-[#762F3B]/25 dark:text-[#E89AA6]"
                     >
                       <AlertCircle
                         className="mt-0.5 h-4 w-4 shrink-0"
@@ -838,7 +838,7 @@ export function UserProfileView() {
                     <div>
                       <label
                         htmlFor="pw-current"
-                        className="mb-1 block text-xs font-bold text-[#252822] dark:text-[#F8F5ED]"
+                        className="mb-1 block text-xs font-bold text-foreground"
                       >
                         Sandi Saat Ini
                       </label>
@@ -854,7 +854,7 @@ export function UserProfileView() {
                     <div>
                       <label
                         htmlFor="pw-new"
-                        className="mb-1 block text-xs font-bold text-[#252822] dark:text-[#F8F5ED]"
+                        className="mb-1 block text-xs font-bold text-foreground"
                       >
                         Sandi Baru
                       </label>
@@ -870,7 +870,7 @@ export function UserProfileView() {
                     <div>
                       <label
                         htmlFor="pw-confirm"
-                        className="mb-1 block text-xs font-bold text-[#252822] dark:text-[#F8F5ED]"
+                        className="mb-1 block text-xs font-bold text-foreground"
                       >
                         Konfirmasi Sandi Baru
                       </label>
@@ -912,19 +912,19 @@ export function UserProfileView() {
               {!isAdmin && (
                 <form
                   onSubmit={handleUpdateWaliPin}
-                  className="luxury-surface-soft space-y-4 rounded-xl p-4 sm:p-5"
+                  className="luxury-surface-soft space-y-4 rounded-2xl p-4 sm:p-5"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="flex items-start gap-2.5">
                       <ShieldCheck
-                        className="mt-0.5 h-4 w-4 shrink-0 text-[#C6A66B]"
+                        className="mt-0.5 h-4 w-4 shrink-0 text-primary"
                         aria-hidden="true"
                       />
                       <div>
-                        <h4 className="text-sm font-bold text-[#123D32] dark:text-[#F8F5ED]">
+                        <h4 className="text-sm font-bold text-foreground">
                           PIN Login Wali Santri (6 Angka)
                         </h4>
-                        <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+                        <p className="mt-0.5 text-xs text-muted-foreground">
                           {waliHasPin
                             ? 'Gunakan PIN 6 angka untuk masuk langsung di halaman login tanpa Google OAuth berulang.'
                             : 'Atur PIN 6 angka untuk mempermudah login portal wali pada kunjungan berikutnya.'}
@@ -934,7 +934,7 @@ export function UserProfileView() {
                     <button
                       type="button"
                       onClick={() => setShowPinDigits((prev) => !prev)}
-                      className="inline-flex items-center gap-1 text-[11px] font-bold text-[#C6A66B] hover:underline"
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:underline"
                     >
                       {showPinDigits ? (
                         <>
@@ -953,7 +953,7 @@ export function UserProfileView() {
                   {pinError && (
                     <div
                       role="alert"
-                      className="flex items-start gap-2 rounded-xl border border-[#762F3B]/40 bg-[#762F3B]/10 px-3 py-2 text-xs text-[#762F3B] dark:border-[#A14A58]/50 dark:bg-[#762F3B]/25 dark:text-[#F8F5ED]"
+                      className="flex items-start gap-2 rounded-xl border border-[#762F3B]/40 bg-[#762F3B]/10 px-3 py-2 text-xs text-[#762F3B] dark:border-[#E89AA6]/40 dark:bg-[#762F3B]/25 dark:text-[#E89AA6]"
                     >
                       <AlertCircle
                         className="mt-0.5 h-4 w-4 shrink-0"
@@ -972,7 +972,7 @@ export function UserProfileView() {
                       <div>
                         <label
                           htmlFor="pin-current"
-                          className="mb-1 block text-xs font-bold text-[#252822] dark:text-[#F8F5ED]"
+                          className="mb-1 block text-xs font-bold text-foreground"
                         >
                           PIN Lama
                         </label>
@@ -995,7 +995,7 @@ export function UserProfileView() {
                     <div>
                       <label
                         htmlFor="pin-new"
-                        className="mb-1 block text-xs font-bold text-[#252822] dark:text-[#F8F5ED]"
+                        className="mb-1 block text-xs font-bold text-foreground"
                       >
                         PIN Baru (6 Angka)
                       </label>
@@ -1017,7 +1017,7 @@ export function UserProfileView() {
                     <div>
                       <label
                         htmlFor="pin-confirm"
-                        className="mb-1 block text-xs font-bold text-[#252822] dark:text-[#F8F5ED]"
+                        className="mb-1 block text-xs font-bold text-foreground"
                       >
                         Konfirmasi PIN Baru
                       </label>
@@ -1066,11 +1066,11 @@ export function UserProfileView() {
                 </form>
               )}
 
-              <div className="luxury-surface-soft rounded-xl p-4 text-xs">
-                <p className="font-bold text-[#123D32] dark:text-[#C6A66B]">
+              <div className="luxury-surface-soft rounded-2xl p-4 text-xs">
+                <p className="font-bold text-primary">
                   Hak Akses &amp; Batasan Peran
                 </p>
-                <p className="mt-1 leading-relaxed text-[#5A5C52] dark:text-[#C9C2B0]">
+                <p className="mt-1 leading-relaxed text-muted-foreground">
                   {isAdmin
                     ? 'Akun Admin memiliki wewenang mengelola data santri, foto santri, wali santri, tagihan, pembayaran, tabungan, serta pengumuman pondok dengan proteksi Row Level Security (RLS).'
                     : 'Akun Wali Santri hanya dapat mengakses dan memperbarui profil pribadinya sendiri, serta melihat profil, tagihan, dan tabungan santri yang tertaut dengan akun ini melalui proteksi RLS PostgreSQL.'}

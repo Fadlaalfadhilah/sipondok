@@ -6,7 +6,7 @@ function Card({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot="card"
       className={cn(
-        'flex flex-col border border-border bg-card text-card-foreground',
+        'flex flex-col rounded-2xl border border-[#E5DCCB] bg-[#FFFDF8] text-card-foreground shadow-xs dark:border-[#C6A66B]/20 dark:bg-[#123D32]',
         className
       )}
       {...props}
@@ -18,7 +18,7 @@ function DashboardCard({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <Card
       className={cn(
-        'rounded-none border-0 bg-card shadow-none h-full',
+        'h-full rounded-2xl border border-[#E5DCCB] bg-[#FFFDF8] shadow-xs dark:border-[#C6A66B]/20 dark:bg-[#123D32]',
         className
       )}
       {...props}

@@ -174,7 +174,7 @@ export function LaporanPage() {
     return (
       <div
         role="alert"
-        className="mx-auto max-w-5xl flex items-start justify-between gap-4 rounded-2xl border border-[#762F3B]/45 bg-[#FFFDF8] p-5 text-sm text-[#762F3B] dark:bg-[#2A1418] dark:text-[#E89AA6]"
+        className="mx-auto max-w-5xl flex items-start justify-between gap-4 rounded-2xl border border-[#762F3B]/35 bg-[#762F3B]/10 p-5 text-sm text-[#762F3B] dark:border-[#E89AA6]/35 dark:bg-[#762F3B]/25 dark:text-[#E89AA6]"
       >
         <div className="flex items-start gap-3">
           <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
@@ -203,10 +203,10 @@ export function LaporanPage() {
           <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#C6A66B]">
             Ikhtisar Keuangan Pondok
           </p>
-          <h2 className="mt-0.5 text-lg font-bold text-[#123D32] dark:text-[#FFFDF8]">
+          <h2 className="mt-0.5 text-lg font-bold text-foreground">
             Rekapitulasi Keuangan &amp; Administrasi Pondok
           </h2>
-          <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             Ringkasan pembayaran tunai, Transfer / VA BSI, posisi tunggakan, dan saldo tabungan santri.
           </p>
         </div>
@@ -223,6 +223,7 @@ export function LaporanPage() {
           </Button>
           <Button
             type="button"
+            variant="default"
             onClick={() => window.print()}
             className="flex-1 sm:flex-initial"
           >
@@ -232,23 +233,23 @@ export function LaporanPage() {
         </div>
       </div>
 
-      {/* 4 Metrik Rekap (Lyra Hairline Bento) */}
+      {/* 4 Metrik Rekap */}
       <div className="bento-ledger">
-        <div className="bento-cell col-span-12 bg-[#123D32] p-5 text-[#FFFDF8] sm:col-span-6 xl:col-span-3">
+        <div className="bento-cell col-span-12 bg-gradient-to-br from-[#123D32] via-[#194B3C] to-[#0B261F] p-5 text-white sm:col-span-6 xl:col-span-3">
           <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-[0.12em] text-[#C6A66B]">
             <span>Total Santri Aktif</span>
             <Users className="h-4 w-4 shrink-0" />
           </div>
-          <p className="mt-2.5 text-2xl font-bold text-[#FFFDF8] tabular-nums">
+          <p className="mt-2.5 text-2xl font-bold text-white tabular-nums">
             <CountUpNumber value={stats?.total_aktif ?? 0} />{' '}
-            <span className="text-xs font-normal text-[#E5DCCB]">
+            <span className="text-xs font-normal text-white/75">
               / {stats?.total_santri ?? 0}
             </span>
           </p>
         </div>
 
         <div className="bento-cell col-span-12 p-5 sm:col-span-6 xl:col-span-3">
-          <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-[0.12em] text-primary">
+          <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-[0.12em] text-[#123D32] dark:text-[#98E2C6]">
             <span>Realisasi Pembayaran Sah</span>
             <ReceiptText className="h-4 w-4 shrink-0" />
           </div>
@@ -265,7 +266,7 @@ export function LaporanPage() {
             <span>Sisa Tunggakan Aktif</span>
             <FileBarChart2 className="h-4 w-4 shrink-0" />
           </div>
-          <p className="mt-2.5 truncate text-xl font-bold text-[#762F3B] tabular-nums sm:text-2xl dark:text-[#FFFDF8]">
+          <p className="mt-2.5 truncate text-xl font-bold text-[#762F3B] dark:text-[#E89AA6] tabular-nums sm:text-2xl">
             <CountUpNumber
               value={stats?.total_sisa_tunggakan ?? 0}
               format="rupiah"
@@ -273,7 +274,7 @@ export function LaporanPage() {
           </p>
         </div>
 
-        <div className="bento-cell col-span-12 bg-background p-5 sm:col-span-6 xl:col-span-3">
+        <div className="bento-cell col-span-12 p-5 sm:col-span-6 xl:col-span-3">
           <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-[0.12em] text-[#8C6D32] dark:text-[#C6A66B]">
             <span>Total Saldo Tabungan</span>
             <Wallet className="h-4 w-4 shrink-0" />
@@ -301,10 +302,10 @@ export function LaporanPage() {
             <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#C6A66B]">
               Kanal Transaksi
             </p>
-            <h3 className="mt-0.5 text-base font-bold text-[#123D32] dark:text-[#FFFDF8]">
+            <h3 className="mt-0.5 text-base font-bold text-foreground">
               Penerimaan per Metode
             </h3>
-            <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+            <p className="mt-0.5 text-xs text-muted-foreground">
               Distribusi pembayaran sah tunai kantor dan Transfer / VA BSI.
             </p>
           </div>
@@ -312,35 +313,35 @@ export function LaporanPage() {
           <div className="space-y-3">
             <div className="luxury-surface-soft rounded-xl p-3.5">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-[#252822] dark:text-[#FFFDF8]">
+                <span className="font-bold text-foreground">
                   Pembayaran Tunai
                 </span>
-                <span className="text-[#5A5C52] tabular-nums dark:text-[#C9C2B0]">
+                <span className="text-muted-foreground tabular-nums">
                   {rekapMetode.tunaiCount} trx
                 </span>
               </div>
-              <p className="mt-1 text-lg font-bold text-[#123D32] tabular-nums dark:text-[#C6A66B]">
+              <p className="mt-1 text-lg font-bold text-primary tabular-nums">
                 {formatRupiah(rekapMetode.tunaiTotal)}
               </p>
             </div>
 
             <div className="luxury-surface-soft rounded-xl p-3.5">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-[#252822] dark:text-[#FFFDF8]">
+                <span className="font-bold text-foreground">
                   Transfer &amp; VA BSI
                 </span>
-                <span className="text-[#5A5C52] tabular-nums dark:text-[#C9C2B0]">
+                <span className="text-muted-foreground tabular-nums">
                   {rekapMetode.vaCount} trx
                 </span>
               </div>
-              <p className="mt-1 text-lg font-bold text-[#123D32] tabular-nums dark:text-[#FFFDF8]">
+              <p className="mt-1 text-lg font-bold text-foreground tabular-nums">
                 {formatRupiah(rekapMetode.vaTotal)}
               </p>
             </div>
           </div>
 
-          <div className="border-t border-[#E5DCCB] pt-4 dark:border-[#C6A66B]/20">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-[#123D32] dark:text-[#C6A66B]">
+          <div className="border-t border-border/60 pt-4">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-primary">
               Posisi Tagihan per Jenis
             </h4>
             <ul className="mt-2.5 space-y-2 text-xs">
@@ -349,10 +350,10 @@ export function LaporanPage() {
                   key={row.jenis}
                   className="flex items-center justify-between gap-2"
                 >
-                  <span className="truncate text-[#5A5C52] dark:text-[#C9C2B0]">
+                  <span className="truncate text-muted-foreground">
                     {row.jenis} ({row.jumlah})
                   </span>
-                  <span className="font-bold text-[#252822] tabular-nums shrink-0 dark:text-[#FFFDF8]">
+                  <span className="font-bold text-foreground tabular-nums shrink-0">
                     {formatRupiah(row.sisa)}
                   </span>
                 </li>
@@ -364,15 +365,15 @@ export function LaporanPage() {
 
       {/* Tabel Rincian Transaksi Sah */}
       <section className="luxury-card min-w-0 overflow-hidden rounded-2xl">
-        <div className="flex flex-col gap-3 border-b border-[#E5DCCB] px-4 sm:px-6 py-4 sm:flex-row sm:items-center sm:justify-between dark:border-[#C6A66B]/20">
+        <div className="flex flex-col gap-3 border-b border-border/60 px-4 sm:px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#C6A66B]">
               Pembukuan Resmi
             </p>
-            <h3 className="mt-0.5 text-base font-bold text-[#123D32] dark:text-[#FFFDF8]">
+            <h3 className="mt-0.5 text-base font-bold text-foreground">
               Daftar Pembayaran Terverifikasi
             </h3>
-            <p className="mt-0.5 text-xs text-[#5A5C52] dark:text-[#C9C2B0]">
+            <p className="mt-0.5 text-xs text-muted-foreground">
               Menampilkan {filteredPembayaran.length} transaksi sah siap cetak atau ekspor.
             </p>
           </div>

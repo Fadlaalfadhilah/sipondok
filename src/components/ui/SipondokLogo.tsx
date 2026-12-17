@@ -27,7 +27,7 @@ export function SipondokLogo({
 
   return (
     <div
-      className={`inline-flex aspect-square shrink-0 items-center justify-center overflow-hidden bg-[#FFFDF8] ring-1 ring-[#C6A66B]/60 shadow-xs dark:ring-[#C6A66B]/55 ${SIZE_CLASSES[size]} ${className}`}
+      className={`inline-flex aspect-square shrink-0 items-center justify-center overflow-hidden bg-white ring-1 ring-[#C6A66B]/55 shadow-xs ${SIZE_CLASSES[size]} ${className}`}
     >
       {imgFailed ? (
         <span className="font-bold text-xs tracking-tight text-[#123D32] select-none">

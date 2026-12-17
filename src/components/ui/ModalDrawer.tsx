@@ -50,7 +50,7 @@ export function ModalDrawer({
             animate={{ opacity: 1 }}
             exit={shouldReduceMotion ? undefined : { opacity: 0 }}
             transition={{ duration: shouldReduceMotion ? 0 : 0.18 }}
-            className="fixed inset-0 bg-[#0B261F]/65 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-black/55"
             onClick={onClose}
             aria-hidden="true"
           />
@@ -64,7 +64,7 @@ export function ModalDrawer({
                 duration: shouldReduceMotion ? 0 : 0.22,
                 ease: [0.22, 1, 0.36, 1],
               }}
-              className="relative z-10 flex h-full w-full flex-col border-l border-[#C6A66B]/40 bg-card text-card-foreground shadow-2xl sm:max-w-xl"
+              className="relative z-10 flex h-full w-full flex-col border-l border-[#E5DCCB] bg-[#FFFDF8] text-card-foreground shadow-2xl dark:border-[#C6A66B]/25 dark:bg-[#123D32] sm:max-w-xl"
             >
               <div aria-hidden="true" className="pondok-accent-line h-[2px] w-full shrink-0" />
               <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4 sm:px-6">
@@ -82,7 +82,7 @@ export function ModalDrawer({
                   type="button"
                   onClick={onClose}
                   aria-label="Tutup panel"
-                  className="shrink-0 rounded-lg border border-transparent p-1.5 text-muted-foreground hover:border-[#C6A66B]/40 hover:bg-secondary hover:text-foreground"
+                  className="shrink-0 rounded-xl border border-transparent p-1.5 text-muted-foreground transition-colors hover:border-[#E5DCCB] hover:bg-secondary hover:text-foreground dark:hover:border-[#C6A66B]/30"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -98,7 +98,7 @@ export function ModalDrawer({
                 duration: shouldReduceMotion ? 0 : 0.2,
                 ease: [0.22, 1, 0.36, 1],
               }}
-              className={`relative z-10 my-auto w-full overflow-hidden rounded-xl border border-[#C6A66B]/45 bg-card text-card-foreground shadow-2xl ${
+              className={`relative z-10 my-auto w-full overflow-hidden rounded-2xl border border-[#E5DCCB] bg-[#FFFDF8] text-card-foreground shadow-2xl dark:border-[#C6A66B]/25 dark:bg-[#123D32] ${
                 size === 'sm'
                   ? 'max-w-sm'
                   : size === 'md'
@@ -132,7 +132,7 @@ export function ModalDrawer({
                   type="button"
                   onClick={onClose}
                   aria-label="Tutup modal"
-                  className="shrink-0 rounded-lg border border-transparent p-1.5 text-muted-foreground hover:border-[#C6A66B]/40 hover:bg-secondary hover:text-foreground"
+                  className="shrink-0 rounded-xl border border-transparent p-1.5 text-muted-foreground transition-colors hover:border-[#E5DCCB] hover:bg-secondary hover:text-foreground dark:hover:border-[#C6A66B]/30"
                 >
                   <X className="h-5 w-5" />
                 </button>

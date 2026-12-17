@@ -102,7 +102,7 @@ export function MonthlyPaymentsChart({
     <>
       <CardHeader className="flex-wrap border-b border-border">
         <div className="min-w-0">
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#C6A66B]">
+          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary">
             Realisasi Keuangan
           </p>
           <CardTitle className="mt-0.5">
@@ -129,11 +129,11 @@ export function MonthlyPaymentsChart({
 
       <CardContent className="space-y-4">
         {/* Ringkasan Periodik */}
-        <div className="grid grid-cols-1 gap-px border border-border bg-border sm:grid-cols-2">
-          <div className="bg-background px-4 py-2.5">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="institutional-inset px-4 py-3">
             <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
               <span
-                className="h-2.5 w-2.5 shrink-0 rounded-[2px]"
+                className="h-2.5 w-2.5 shrink-0 rounded-[3px]"
                 style={{ backgroundColor: 'var(--chart-1)' }}
               />
               <span>Total Pemasukan ({range === '3m' ? '3 Bln' : '6 Bln'})</span>
@@ -142,10 +142,10 @@ export function MonthlyPaymentsChart({
               {formatRupiah(totalPembayaran)}
             </p>
           </div>
-          <div className="bg-background px-4 py-2.5">
+          <div className="institutional-inset px-4 py-3">
             <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
               <span
-                className="h-2.5 w-2.5 shrink-0 rounded-[2px]"
+                className="h-2.5 w-2.5 shrink-0 rounded-[3px]"
                 style={{ backgroundColor: 'var(--chart-3)' }}
               />
               <span>Akumulasi Sisa Tagihan</span>
@@ -208,10 +208,10 @@ export function MonthlyPaymentsChart({
   );
 
   if (embedded) {
-    return <div className="flex h-full flex-col bg-card">{inner}</div>;
+    return <div className="flex h-full flex-col bg-transparent">{inner}</div>;
   }
 
-  return <Card className="overflow-hidden rounded-xl">{inner}</Card>;
+  return <Card className="overflow-hidden rounded-2xl">{inner}</Card>;
 }
 
 /* ============================================================================
@@ -226,11 +226,11 @@ interface SavingsGrowthChartProps {
 const savingsChartConfig: ChartConfig = {
   saldoKumulatif: {
     label: 'Saldo Kumulatif',
-    color: '#C6A66B',
+    color: '#123D32',
   },
   setoran: {
     label: 'Setoran',
-    color: 'var(--chart-1)',
+    color: 'var(--chart-2)',
   },
   penarikan: {
     label: 'Penarikan',
@@ -252,7 +252,7 @@ export function SavingsGrowthChart({
     <>
       <CardHeader className="flex-wrap border-b border-border">
         <div className="min-w-0">
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#C6A66B]">
+          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary">
             Uang Saku Santri
           </p>
           <CardTitle className="mt-0.5">Perkembangan Tabungan</CardTitle>
@@ -270,16 +270,16 @@ export function SavingsGrowthChart({
       </CardHeader>
 
       <CardContent className="flex flex-1 flex-col justify-between space-y-4">
-        <div className="grid grid-cols-2 gap-px border border-border bg-border text-xs">
-          <div className="bg-background px-3.5 py-2">
+        <div className="grid grid-cols-2 gap-3 text-xs">
+          <div className="institutional-inset px-3.5 py-2.5">
             <span className="text-[11px] text-muted-foreground">
               Total Setoran
             </span>
-            <p className="font-bold text-primary tabular-nums">
+            <p className="font-bold text-[#123D32] tabular-nums dark:text-[#98E2C6]">
               +{formatRupiah(totalSetoran)}
             </p>
           </div>
-          <div className="bg-background px-3.5 py-2">
+          <div className="institutional-inset px-3.5 py-2.5">
             <span className="text-[11px] text-muted-foreground">
               Total Penarikan
             </span>
@@ -302,8 +302,8 @@ export function SavingsGrowthChart({
                 x2="0"
                 y2="1"
               >
-                <stop offset="5%" stopColor="#C6A66B" stopOpacity={0.38} />
-                <stop offset="95%" stopColor="#C6A66B" stopOpacity={0.03} />
+                <stop offset="5%" stopColor="#123D32" stopOpacity={0.35} />
+                <stop offset="95%" stopColor="#123D32" stopOpacity={0.03} />
               </linearGradient>
             </defs>
             <CartesianGrid strokeDasharray="3 3" vertical={false} />
@@ -331,7 +331,7 @@ export function SavingsGrowthChart({
               type="monotone"
               dataKey="saldoKumulatif"
               name="Saldo Kumulatif"
-              stroke="#C6A66B"
+              stroke="#123D32"
               strokeWidth={2.25}
               fill="url(#sipSavingsAreaGrad)"
               isAnimationActive={!shouldReduceMotion}
@@ -343,10 +343,10 @@ export function SavingsGrowthChart({
   );
 
   if (embedded) {
-    return <div className="flex h-full flex-col bg-card">{inner}</div>;
+    return <div className="flex h-full flex-col bg-transparent">{inner}</div>;
   }
 
-  return <Card className="overflow-hidden rounded-xl">{inner}</Card>;
+  return <Card className="overflow-hidden rounded-2xl">{inner}</Card>;
 }
 
 /* ============================================================================
@@ -359,7 +359,7 @@ interface SantriStatsChartProps {
 }
 
 const santriChartConfig: ChartConfig = {
-  Aktif: { label: 'Aktif', color: '#194B3C' },
+  Aktif: { label: 'Aktif', color: '#123D32' },
   Lulus: { label: 'Lulus', color: '#C6A66B' },
   Nonaktif: { label: 'Nonaktif', color: '#762F3B' },
 };
@@ -372,7 +372,7 @@ export function SantriStatsChart({
   const shouldReduceMotion = useReducedMotion();
 
   const segments = [
-    { name: 'Aktif', value: summary.aktif, color: '#194B3C' },
+    { name: 'Aktif', value: summary.aktif, color: '#123D32' },
     { name: 'Lulus', value: summary.lulus, color: '#C6A66B' },
     { name: 'Nonaktif', value: summary.nonaktif, color: '#762F3B' },
   ];
@@ -390,7 +390,7 @@ export function SantriStatsChart({
     <>
       <CardHeader className="flex-wrap border-b border-border">
         <div className="min-w-0">
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#C6A66B]">
+          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary">
             Demografi Pesantren
           </p>
           <CardTitle className="mt-0.5">Statistik Santri</CardTitle>
@@ -498,7 +498,7 @@ export function SantriStatsChart({
                         {k.count} santri
                       </span>
                     </div>
-                    <div className="h-1.5 w-full overflow-hidden bg-secondary">
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-black/[0.06] dark:bg-white/10">
                       <motion.div
                         initial={shouldReduceMotion ? false : { scaleX: 0 }}
                         animate={{ scaleX: 1 }}
@@ -511,7 +511,7 @@ export function SantriStatsChart({
                           width: `${widthPct}%`,
                           transformOrigin: 'left',
                         }}
-                        className="h-full bg-gradient-to-r from-[#123D32] via-[#194B3C] to-[#C6A66B] dark:from-[#C6A66B] dark:to-[#E2C893]"
+                        className="h-full rounded-full bg-gradient-to-r from-[#123D32] via-[#194B3C] to-[#C6A66B]"
                       />
                     </div>
                   </div>
@@ -525,8 +525,8 @@ export function SantriStatsChart({
   );
 
   if (embedded) {
-    return <div className="flex h-full flex-col bg-card">{inner}</div>;
+    return <div className="flex h-full flex-col bg-transparent">{inner}</div>;
   }
 
-  return <Card className="overflow-hidden rounded-xl">{inner}</Card>;
+  return <Card className="overflow-hidden rounded-2xl">{inner}</Card>;
 }

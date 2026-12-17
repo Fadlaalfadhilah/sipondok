@@ -48,29 +48,29 @@ function getNotificationIcon(item: UnifiedNotificationItem) {
 function getPriorityStyles(priority: UnifiedNotificationItem['priority']) {
   if (priority === 1) {
     return {
-      card: 'border-[#762F3B]/45 bg-[#762F3B]/[0.05] hover:border-[#762F3B]/75 hover:bg-[#762F3B]/[0.09] dark:bg-[#762F3B]/15 dark:hover:bg-[#762F3B]/25',
+      card: 'border-[#762F3B]/40 bg-[#762F3B]/8 hover:border-[#762F3B]/70 hover:bg-[#762F3B]/12 dark:bg-[#762F3B]/20 dark:hover:bg-[#762F3B]/30',
       badge: 'border border-[#762F3B]/40 bg-[#762F3B] text-[#FFFDF8]',
       iconBox:
-        'border border-[#762F3B]/35 bg-[#762F3B]/12 text-[#762F3B] dark:text-[#F0ABB6]',
-      amount: 'text-[#762F3B] dark:text-[#F0ABB6]',
+        'border border-[#762F3B]/30 bg-[#762F3B]/10 text-[#762F3B] dark:text-[#E89AA6]',
+      amount: 'text-[#762F3B] dark:text-[#E89AA6]',
     };
   }
   if (priority === 2) {
     return {
-      card: 'border-[#C6A66B]/55 bg-[#C6A66B]/[0.08] hover:border-[#C6A66B] hover:bg-[#C6A66B]/[0.14] dark:bg-[#C6A66B]/10',
+      card: 'border-[#C6A66B]/45 bg-[#C6A66B]/10 hover:border-[#C6A66B] hover:bg-[#C6A66B]/16 dark:bg-[#C6A66B]/12',
       badge:
-        'border border-[#C6A66B]/60 bg-[#C6A66B]/20 text-[#252822] dark:text-[#F8F5ED]',
+        'border border-[#C6A66B]/55 bg-[#C6A66B]/20 text-foreground dark:text-[#C6A66B]',
       iconBox:
-        'border border-[#C6A66B]/45 bg-[#C6A66B]/15 text-[#8B6A2E] dark:text-[#E2C893]',
-      amount: 'text-[#8B6A2E] dark:text-[#E2C893]',
+        'border border-[#C6A66B]/45 bg-[#C6A66B]/15 text-[#8C6D32] dark:text-[#C6A66B]',
+      amount: 'text-[#8C6D32] dark:text-[#C6A66B]',
     };
   }
   return {
-    card: 'border-border bg-background/70 hover:border-[#194B3C]/45 hover:bg-secondary/50',
+    card: 'border-[#E5DCCB] bg-[#FFFDF8] hover:border-[#C6A66B] hover:bg-[#F2ECE0]/70 dark:border-[#C6A66B]/20 dark:bg-[#123D32] dark:hover:bg-[#16473A]',
     badge:
-      'border border-[#194B3C]/30 bg-[#194B3C]/10 text-[#123D32] dark:border-[#C6A66B]/30 dark:bg-[#194B3C]/40 dark:text-[#E5DCCB]',
+      'border border-[#194B3C]/25 bg-[#194B3C]/10 text-[#123D32] dark:border-[#C6A66B]/30 dark:bg-[#194B3C]/50 dark:text-[#C6A66B]',
     iconBox:
-      'border border-[#194B3C]/25 bg-[#194B3C]/10 text-[#123D32] dark:text-[#C6A66B]',
+      'border border-[#194B3C]/20 bg-[#194B3C]/10 text-[#123D32] dark:text-[#C6A66B]',
     amount: 'text-primary',
   };
 }
@@ -153,8 +153,8 @@ export function AdminLoginNotificationsModal() {
       <div className="space-y-3">
         {/* Ringkasan Prioritas — tidak pernah menampilkan tanda strip */}
         <div className="grid grid-cols-3 gap-2">
-          <div className="rounded-lg border border-[#762F3B]/35 bg-[#762F3B]/[0.07] px-2 py-1.5 text-center">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[#762F3B] dark:text-[#F0ABB6]">
+          <div className="rounded-xl border border-[#762F3B]/35 bg-[#762F3B]/10 px-2 py-2 text-center">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[#762F3B] dark:text-[#E89AA6]">
               Prioritas Utama
             </p>
             <div className="mt-0.5 text-base font-bold tabular-nums text-foreground">
@@ -171,8 +171,8 @@ export function AdminLoginNotificationsModal() {
               )}
             </div>
           </div>
-          <div className="rounded-lg border border-[#C6A66B]/45 bg-[#C6A66B]/[0.1] px-2 py-1.5 text-center">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[#8B6A2E] dark:text-[#E2C893]">
+          <div className="rounded-xl border border-[#C6A66B]/45 bg-[#C6A66B]/12 px-2 py-2 text-center">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[#8C6D32] dark:text-[#C6A66B]">
               Perlu Tindakan
             </p>
             <div className="mt-0.5 text-base font-bold tabular-nums text-foreground">
@@ -189,8 +189,8 @@ export function AdminLoginNotificationsModal() {
               )}
             </div>
           </div>
-          <div className="rounded-lg border border-[#194B3C]/30 bg-[#194B3C]/[0.07] px-2 py-1.5 text-center dark:border-[#C6A66B]/30 dark:bg-[#194B3C]/25">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[#123D32] dark:text-[#C6A66B]">
+          <div className="rounded-xl border border-[#E5DCCB] bg-[#F2ECE0] px-2 py-2 text-center dark:border-[#C6A66B]/20 dark:bg-[#16473A]">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-primary">
               Informasi
             </p>
             <div className="mt-0.5 text-base font-bold tabular-nums text-foreground">
@@ -210,13 +210,13 @@ export function AdminLoginNotificationsModal() {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex rounded-lg border border-border bg-background/60 p-0.5">
+          <div className="inline-flex rounded-xl border border-[#E5DCCB] bg-[#F2ECE0] p-0.5 dark:border-[#C6A66B]/20 dark:bg-[#0B261F]">
             <button
               type="button"
               onClick={() => setTab('all')}
-              className={`rounded-md px-2.5 py-1 text-[11px] font-bold transition-colors ${
+              className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition-all ${
                 tab === 'all'
-                  ? 'bg-[#194B3C] text-[#FFFDF8]'
+                  ? 'bg-[#123D32] text-[#FFFDF8] shadow-sm dark:bg-[#194B3C] dark:text-[#C6A66B]'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -225,9 +225,9 @@ export function AdminLoginNotificationsModal() {
             <button
               type="button"
               onClick={() => setTab('unread')}
-              className={`rounded-md px-2.5 py-1 text-[11px] font-bold transition-colors ${
+              className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition-all ${
                 tab === 'unread'
-                  ? 'bg-[#194B3C] text-[#FFFDF8]'
+                  ? 'bg-[#123D32] text-[#FFFDF8] shadow-sm dark:bg-[#194B3C] dark:text-[#C6A66B]'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -257,7 +257,7 @@ export function AdminLoginNotificationsModal() {
             ))}
           </div>
         ) : notificationsError && adminNotifications.length === 0 ? (
-          <div className="space-y-2.5 rounded-lg border border-[#762F3B]/40 bg-[#762F3B]/10 p-3.5 text-xs text-[#762F3B] dark:text-[#F0ABB6]">
+          <div className="space-y-2.5 rounded-xl border border-[#762F3B]/40 bg-[#762F3B]/10 p-3.5 text-xs text-[#762F3B] dark:text-[#E89AA6]">
             <p>{notificationsError}</p>
             <Button
               type="button"
@@ -269,7 +269,7 @@ export function AdminLoginNotificationsModal() {
             </Button>
           </div>
         ) : displayed.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-lg border border-border bg-background/60 px-4 py-6 text-center">
+          <div className="flex flex-col items-center justify-center rounded-xl border border-[#E5DCCB] bg-[#F2ECE0]/70 px-4 py-6 text-center dark:border-[#C6A66B]/20 dark:bg-[#16473A]">
             <BellRing className="h-7 w-7 text-[#C6A66B]" />
             <p className="mt-2 text-sm font-bold text-foreground">
               {tab === 'unread'
@@ -298,7 +298,7 @@ export function AdminLoginNotificationsModal() {
                   key={item.id}
                   type="button"
                   onClick={() => handleSelectNotification(item)}
-                  className={`group flex w-full items-start gap-2.5 rounded-lg border p-2.5 text-left transition-colors ${
+                  className={`group flex w-full items-start gap-2.5 rounded-xl border p-2.5 text-left transition-all ${
                     styles.card
                   } ${isRead ? 'opacity-75' : ''}`}
                 >
